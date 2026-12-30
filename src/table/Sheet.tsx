@@ -4,18 +4,19 @@ import { Shield } from "lucide-react";
 import { derive, type Character } from "../../shared/character";
 import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
+import { EFFECT_STYLE, featureAction, traitAction } from "../../shared/effects";
 import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
 import { SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
-import { Cutout, InkIcon } from "../ui/kit";
+import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
 import { Attacks } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { Resources } from "./Rest";
 import { Spells } from "./Spells";
-import { sheetRows } from "./hand";
+import { actionToAsk, sheetRows } from "./hand";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
@@ -167,7 +168,8 @@ export function HpBlock({ hp, maxHp, temp = 0, onDelta }: { hp: number; maxHp: n
 }
 
 export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode; footer?: ReactNode }) {
-  const { view, run, roll, gm, writeTo } = useTable();
+  const { view, run, roll, attack, preview, gm, writeTo } = useTable();
+  useEffect(() => () => preview(null), []);
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
@@ -261,7 +263,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         rows={sheetRows(d, tokenId)}
       />
       <Spells sheet={sheet} canRoll={canRoll} mine={mine} tokenId={tokenId} />
-      <Resources sheet={sheet} canUse={canRoll} onRoll={canRoll ? go : undefined} />
+      <Resources sheet={sheet} canUse={canRoll} tokenId={tokenId} onRoll={canRoll ? go : undefined} />
 
       <Title part="Perícias">Perícias</Title>
       <div className="columns-2 gap-x-4">
@@ -275,11 +277,25 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         Talentos de {race.name.toLowerCase()} e {cls.name.toLowerCase()}
       </Title>
       <ul className="space-y-1.5">
-        {[...race.traits, ...featuresOf(c)].map((f, i) => (
-          <li key={i} className="leading-snug">
-            <strong>{f.name}.</strong> {f.text}
-          </li>
-        ))}
+        {[
+          ...race.traits.map((t) => ({ name: t.name, text: t.text, action: traitAction(c, t.name) })),
+          ...featuresOf(c).map((f) => ({ name: f.name, text: f.text, action: featureAction(c, f.key) })),
+        ].map((f, i) => {
+          const ask = f.action ? actionToAsk(f.name, f.action, tokenId) : null;
+          const style = f.action ? EFFECT_STYLE[f.action.effect.kind] : null;
+          return (
+            <li key={i} className="leading-snug">
+              <strong>{f.name}.</strong> {f.text}
+              {f.action && ask && style && canRoll && (
+                <span className="ml-1.5 inline-flex align-middle" onPointerEnter={(e) => e.pointerType === "mouse" && ask.area && preview(ask)} onPointerLeave={() => ask.area && preview(null)}>
+                  <Btn small title={`Usar ${f.name} (${style.label})`} onClick={() => attack(ask, f.action!.roll?.part ?? "efeito")}>
+                    <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} /> {f.action.label}
+                  </Btn>
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 

@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
+import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
 import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap } from "./map";
@@ -80,7 +81,20 @@ export type RoomState = {
 
 export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete";
 /** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
-export type Fx = { part: "golpe" | "dano"; strike: Strike; by: string; at?: string; area?: Area & { x: number; y: number }; /** Dano crítico: no chão, vale duas falhas. */ crit?: true };
+export type Fx = {
+  part: "golpe" | "dano" | "cura" | "efeito";
+  strike: Strike;
+  by: string;
+  at?: string;
+  area?: Area & { x: number; y: number };
+  /** Dano crítico: no chão, vale duas falhas. */
+  crit?: true;
+  /** Tema e forma da animação para magias e habilidades. */
+  kind?: EffectKind;
+  form?: EffectForm;
+  /** Dano direto sem rolagem de ataque (Mísseis mágicos, Chama sagrada…): encena no tabuleiro. */
+  cast?: true;
+};
 /** Público e nomes ficam congelados na hora: revelar algo depois não abre o passado. */
 export type LogEntry = {
   id: string;
@@ -188,13 +202,28 @@ export const CommandSchema = z.discriminatedUnion("t", [
     /** Sem alvo ou com alvo fora de alcance também vale: a rolagem sai do mesmo jeito. */
     attack: z
       .object({
-        part: z.enum(["golpe", "dano"]),
+        part: z.enum(["golpe", "dano", "cura", "efeito"]),
         strike: z.enum(STRIKES),
         targetId: id.optional(),
         area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
         save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
+        kind: z.enum(EFFECT_KINDS).optional(),
+        form: z.enum(EFFECT_FORMS).optional(),
+        cast: z.boolean().optional(),
       })
       .optional(),
+  }),
+  /** Magia ou habilidade sem rolagem: registra no diário e encena no tabuleiro. */
+  z.object({
+    t: z.literal("efeito"),
+    name: z.string().trim().min(1).max(60),
+    kind: z.enum(EFFECT_KINDS),
+    form: z.enum(EFFECT_FORMS),
+    tokenId: id.optional(),
+    targetId: id.optional(),
+    area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+    save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
+    verb: z.enum(["lançou", "usou"]).optional(),
   }),
   z.object({ t: z.literal("iniciativa.rolar"), tokenIds: z.array(id).min(1).max(60) }),
   /** Reforço: entra na ordem sem mexer na rodada nem em quem está jogando. */
@@ -290,7 +319,7 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 /** Um erro só para tudo que o jogador não pode alcançar, para não dar pista. */
@@ -704,19 +733,35 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const secret = token !== undefined && !publicly(state, token);
 
       // Alvo que não serve é ignorado sem aviso: um erro diria que ali tem algo.
+      const selfOk = attack?.part === "cura" || attack?.part === "efeito";
       const aimed = attack?.targetId ? state.tokens[attack.targetId] : undefined;
-      const target = token && aimed && aimed.id !== token.id && aimed.mapId === token.mapId && (gm || tokenVisible(state, aimed)) ? aimed : undefined;
-      const seen = target !== undefined && tokenVisible(state, target);
-      const save = attack?.area && attack.save ? `, resistência de ${ABILITY_NAME[attack.save.ability]}` : "";
+      const target = token && aimed && (selfOk || aimed.id !== token.id) && aimed.mapId === token.mapId && (gm || tokenVisible(state, aimed)) ? aimed : undefined;
+      const other = target && target.id !== token?.id ? target : undefined;
+      const seen = other !== undefined && tokenVisible(state, other);
+      const save = attack?.save ? `, resistência de ${ABILITY_NAME[attack.save.ability]}` : "";
       // Bola de fogo com centro na névoa: onde ela caiu é assunto do mestre.
       const { area } = attack ?? {};
       const map = token && state.maps[token.mapId];
       const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
-        token && attack ? { fx: { part: attack.part, strike: attack.strike, by: token.id, ...(target && (all || seen) ? { at: target.id } : {}), ...(area && (all || lit) ? { area } : {}), ...(attack.part === "dano" && cmd.crit ? { crit: true as const } : {}) } } : {};
-      const textFor = (all: boolean): string => label + save + (target && (all || seen) ? ` em ${target.name}` : "");
-      const partial = !secret && ((target && !seen) || !lit);
-      const hint = target && attack?.part === "golpe" ? armorHint(state, target, roll) : area && attack?.save ? `CD ${attack.save.dc}` : undefined;
+        token && attack
+          ? {
+              fx: {
+                part: attack.part,
+                strike: attack.strike,
+                by: token.id,
+                ...(target && (target.id === token.id || all || seen) ? { at: target.id } : {}),
+                ...(area && (all || lit) ? { area } : {}),
+                ...(attack.part === "dano" && cmd.crit ? { crit: true as const } : {}),
+                ...(attack.kind ? { kind: attack.kind } : {}),
+                ...(attack.form ? { form: attack.form } : {}),
+                ...(attack.cast ? { cast: true as const } : {}),
+              },
+            }
+          : {};
+      const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "");
+      const partial = !secret && ((other !== undefined && !seen) || !lit);
+      const hint = other && attack?.part === "golpe" ? armorHint(state, other, roll) : attack?.save ? `CD ${attack.save.dc}` : undefined;
       return done({}, [
         entry({
           kind: "rolagem",
@@ -730,7 +775,54 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           ...fxFor(secret),
           ...(partial ? { gm: { text: textFor(true), ...fxFor(true) } } : {}),
           ...(hint ? { hint } : {}),
-          ...(area && attack?.save ? { save: attack.save } : {}),
+          ...(attack?.save ? { save: attack.save } : {}),
+        }),
+      ]);
+    }
+
+    case "efeito": {
+      const mine = !gm && mySheet ? Object.values(state.tokens).find((t) => t.charId === mySheet.id && t.mapId === state.activeMapId) : undefined;
+      const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : mine;
+      const who = token?.name ?? (gm ? me.name : (mySheet?.data.name ?? me.name));
+      const secret = token !== undefined && !publicly(state, token);
+      const aimed = cmd.targetId ? state.tokens[cmd.targetId] : undefined;
+      const target = token && aimed && aimed.mapId === token.mapId && (gm || tokenVisible(state, aimed)) ? aimed : undefined;
+      const other = target && target.id !== token?.id ? target : undefined;
+      const seen = other !== undefined && tokenVisible(state, other);
+      const { area } = cmd;
+      const map = token && state.maps[token.mapId];
+      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const save = cmd.save ? `, resistência de ${ABILITY_NAME[cmd.save.ability]}` : "";
+      const verb = cmd.verb ?? "usou";
+      const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
+        token
+          ? {
+              fx: {
+                part: "efeito",
+                strike: "magia",
+                kind: cmd.kind,
+                form: cmd.form,
+                by: token.id,
+                ...(target && (target.id === token.id || all || seen) ? { at: target.id } : {}),
+                ...(area && (all || lit) ? { area } : {}),
+              },
+            }
+          : {};
+      const textFor = (all: boolean): string => `${verb} ${cmd.name}${save}${other && (all || seen) ? ` em ${other.name}` : ""}.`;
+      const partial = !secret && ((other !== undefined && !seen) || !lit);
+      const hint = cmd.save ? `CD ${cmd.save.dc}` : undefined;
+      return done({}, [
+        entry({
+          kind: "mesa",
+          who,
+          text: textFor(secret),
+          ...(secret ? { audience: "mestre" as const } : {}),
+          ...(mySheet && !gm ? { color: mySheet.data.color } : {}),
+          ...(token ? { tokenId: token.id } : {}),
+          ...fxFor(secret),
+          ...(partial ? { gm: { text: textFor(true), ...fxFor(true) } } : {}),
+          ...(hint ? { hint } : {}),
+          ...(cmd.save ? { save: cmd.save } : {}),
         }),
       ]);
     }

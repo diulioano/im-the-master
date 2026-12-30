@@ -26,9 +26,13 @@ export type Spell = {
   text: string[];
   /** Pede ataque com magia. */
   attack?: boolean;
+  /** Ataque corpo a corpo com magia (Toque chocante, Infligir ferimentos…). */
+  melee?: boolean;
   save?: Ability;
   area?: Area;
   damage?: { byLevel?: Table; bySlot?: Table }[];
+  /** Tipo de dano da base (fire, cold, radiant…), para a animação. */
+  damageType?: string;
   heal?: Table;
 };
 

@@ -1,9 +1,10 @@
 /** O que a pessoa tem na mão agora: a peça da vez, quanto ela anda, com o que ataca e quem vem depois. */
 import { derive, type Derived } from "../../shared/character";
+import { monsterAttackEffect, type AbilityAction } from "../../shared/effects";
 import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
 import type { TokenView, View } from "../../shared/view";
 import { onFoot } from "../../shared/walk";
-import type { AttackRow } from "./ctx";
+import type { AttackAsk, AttackRow } from "./ctx";
 
 /** Quem não está no bestiário anda como gente. */
 const USUAL = 9;
@@ -24,14 +25,35 @@ export function speedOf(view: View, t: TokenView): number | undefined {
 export const sheetRows = (d: Derived, tokenId?: string): AttackRow[] =>
   d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }));
 export const monsterRows = (id: MonsterId, tokenId: string): AttackRow[] =>
-  monsterOf(id).attacks.map(({ dmg, type, ...k }) => ({ ...k, tokenId, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }) }));
+  monsterOf(id).attacks.map(({ dmg, type, ...k }) => {
+    const fx = monsterAttackEffect({ ...k, dmg, type });
+    return { ...k, tokenId, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }), ...(fx ? { kind: fx.kind, form: fx.form } : {}) };
+  });
+
+/** Converte uma ação de talento, traço ou recurso em um disparo pronto para `attack()`. */
+export function actionToAsk(name: string, a: AbilityAction, tokenId?: string): AttackAsk {
+  return {
+    ...(tokenId ? { tokenId } : {}),
+    name: name.slice(0, 30),
+    strike: a.area ? "sopro" : "magia",
+    damage: a.roll?.formula ?? "",
+    kind: a.effect.kind,
+    form: a.effect.form,
+    ...(a.effect.self ? { self: true } : {}),
+    ...(a.effect.instant && !a.area ? { instant: true } : {}),
+    ...(a.roll?.part === "dano" ? { cast: true } : {}),
+    ...(a.area ? { area: a.area } : {}),
+    ...(a.save ? { save: a.save } : {}),
+    verb: "usou",
+  };
+}
 
 /** Tudo com que a peça ataca. Quem conjura ganha o ataque de magia no fim. */
 export function rowsOf(view: View, t: TokenView): AttackRow[] {
   const s = view.sheets.find((q) => q.id === t.charId);
   if (s?.full) {
     const d = derive(s.data);
-    return [...sheetRows(d, t.id), ...(d.spell ? [{ tokenId: t.id, name: "Magia", strike: "magia" as const, hit: d.spell.attack, damage: "", detail: `CD ${d.spell.dc}` }] : [])];
+    return [...sheetRows(d, t.id), ...(d.spell ? [{ tokenId: t.id, name: "Magia", strike: "magia" as const, kind: "energia" as const, form: "projetil" as const, hit: d.spell.attack, damage: "", detail: `CD ${d.spell.dc}` }] : [])];
   }
   return t.monster ? monsterRows(t.monster, t.id) : [];
 }

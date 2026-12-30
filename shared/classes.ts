@@ -19,7 +19,7 @@ export const SUBCLASSES: Record<ClassId, { kind: string; name: string; level: nu
   patrulheiro: { kind: "Arquétipo", name: "Caçador", level: 3 },
 };
 
-export type Feature = { level: number; name: string; text: string; sub: boolean };
+export type Feature = { key: string; level: number; name: string; text: string; sub: boolean };
 type Who = { cls: ClassId; level: number; subclass?: string | undefined };
 const at = (list: readonly number[] | undefined, level: number): number => list?.[level - 1] ?? 0;
 
@@ -32,7 +32,7 @@ export function featuresOf(c: Who): Feature[] {
   for (const f of CLASS_TABLES[c.cls].features) {
     const text = FEATURE_TEXT[f.key];
     if (!text || f.level > c.level || !knows(f.sub, c)) continue;
-    out.set(text[0], { level: out.get(text[0])?.level ?? f.level, name: text[0], text: text[1], sub: f.sub === true });
+    out.set(text[0], { key: f.key, level: out.get(text[0])?.level ?? f.level, name: text[0], text: text[1], sub: f.sub === true });
   }
   return [...out.values()];
 }
@@ -41,9 +41,9 @@ export function featuresOf(c: Who): Feature[] {
 export function gainsAt(c: Who): Feature[] {
   const out = CLASS_TABLES[c.cls].features.flatMap((f): Feature[] => {
     const text = FEATURE_TEXT[f.key];
-    return text && f.level === c.level && knows(f.sub, c) ? [{ level: f.level, name: text[0], text: text[1], sub: f.sub === true }] : [];
+    return text && f.level === c.level && knows(f.sub, c) ? [{ key: f.key, level: f.level, name: text[0], text: text[1], sub: f.sub === true }] : [];
   });
-  if (CLASS_TABLES[c.cls].bumps.includes(c.level)) out.push({ level: c.level, name: "Aumento de atributo", text: "+2 em um atributo ou +1 em dois, até 20.", sub: false });
+  if (CLASS_TABLES[c.cls].bumps.includes(c.level)) out.push({ key: "ability-score-improvement", level: c.level, name: "Aumento de atributo", text: "+2 em um atributo ou +1 em dois, até 20.", sub: false });
   return out;
 }
 

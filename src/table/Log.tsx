@@ -33,8 +33,9 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
   // Quem foi mirado na rolagem; sem alvo, quem estiver selecionado agora.
   const aimed = line.fx?.at ? view.tokens.filter((t) => t.id === line.fx!.at) : selection;
   const targets = gm && roll && !log.some((l) => l.of === line.id && !undone.has(l.id)) ? aimed.filter((t) => t.hp !== undefined && t.kind !== "objeto") : [];
-  const canApply = !brief && roll && targets.length > 0 && roll.total > 0 && !roll.dice.some((d) => d.sides === 20);
-  const apply = (n: number) => void run({ t: "pv", tokenIds: targets.map((t) => t.id), delta: -n, of: line.id, ...(line.fx?.crit ? { crit: true } : {}) });
+  const heal = line.fx?.part === "cura";
+  const canApply = !brief && roll && targets.length > 0 && roll.total > 0 && line.fx?.part !== "efeito" && !roll.dice.some((d) => d.sides === 20);
+  const apply = (n: number) => void run({ t: "pv", tokenIds: targets.map((t) => t.id), delta: heal ? n : -n, of: line.id, ...(line.fx?.crit && !heal ? { crit: true } : {}) });
 
   if (line.kind === "sessao")
     return (
@@ -93,13 +94,21 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
       )}
       {canApply && (
         <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
-          <Btn small look="red" onClick={() => apply(roll.total)}>
-            Tirar {roll.total} de {targets.length === 1 ? targets[0]!.name : `${targets.length} peças`}
-          </Btn>
-          {roll.total > 1 && (
-            <Btn small onClick={() => apply(Math.floor(roll.total / 2))}>
-              Metade ({Math.floor(roll.total / 2)})
+          {heal ? (
+            <Btn small className="btn-heal" onClick={() => apply(roll.total)}>
+              Curar {roll.total} em {targets.length === 1 ? targets[0]!.name : `${targets.length} peças`}
             </Btn>
+          ) : (
+            <>
+              <Btn small look="red" onClick={() => apply(roll.total)}>
+                Tirar {roll.total} de {targets.length === 1 ? targets[0]!.name : `${targets.length} peças`}
+              </Btn>
+              {roll.total > 1 && (
+                <Btn small onClick={() => apply(Math.floor(roll.total / 2))}>
+                  Metade ({Math.floor(roll.total / 2)})
+                </Btn>
+              )}
+            </>
           )}
         </span>
       )}

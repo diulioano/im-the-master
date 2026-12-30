@@ -3,6 +3,7 @@
  * serve para a vista de cima e para a perspectiva; só a câmera muda.
  */
 import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Band, type Point } from "../../shared/aim";
+import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
 import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, metersBetween, type Terrain } from "../../shared/map";
@@ -14,7 +15,7 @@ import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
 import { EDGE, doll, paintSprite, spriteOf, type Sprite } from "../ink/sprites";
 import { LEVEL, TILE, basisOf, depth, paintOrder, pick, project, unproject, type Basis, type Camera } from "./camera";
-import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
+import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintAreaSwing, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
 import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
@@ -39,6 +40,8 @@ export type Aim = {
   area?: Area;
   /** Rola com desvantagem além do alcance normal? */
   farHurts: boolean;
+  /** Curas e bênçãos podem escolher a própria peça (e aliados no chão). */
+  allowSelf?: boolean;
 };
 
 /** A peça que um clique no chão leva andando. Tudo em metros. */
@@ -248,8 +251,10 @@ export class Board {
     const rolled = !this.calm && lines.some((l) => l.roll);
     for (const l of lines) {
       const { fx } = l;
-      if (fx && (fx.part === "golpe" || fx.area)) this.later(this.calm ? 0 : DICE_MS, () => this.swing(fx, l.roll?.crit ?? null));
-      else if (l.delta && l.tokenId) {
+      if (fx && (fx.part === "golpe" || fx.part === "cura" || fx.part === "efeito" || fx.area || fx.cast)) {
+        const wait = this.calm || !l.roll ? 0 : DICE_MS;
+        this.later(wait, () => this.swing(fx, l.roll?.crit ?? null));
+      } else if (l.delta && l.tokenId) {
         // O 20 natural contra a morte chega junto com a rolagem: só levanta quando o dado para.
         if (rolled) this.impacts.set(l.tokenId, performance.now() + DICE_MS);
         this.hurt(l.tokenId, l.delta, hit++ * 60);
@@ -263,20 +268,23 @@ export class Board {
     if (!map || !by) return;
     const to = this.tokens.find((t) => t.id === fx.at);
     const now = performance.now();
-    const color = by.doll?.color ?? (fx.strike === "sopro" ? "#6cc4e6" : "#7a4fd0");
+    const kind = fx.kind;
+    const form = fx.form;
+    const color = kind ? EFFECT_STYLE[kind].color : (by.doll?.color ?? (fx.strike === "sopro" ? "#6cc4e6" : "#7a4fd0"));
     let area: Swing["area"] = null;
     if (fx.area) {
       const { x, y } = fx.area;
-      const from = fx.area.shape === "circulo" ? [x, y] : [by.x + by.size / 2, by.y + by.size / 2];
+      const origin: readonly [number, number] = [by.x + by.size / 2, by.y + by.size / 2];
+      const from = fx.area.shape === "circulo" ? [x, y] : origin;
       const cells = areaCells(this.field(map), fx.area, by, { x, y }).filter((c) => this.gm || map.revealed[c] === "1");
       const dist = cells.map((c) => Math.hypot((c % map.w) + 0.5 - from[0]!, Math.floor(c / map.w) + 0.5 - from[1]!));
-      area = { cells: new Map(cells.map((c, i) => [c, dist[i]!])), far: Math.max(1, ...dist) };
+      area = { cells: new Map(cells.map((c, i) => [c, dist[i]!])), far: Math.max(1, ...dist), shape: fx.area.shape, from: origin, to: [x, y] };
     }
     const squares = to ? metersApart(by, to) / 1.5 : 3;
-    const times = swingTimes(fx.strike, squares, area !== null);
-    this.swings.set(by.id, { by: by.id, to: to?.id ?? null, strike: fx.strike, at: now, ...times, ms: this.calm ? STILL_MS : times.ms, crit, color, seed: hash(by.id, Math.floor(now)), area });
-    if (to) this.impacts.set(to.id, now + times.impact);
-    this.on.cue(fx.strike, { hit: times.impact });
+    const times = swingTimes(fx.strike, squares, area !== null, form);
+    this.swings.set(by.id, { by: by.id, to: to?.id ?? null, strike: fx.strike, ...(kind ? { kind } : {}), ...(form ? { form } : {}), at: now, ...times, ms: this.calm ? STILL_MS : times.ms, crit, color, seed: hash(by.id, Math.floor(now)), area });
+    if (to && to.id !== by.id) this.impacts.set(to.id, now + times.impact);
+    this.on.cue(kind ? `fx:${kind}` : fx.strike, { hit: times.impact });
     if (crit) this.on.cue(crit, { wait: times.impact + 60 });
     if (this.calm) this.later(STILL_MS + 20, () => this.redraw());
     else if (crit === "acerto")
@@ -434,7 +442,7 @@ export class Board {
     if (!aim) return;
     if (!aim.area) {
       const t = this.tokenAt(sx, sy, true) ?? (pointer === "touch" ? this.nearest(sx, sy, true) : null);
-      if (t && t.id !== aim.from) this.on.aim(t.id);
+      if (t && (aim.allowSelf || t.id !== aim.from)) this.on.aim(t.id);
       return;
     }
     const at = this.areaPoint(sx, sy);
@@ -471,11 +479,11 @@ export class Board {
     const own = Array.from({ length: from.size ** 2 }, (_, i) => (from.y + Math.floor(i / from.size)) * map.w + from.x + (i % from.size));
     for (const [i, m] of [aim.range?.[0], aim.range?.[1]].entries()) if (m) scene.edges.push({ line: this.outline(map, new Set([...own, ...cellsWithin(map, from, m)])), far: i === 1 });
     for (const t of this.tokens) {
-      if (t.id === from.id || t.down || isProp(t.look)) continue;
+      if ((!aim.allowSelf && (t.id === from.id || t.down)) || isProp(t.look)) continue;
       const band = bandOf(aim, metersApart(from, t));
       if (band !== "fora") scene.rings.set(t.id, band === "perto" ? "pode" : "longe");
     }
-    scene.target = this.tokens.find((t) => t.id !== from.id && t.id === (aim.live ? (this.hoverToken ?? aim.at) : aim.at)) ?? null;
+    scene.target = this.tokens.find((t) => (aim.allowSelf || t.id !== from.id) && t.id === (aim.live ? (this.hoverToken ?? aim.at) : aim.at)) ?? null;
     if (scene.target) scene.rings.set(scene.target.id, "alvo");
     return scene;
   }
@@ -1562,9 +1570,9 @@ export class Board {
     if (color === "risco") return this.paintTexture(b, danger(), x, y, z);
     if (color === "passo") return this.paintFoothold(b, x, y, z);
     if (color.startsWith("*")) {
-      const [, tint, frame, alpha] = color.split("|");
+      const [, tint, frame, alpha, kind] = color.split("|");
       this.ctx.globalAlpha = Number(alpha);
-      this.paintTexture(b, blast(tint!, Number(frame)), x, y, z);
+      this.paintTexture(b, blast(tint!, Number(frame), (kind || undefined) as EffectKind | undefined), x, y, z);
       this.ctx.globalAlpha = 1;
       return;
     }
@@ -1713,23 +1721,41 @@ export class Board {
       for (const [c, d] of s.area.cells) {
         const start = s.impact + (d / s.area.far) * 340;
         const alpha = this.calm ? 0.85 : Math.min(clamp((t - start) / 110), 1 - clamp((t - start - 480) / 260)) * 0.92;
-        if (alpha > 0.02) out.push([c, `*|${s.color}|${(Math.floor(t / 90) + c) % 3}|${alpha.toFixed(2)}`]);
+        if (alpha > 0.02) out.push([c, `*|${s.color}|${(Math.floor(t / 90) + c) % 3}|${alpha.toFixed(2)}|${s.kind ?? ""}`]);
       }
     }
     return out;
   }
 
   private paintSwings(b: Basis, all: Placed[], now: number): void {
+    const map = this.map;
+    if (!map) return;
+    const squash = Math.max(0.45, Math.abs(b.vy * b.cos + b.uy * b.sin) / b.size);
     for (const w of this.swings.values()) {
-      if (w.area) continue;
       const by = all.find((s) => s.t.id === w.by);
+      if (w.area) {
+        const points: [number, number, number][] = [];
+        for (const [c, dist] of w.area.cells) {
+          const [x, y] = [c % map.w, Math.floor(c / map.w)];
+          const [px, py] = project(b, x + 0.5, y + 0.5, this.groundAt(map, c));
+          points.push([px, py, dist]);
+        }
+        const from = by ? bodyOf(by.rect) : project(b, w.area.from[0], w.area.from[1], 1);
+        const tc = Math.min(map.h - 1, Math.max(0, Math.floor(w.area.to[1]))) * map.w + Math.min(map.w - 1, Math.max(0, Math.floor(w.area.to[0])));
+        const to = project(b, w.area.to[0], w.area.to[1], this.groundAt(map, tc));
+        paintAreaSwing(this.ctx, w, now, { from, to, points, tile: b.size, squash }, this.calm);
+        continue;
+      }
       if (!by) continue;
       const to = all.find((s) => s.t.id === w.to);
       const from = bodyOf(by.rect);
-      const [ux, uy] = this.towards(b, this.map!, w);
-      const reach = b.size * (w.strike === "flecha" || w.strike === "arremesso" || w.strike === "magia" ? 3 : 0.95);
-      const size = to ? clamp(Math.max(to.rect.w, to.rect.h) * 0.62, 34, 150) : b.size * 0.6;
-      paintSwing(this.ctx, w, now, { from, to: to ? bodyOf(to.rect) : [from[0] + ux * reach, from[1] + uy * reach], size }, this.calm);
+      const [ux, uy] = this.towards(b, map, w);
+      const centered = w.form === "aura" || w.form === "onda";
+      const reach = b.size * (w.form === "toque" ? 0.95 : w.strike === "flecha" || w.strike === "arremesso" || w.strike === "magia" ? 3 : 0.95);
+      const ref = to ?? by;
+      const size = to || centered ? clamp(Math.max(ref.rect.w, ref.rect.h) * 0.62, 34, 150) : b.size * 0.6;
+      const dest: [number, number] = to ? bodyOf(to.rect) : centered ? from : [from[0] + ux * reach, from[1] + uy * reach];
+      paintSwing(this.ctx, w, now, { from, to: dest, size, squash }, this.calm);
     }
   }
 
@@ -1777,24 +1803,27 @@ export class Board {
     const end = to ? bodyOf(to.rect) : project(b, spot.x + 0.5, spot.y + 0.5, this.groundAt(map, this.hover));
     const bad = band === "fora" || wall || door;
     const shot = isShot(aim, meters) || (aim.reach === undefined && !aim.range);
-    const [mx, my] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - (shot ? Math.min(110, Math.hypot(end[0] - start[0], end[1] - start[1]) * 0.42) : 0)];
-    for (const [color, width] of [[C.paper, 6], [bad ? C.red : C.pen, 2.6]] as const) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.setLineDash([10, 7]);
-      ctx.beginPath();
-      ctx.moveTo(...start);
-      ctx.quadraticCurveTo(mx, my, ...end);
-      ctx.stroke();
+    const self = to?.t.id === from.t.id;
+    if (!self) {
+      const [mx, my] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - (shot ? Math.min(110, Math.hypot(end[0] - start[0], end[1] - start[1]) * 0.42) : 0)];
+      for (const [color, width] of [[C.paper, 6], [bad ? C.red : C.pen, 2.6]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash([10, 7]);
+        ctx.beginPath();
+        ctx.moveTo(...start);
+        ctx.quadraticCurveTo(mx, my, ...end);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
     }
-    ctx.setLineDash([]);
-    const lines = [to ? `${to.t.name} · ${formatMeters(meters)}` : formatMeters(meters)];
-    if (band === "fora") lines.push(`fora do alcance (${formatMeters(aim.range?.[1] ?? aim.reach ?? 0)})`);
-    if (band === "longe") lines.push(aim.farHurts ? "longe: com desvantagem" : "longe");
-    if (wall || door) lines.push(wall ? "parede no caminho" : "porta fechada no caminho");
+    const lines = [self ? `${to!.t.name} (em si)` : to ? `${to.t.name} · ${formatMeters(meters)}` : formatMeters(meters)];
+    if (!self && band === "fora") lines.push(`fora do alcance (${formatMeters(aim.range?.[1] ?? aim.reach ?? 0)})`);
+    if (!self && band === "longe") lines.push(aim.farHurts ? "longe: com desvantagem" : "longe");
+    if (!self && (wall || door)) lines.push(wall ? "parede no caminho" : "porta fechada no caminho");
     // Só o que esta pessoa vê: um goblin escondido ao lado não pode se anunciar aqui.
-    if (to && shot && aim.range && band !== "fora" && this.tokens.some((t) => !t.down && !isProp(t.look) && (t.kind === "monstro") !== (from.t.kind === "monstro") && t.kind !== "npc" && metersApart(from.t, t) <= 1.5)) lines.push("inimigo colado: cabe desvantagem");
-    this.note(lines, to ? to.rect.x + to.rect.w / 2 : end[0], to ? to.rect.y + to.rect.h + 8 : end[1] + 18, bad ? C.red : C.pen);
+    if (!self && to && shot && aim.range && band !== "fora" && this.tokens.some((t) => !t.down && !isProp(t.look) && (t.kind === "monstro") !== (from.t.kind === "monstro") && t.kind !== "npc" && metersApart(from.t, t) <= 1.5)) lines.push("inimigo colado: cabe desvantagem");
+    this.note(lines, to ? to.rect.x + to.rect.w / 2 : end[0], to ? to.rect.y + to.rect.h + 8 : end[1] + 18, !self && bad ? C.red : C.pen);
   }
 
   private note(lines: string[], cx: number, top: number, color: string): void {

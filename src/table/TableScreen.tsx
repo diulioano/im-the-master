@@ -45,7 +45,7 @@ import { Camera, TableActions, TopBar } from "./TopBar";
 import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { Varal, hungPlayers, startOf } from "./Turn";
-import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
+import { Ctx, type AttackAsk, type AttackPart, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
   client: TableClient;
@@ -161,7 +161,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     async (cmd: Command) => {
       const hp = cmd.t === "pv" || cmd.t === "ficha.pv" || cmd.t === "descanso";
       // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
-      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
+      if (over && (cmd.t === "rolar" || cmd.t === "efeito" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
       const error = await client.send(cmd);
       // Deu certo: o recado do passo anterior já não interessa.
@@ -240,20 +240,41 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else setHovered(null);
   }, []);
 
-  const throwAttack = (ask: AttackAsk, part: "golpe" | "dano", target: TokenView | null, at?: Point) => {
+  const throwAttack = (ask: AttackAsk, part: AttackPart, target: TokenView | null, at?: Point) => {
     const from = view.tokens.find((t) => t.id === ask.tokenId);
-    const meters = from && target ? metersApart(from, target) : 0;
-    const golpe = part === "golpe";
-    const far = golpe && farHurts && target !== null && bandOf(ask, meters) === "longe";
-    const adv: Advantage = !golpe ? "normal" : !far ? advantage : advantage === "vantagem" ? "normal" : "desvantagem";
-    const strike = ask.strike !== "flecha" && target && isShot(ask, meters) ? "arremesso" : ask.strike;
-    const label = golpe ? `Ataque com ${ask.name}${far ? " (longe)" : ""}` : `Dano ${ask.crit ? "crítico " : ""}de ${ask.name}`;
     const place = ask.area && at ? { area: { ...ask.area, x: at.x, y: at.y } } : {};
     setAiming(null);
     preview(null);
     setPointed(null);
     setFollow(null);
     hush();
+    if (part === "efeito" && !ask.damage) {
+      void run({
+        t: "efeito",
+        name: ask.name.slice(0, 60),
+        kind: ask.kind ?? "energia",
+        form: ask.form ?? (ask.area ? "area" : target && target.id !== from?.id ? "raio" : "aura"),
+        ...(ask.tokenId ? { tokenId: ask.tokenId } : {}),
+        ...(target ? { targetId: target.id } : {}),
+        ...place,
+        ...(ask.save ? { save: ask.save } : {}),
+        ...(ask.verb ? { verb: ask.verb } : {}),
+      });
+      return;
+    }
+    const meters = from && target ? metersApart(from, target) : 0;
+    const golpe = part === "golpe";
+    const far = golpe && farHurts && target !== null && bandOf(ask, meters) === "longe";
+    const adv: Advantage = !golpe ? "normal" : !far ? advantage : advantage === "vantagem" ? "normal" : "desvantagem";
+    const strike = ask.strike !== "flecha" && ask.strike !== "magia" && ask.strike !== "sopro" && target && isShot(ask, meters) ? "arremesso" : ask.strike;
+    const label =
+      golpe
+        ? `Ataque com ${ask.name}${far ? " (longe)" : ""}`
+        : part === "cura"
+          ? `Cura de ${ask.name}`
+          : part === "efeito"
+            ? ask.name
+            : `Dano ${ask.crit ? "crítico " : ""}de ${ask.name}`;
     const when = momentOf(client.snapshot().view);
     void run({
       t: "rolar",
@@ -262,7 +283,16 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       ...(ask.tokenId ? { tokenId: ask.tokenId } : {}),
       ...(ask.crit ? { crit: true } : {}),
       ...(adv !== "normal" ? { advantage: adv } : {}),
-      attack: { part, strike, ...(target ? { targetId: target.id } : {}), ...place, ...(ask.save ? { save: ask.save } : {}) },
+      attack: {
+        part,
+        strike,
+        ...(ask.kind ? { kind: ask.kind } : {}),
+        ...(ask.form ? { form: ask.form } : {}),
+        ...(ask.cast && part === "dano" ? { cast: true as const } : {}),
+        ...(target ? { targetId: target.id } : {}),
+        ...place,
+        ...(ask.save ? { save: ask.save } : {}),
+      },
     }).then((ok) => {
       // Com a ficha aberta ao lado e sem o bilhete da vez, o botão do dano já está debaixo do mouse.
       if (!ok || !golpe || !ask.damage || (column && !over && hand?.id !== ask.tokenId)) return;
@@ -274,11 +304,15 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     });
     if (golpe) setAdvantage("normal");
   };
-  const attack = (ask: AttackAsk, part: "golpe" | "dano") => {
+  const attack = (ask: AttackAsk, part: AttackPart) => {
     const from = view.tokens.find((t) => t.id === ask.tokenId);
-    // Sem peça neste mapa não há de onde mirar: rola como sempre rolou.
+    // Sem peça neste mapa não há de onde mirar: rola ou anuncia como sempre.
     if (!from) return throwAttack(ask, part, null);
-    const kept = ask.area ? undefined : targetOf(from.id);
+    // Efeitos sobre a própria peça (Fúria, Escudo, Passo nebuloso, Retomar o fôlego…) não pedem alvo.
+    if (ask.instant && !ask.area) return throwAttack(ask, part, from);
+    // Curas e bênçãos nunca reaproveitam o inimigo travado (nem sobrescrevem o alvo de combate).
+    const helpful = ask.self === true || part === "cura";
+    const kept = ask.area || helpful ? undefined : targetOf(from.id);
     if (kept !== undefined) return throwAttack(ask, part, kept);
     if (verb !== "mover") setVerb("mover");
     if (over) setColumn(false);
@@ -293,7 +327,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   };
   const pick = (t: TokenView | null) => {
     if (!aiming) return;
-    if (!aiming.ask.area) setTargets((old) => ({ ...old, [aiming.from.id]: t ? { id: t.id, look: t.look } : { id: null } }));
+    const helpful = aiming.ask.self === true || aiming.part === "cura";
+    if (!aiming.ask.area && !helpful) setTargets((old) => ({ ...old, [aiming.from.id]: t ? { id: t.id, look: t.look } : { id: null } }));
     throwAttack(aiming.ask, aiming.part, t);
   };
   useEffect(() => {
@@ -304,7 +339,17 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const aim = useMemo((): Aim | null => {
     const ask = aiming?.ask ?? hovered;
     if (!ask?.tokenId) return null;
-    return { from: ask.tokenId, live: aiming !== null, at: aiming ? pointed : kept, farHurts, ...(ask.reach !== undefined ? { reach: ask.reach } : {}), ...(ask.range ? { range: ask.range } : {}), ...(ask.area ? { area: ask.area } : {}) };
+    const allowSelf = ask.self === true || aiming?.part === "cura";
+    return {
+      from: ask.tokenId,
+      live: aiming !== null,
+      at: aiming ? pointed : kept,
+      farHurts,
+      ...(allowSelf ? { allowSelf: true } : {}),
+      ...(ask.reach !== undefined ? { reach: ask.reach } : {}),
+      ...(ask.range ? { range: ask.range } : {}),
+      ...(ask.area ? { area: ask.area } : {}),
+    };
   }, [aiming, hovered, pointed, kept, farHurts]);
 
   /** Dano rolado vira bilhete quando o mestre está olhando o mapa como mestre: espiando, ele espera. */
@@ -826,7 +871,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       return setAsking({ preset: heroes.length ? heroes : null, first: a.what });
     }
     if (a.do === "rolar") return roll(a);
-    if (a.do === "atacar") return attack(a.row, "golpe");
+    if (a.do === "atacar") return attack(a.row, a.row.hit === undefined ? "dano" : "golpe");
     if (a.do === "condicao") return void toggleCondition(run, selection, a.condition);
     if (a.do === "ferramenta") return setVerb(a.verb);
     deeds[a.what]();

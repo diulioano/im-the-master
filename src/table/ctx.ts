@@ -1,6 +1,7 @@
 /** O que todas as partes da mesa compartilham. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Advantage } from "../../shared/dice";
+import type { EffectForm, EffectKind } from "../../shared/effects";
 import type { Rest } from "../../shared/rest";
 import type { Command } from "../../shared/room";
 import type { Ability, Area, Strike } from "../../shared/srd";
@@ -9,7 +10,8 @@ import type { Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 
 export type RollAsk = { formula: string; label: string; tokenId?: string | undefined; crit?: boolean };
-/** Um ataque pronto para rolar. Sem `reach` nem `range`, o site não sabe o alcance e não opina. */
+export type AttackPart = "golpe" | "dano" | "cura" | "efeito";
+/** Um ataque, magia ou habilidade pronto para disparar. Sem `reach` nem `range`, o site não sabe o alcance e não opina. */
 export type AttackAsk = {
   tokenId?: string;
   name: string;
@@ -21,6 +23,18 @@ export type AttackAsk = {
   range?: readonly [number, number];
   area?: Area;
   save?: { ability: Ability; dc: number };
+  /** Tema desenhado e som da magia ou habilidade. */
+  kind?: EffectKind;
+  /** Como o efeito cruza ou abraça o tabuleiro. */
+  form?: EffectForm;
+  /** Dano sem rolagem de acerto (Mísseis mágicos, Chama sagrada…): já anima no mapa. */
+  cast?: boolean;
+  /** Permite mirar na própria peça e em aliados caídos (curas, bênçãos…). */
+  self?: boolean;
+  /** Acontece na própria peça sem pedir alvo no mapa (Fúria, Escudo, Passo nebuloso…). */
+  instant?: boolean;
+  /** Verbo no diário para efeitos sem rolagem. */
+  verb?: "lançou" | "usou";
 };
 /** Como aparece na lista: com o tipo de dano e o que mais couber. */
 export type AttackRow = AttackAsk & { detail: string };
@@ -41,8 +55,8 @@ export type TableCtx = {
   advantage: Advantage;
   setAdvantage: (a: Advantage) => void;
   roll: (r: RollAsk) => void;
-  /** Rola já no alvo guardado, ou pede um no mapa. */
-  attack: (a: AttackAsk, part: "golpe" | "dano") => void;
+  /** Rola ou dispara o efeito já no alvo guardado, na própria peça (se instantâneo) ou pedindo alvo no mapa. */
+  attack: (a: AttackAsk, part: AttackPart) => void;
   /** Mostra no mapa até onde o ataque vai, sem escolher nada. */
   preview: (a: AttackAsk | null) => void;
   /** `null` = a pessoa escolheu rolar sem alvo; `undefined` = ainda não escolheu. */

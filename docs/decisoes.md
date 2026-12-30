@@ -74,7 +74,7 @@ O que o tabuleiro não pode contar:
 - Avisos de parede e de inimigo colado usam apenas o que aquela pessoa vê.
 - Numa área, cada tela calcula os quadrados com o mapa que tem. Explosão com centro na névoa só aparece para o mestre.
 
-Como foi feito: o servidor manda no diário quem atacou, como e em quem (`fx` em `shared/room.ts`), e cada tela encena. `src/board/fx.ts` só tem tempo e traço. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
+Como foi feito: o servidor manda no diário quem atacou ou usou uma magia/habilidade, com o tema e a forma (`fx` em `shared/room.ts`, pelo comando `rolar` ou por `efeito` quando não há dados), e cada tela encena. `shared/effects.ts` mapeia todas as 319 magias, características de classe, traços raciais, poderes contados e sopros de monstros em 19 temas desenhados à mão × 7 formas no tabuleiro (`src/board/fx.ts` e `src/board/textures.ts`), cada um com seu som sintetizado em `src/ui/sound.ts`. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão; curas e bênçãos nunca sobrescrevem o alvo de combate guardado, e lançar continua separado de gastar espaço ou bolinha. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
 
 ## A vez, o caminho e o bilhete
 

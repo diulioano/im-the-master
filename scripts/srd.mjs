@@ -110,20 +110,25 @@ async function dictionary() {
   return all;
 }
 
-const pt = await dictionary();
+const local = process.argv.includes("--local");
 const missing = new Map();
 const built = {};
-for (const [source, target] of Object.entries(FILES)) {
-  const items = await load(source);
-  built[target] = items.map((item) =>
-    walk(item, "", source, (en, key) => {
-      const id = idOf(en);
-      const own = BY_FILE[source]?.[en];
-      if (own) return own;
-      if (pt[id] === undefined && !missing.has(id)) missing.set(id, { id, key, file: source, en });
-      return pt[id] ?? en;
-    }, null),
-  );
+if (local) {
+  for (const target of Object.values(FILES)) built[target] = JSON.parse(await readFile(new URL(`public/srd/${target}.json`, root), "utf8"));
+} else {
+  const pt = await dictionary();
+  for (const [source, target] of Object.entries(FILES)) {
+    const items = await load(source);
+    built[target] = items.map((item) =>
+      walk(item, "", source, (en, key) => {
+        const id = idOf(en);
+        const own = BY_FILE[source]?.[en];
+        if (own) return own;
+        if (pt[id] === undefined && !missing.has(id)) missing.set(id, { id, key, file: source, en });
+        return pt[id] ?? en;
+      }, null),
+    );
+  }
 }
 
 /** As magias no formato que a ficha usa: só o que ela mostra e rola. Ver shared/spells.ts. */
@@ -131,6 +136,7 @@ function grimoire({ magias, subclasses }) {
   const CLS = { barbarian: "barbaro", bard: "bardo", warlock: "bruxo", cleric: "clerigo", druid: "druida", sorcerer: "feiticeiro", fighter: "guerreiro", rogue: "ladino", wizard: "mago", monk: "monge", paladin: "paladino", ranger: "patrulheiro" };
   const ABILITY = { str: "for", dex: "des", con: "con", int: "int", wis: "sab", cha: "car" };
   const SHAPE = { sphere: "circulo", cylinder: "circulo", cube: "circulo", cone: "cone", line: "linha" };
+  const PHYSICAL = new Set(["bludgeoning", "piercing", "slashing"]);
   // Vida e Devoção vêm sempre preparadas; o Ínfero só aumenta a lista do bruxo. Os círculos da Terra dependem do terreno.
   const granted = (index) => {
     const out = {};
@@ -145,6 +151,8 @@ function grimoire({ magias, subclasses }) {
       // Numa Coluna de chamas, "4d6 OR 5d6" é a escolha de qual metade sobe; a ficha usa a primeira.
       const first = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [k, v.split(" OR ")[0]]));
       const damage = (s.damage ?? []).filter((d) => d.damage_at_slot_level || d.damage_at_character_level);
+      const types = (s.damage ?? []).map((d) => d.damage_type?.index).filter(Boolean);
+      const damageType = types.find((t) => !PHYSICAL.has(t)) ?? types[0];
       const area = s.area_of_effect;
       // O mapa mede o raio, e o cubo é dado pelo lado.
       const size = area && (area.type === "cube" ? Math.max(1.5, area.size / 2) : area.size);
@@ -165,9 +173,11 @@ function grimoire({ magias, subclasses }) {
         ...(s.ritual ? { ritual: true } : {}),
         text: [...s.desc, ...(s.higher_level ?? [])],
         ...(s.attack_type ? { attack: true } : {}),
+        ...(s.attack_type === "corpo a corpo" ? { melee: true } : {}),
         ...(s.dc ? { save: ABILITY[s.dc.dc_type.index] } : {}),
         ...(area && size <= 36 ? { area: { shape: SHAPE[area.type], size } } : {}),
         ...(damage.length ? { damage: damage.map((d) => (d.damage_at_character_level ? { byLevel: first(d.damage_at_character_level) } : { bySlot: first(d.damage_at_slot_level) })) } : {}),
+        ...(damageType ? { damageType } : {}),
         ...(s.heal_at_slot_level ? { heal: s.heal_at_slot_level } : {}),
       };
     })
@@ -178,6 +188,9 @@ const at = process.argv.indexOf("--faltam");
 if (at > 0) {
   await writeFile(process.argv[at + 1], JSON.stringify([...missing.values()]));
   console.log(`${missing.size} trechos sem tradução`);
+} else if (local) {
+  await writeFile(new URL("shared/spells.gen.json", root), `${JSON.stringify(grimoire(built))}\n`);
+  console.log("shared/spells.gen.json atualizado a partir de public/srd/");
 } else {
   if (missing.size) throw new Error(`${missing.size} trechos sem tradução. Rode com --faltam para ver quais.`);
   await mkdir(new URL("public/srd/", root), { recursive: true });

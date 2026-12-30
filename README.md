@@ -12,7 +12,7 @@ A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, p
 
 - **Montar:** raça e classe pela figura, do nível 1 ao 20. O site calcula PV, CA, perícias, ataques, espaços de magia e os recursos da classe. PV rolados e CA de item mágico podem ser acertados à mão.
 - **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
-- **Magias:** quem conjura escolhe na ficha, lê o texto, rola ataque, dano e cura, e marca o espaço gasto. Passar da conta avisa, mas não trava.
+- **Magias e habilidades:** quem conjura escolhe na ficha, lê o texto, lança ou rola ataque, dano e cura com animação desenhada à mão e som no tabuleiro — vale para todas as magias do SRD e também para os talentos de classe, traços raciais e poderes em Recursos. Marcar o espaço ou a bolinha gasta continua num clique separado. Passar da conta avisa, mas não trava.
 - **Baixar:** a ficha vira um arquivo que entra em outra mesa.
 
 Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:

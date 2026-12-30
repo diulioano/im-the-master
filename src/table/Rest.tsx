@@ -1,8 +1,9 @@
 /** O que a ficha gasta, marcado a lápis, e os descansos que devolvem. */
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { derive, type Character } from "../../shared/character";
 import { countersOf, magicOf } from "../../shared/classes";
 import { withMod } from "../../shared/dice";
+import { EFFECT_STYLE, powerAction, powerEffect } from "../../shared/effects";
 import { ARCANE, HIT_DICE, leftOf, poolsOf, type Pool, type Rest } from "../../shared/rest";
 import { classOf } from "../../shared/srd";
 import { Btn, Dialog, Paper } from "../ui/kit";
@@ -10,6 +11,7 @@ import { CloseX } from "./Notices";
 import type { FullSheet } from "./Sheet";
 import { Seats, useSeated } from "./Trial";
 import { useDraft, useTable } from "./ctx";
+import { actionToAsk } from "./hand";
 
 /** Até aqui cabem bolinhas; daí para cima, um número. */
 const PIPS = 6;
@@ -19,8 +21,9 @@ const PIPS = 6;
 type Mark = (pool: string, by: number) => Promise<boolean>;
 
 /** Espaços de magia, poderes com uso contado, dados de vida e os números da classe. */
-export function Resources({ sheet, canUse, onRoll }: { sheet: FullSheet; canUse: boolean; onRoll: ((formula: string, label: string) => void) | undefined }) {
-  const { run } = useTable();
+export function Resources({ sheet, canUse, tokenId, onRoll }: { sheet: FullSheet; canUse: boolean; tokenId?: string | undefined; onRoll: ((formula: string, label: string) => void) | undefined }) {
+  const { run, attack, preview } = useTable();
+  useEffect(() => () => preview(null), []);
   const c = sheet.data;
   const pools = poolsOf(c);
   const magic = magicOf(c);
@@ -54,17 +57,31 @@ export function Resources({ sheet, canUse, onRoll }: { sheet: FullSheet; canUse:
         <p className="mb-2 text-sm text-graphite">{[magic.cantrips && `${magic.cantrips} truques`, magic.known ? `${magic.known} magias conhecidas` : magic.slots.some(Boolean) && "prepara as magias a cada dia"].filter(Boolean).join(", ")}</p>
       )}
       <ul>
-        {powers.map((p) => (
-          <li key={p.id} className="flex items-center justify-between gap-2 border-t border-grid py-1">
-            <span className="min-w-0 leading-tight">
-              {p.name}
-              <span className="block text-sm text-graphite">
-                {p.id === ARCANE && `até ${arcaneSum(c)} em círculos, `}descanso {backOn(p)}
+        {powers.map((p) => {
+          const act = canUse ? powerAction(c, p.id) : null;
+          const ask = act ? actionToAsk(p.name, act, tokenId) : null;
+          const style = act ? EFFECT_STYLE[act.effect.kind] : null;
+          return (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-grid py-1">
+              <span className="min-w-0 leading-tight">
+                {p.name}
+                <span className="block text-sm text-graphite">
+                  {p.id === ARCANE && `até ${arcaneSum(c)} em círculos, `}descanso {backOn(p)}
+                </span>
               </span>
-            </span>
-            <Uses pool={p} sheet={sheet} mark={mark} />
-          </li>
-        ))}
+              <span className="ml-auto flex items-center gap-1.5">
+                {act && ask && style && (
+                  <span onPointerEnter={(e) => e.pointerType === "mouse" && ask.area && preview(ask)} onPointerLeave={() => ask.area && preview(null)}>
+                    <Btn small title={`Usar ${p.name} (${style.label})`} onClick={() => attack(ask, act.roll?.part ?? "efeito")}>
+                      <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} /> {act.label}
+                    </Btn>
+                  </span>
+                )}
+                <Uses pool={p} sheet={sheet} mark={mark} />
+              </span>
+            </li>
+          );
+        })}
         <li className="border-y border-grid py-1.5">
           <HitDice sheet={sheet} canUse={canUse} mark={mark} />
         </li>
@@ -72,18 +89,45 @@ export function Resources({ sheet, canUse, onRoll }: { sheet: FullSheet; canUse:
       <p className="mt-1 text-sm text-graphite">Cheia: dá para usar. Riscada: já foi. Embaixo do nome, o descanso que devolve.</p>
       {numbers.length > 0 && (
         <ul className="mt-1.5 grid grid-cols-2 gap-x-4" aria-label={`Números de ${classOf(c.cls).name.toLowerCase()}`}>
-          {numbers.map(({ id, label, value }) => (
-            <li key={id} className="flex min-h-7 items-center justify-between gap-2 text-[0.95rem] leading-tight">
-              <span>{label}</span>
-              {/^\d+d\d+$/.test(value) && onRoll ? (
-                <button type="button" className="roll px-1.5 font-semibold text-pen underline underline-offset-2" title={`Rolar ${label}`} onClick={() => onRoll(value, label)}>
-                  {value}
-                </button>
-              ) : (
-                <strong className="shrink-0 text-right">{value}</strong>
-              )}
-            </li>
-          ))}
+          {numbers.map(({ id, label, value }) => {
+            const fx = powerEffect(id, c.cls);
+            const dice = /^\d+d\d+$/.test(value);
+            return (
+              <li key={id} className="flex min-h-7 items-center justify-between gap-2 text-[0.95rem] leading-tight">
+                <span>{label}</span>
+                {dice && (canUse || onRoll) ? (
+                  <button
+                    type="button"
+                    className="roll px-1.5 font-semibold text-pen underline underline-offset-2"
+                    title={`Rolar ${label} (${EFFECT_STYLE[fx.kind].label})`}
+                    onClick={() =>
+                      canUse
+                        ? attack(
+                            {
+                              ...(tokenId ? { tokenId } : {}),
+                              name: label.slice(0, 30),
+                              strike: "magia",
+                              damage: value,
+                              kind: fx.kind,
+                              form: fx.form,
+                              ...(fx.self ? { self: true } : {}),
+                              ...(fx.instant ? { instant: true } : {}),
+                              ...(id === "furtivo" || id === "arteMarcial" ? { cast: true } : {}),
+                              verb: "usou",
+                            },
+                            id === "inspiracao" ? "efeito" : "dano",
+                          )
+                        : onRoll?.(value, label)
+                    }
+                  >
+                    {value}
+                  </button>
+                ) : (
+                  <strong className="shrink-0 text-right">{value}</strong>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

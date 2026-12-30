@@ -27,7 +27,14 @@ export class LocalRoom {
     this.state = withSampleMap(emptyRoom("demo", "Quinta à noite", "A mina do Uivo", { userId: gm!.id, name: gm!.name }), newId);
     for (const p of players) this.state = addMember(this.state, p.id, p.name);
     this.run("nina", { t: "sessao.abrir" });
-    this.run("lia", { t: "ficha.salvar", data: { ...draftCharacter("Aurora", "elfo", "mago", "#2f6fde", 3), notes: "Procurando o irmão, que desceu na mina há três dias." } });
+    this.run("lia", {
+      t: "ficha.salvar",
+      data: {
+        ...draftCharacter("Aurora", "elfo", "mago", "#2f6fde", 3),
+        spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "scorching-ray"],
+        notes: "Procurando o irmão, que desceu na mina há três dias.",
+      },
+    });
     this.run("teo", { t: "ficha.salvar", data: draftCharacter("Brom", "anao", "guerreiro", "#e23b3b", 3) });
     const at = [[8, 7], [9, 8]] as const;
     Object.values(this.state.sheets).forEach((s, i) => this.run("nina", { t: "peca.por", mapId: this.state.activeMapId!, x: at[i]![0], y: at[i]![1], what: { kind: "personagem", charId: s.id } }));

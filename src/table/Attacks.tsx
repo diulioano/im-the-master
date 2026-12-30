@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { areaName, bandOf, metersApart, type Point } from "../../shared/aim";
 import { parseFormula, signed } from "../../shared/dice";
+import { EFFECT_KINDS, EFFECT_STYLE, guessEffectKind, type EffectKind } from "../../shared/effects";
 import { formatMeters } from "../../shared/map";
 import { isProp } from "../../shared/room";
 import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/srd";
@@ -10,7 +11,7 @@ import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { CloseX } from "./Notices";
 import { byFinger } from "../ui/touch";
 import { Await, Verdict } from "./Trial";
-import { useTable, type AttackAsk, type AttackRow } from "./ctx";
+import { useTable, type AttackAsk, type AttackPart, type AttackRow } from "./ctx";
 
 const reachText = (a: AttackRow): string => {
   if (a.area) return areaName(a.area);
@@ -104,18 +105,24 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
   const [shape, setShape] = useState<Area["shape"] | "alvo">("circulo");
   const [size, setSize] = useState(6);
   const [save, setSave] = useState<Ability | "">("des");
+  const [kind, setKind] = useState<EffectKind | "">("");
   const [bad, setBad] = useState(false);
+  const autoKind = guessEffectKind(name);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!parseFormula(formula) || !/d/i.test(formula)) return setBad(true);
+    const chosenKind: EffectKind = kind || autoKind;
     attack(
       {
         ...(tokenId ? { tokenId } : {}),
         name: name.trim() || "magia",
         strike: "magia",
         damage: formula,
-        ...(shape === "alvo" ? {} : { area: { shape, size } }),
+        kind: chosenKind,
+        form: shape === "alvo" ? "projetil" : "area",
+        ...(shape === "alvo" ? { cast: true } : { area: { shape, size } }),
         ...(save && shape !== "alvo" ? { save: { ability: save, dc } } : {}),
+        verb: "lançou",
       },
       "dano",
     );
@@ -142,6 +149,17 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
               <option value="circulo">Círculo</option>
               <option value="cone">Cone</option>
               <option value="linha">Linha</option>
+            </select>
+          </label>
+          <label>
+            <span className="label text-sm">Efeito</span>
+            <select className="field field-sm" value={kind} onChange={(e) => setKind(e.target.value as EffectKind | "")}>
+              <option value="">Auto ({EFFECT_STYLE[autoKind].label})</option>
+              {EFFECT_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {EFFECT_STYLE[k].label}
+                </option>
+              ))}
             </select>
           </label>
           {shape !== "alvo" && (
@@ -181,7 +199,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
 /* ---------- a mira ---------- */
 
 /** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. */
-export type Aiming = { ask: AttackAsk; part: "golpe" | "dano"; from: TokenView; back: boolean };
+export type Aiming = { ask: AttackAsk; part: AttackPart; from: TokenView; back: boolean };
 
 type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
 
@@ -200,10 +218,18 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
   }, []);
 
   const rival = (t: TokenView) => (t.kind === "monstro") !== (from.kind === "monstro");
+  const helpful = ask.self === true || part === "cura";
   const near = view.tokens
-    .filter((t) => t.id !== from.id && !t.down && !isProp(t.look))
-    .map((t) => ({ t, meters: metersApart(from, t) }))
-    .sort((a, b) => Number(rival(b.t)) - Number(rival(a.t)) || a.meters - b.meters)
+    .filter((t) => !isProp(t.look) && (helpful && !ask.area ? !t.down || !rival(t) : t.id !== from.id && !t.down))
+    .map((t) => ({ t, meters: t.id === from.id ? 0 : metersApart(from, t) }))
+    .sort((a, b) => {
+      if (helpful && !ask.area) {
+        if (a.t.id === from.id) return -1;
+        if (b.t.id === from.id) return 1;
+        return Number(rival(a.t)) - Number(rival(b.t)) || a.meters - b.meters;
+      }
+      return Number(rival(b.t)) - Number(rival(a.t)) || a.meters - b.meters;
+    })
     .slice(0, 6);
   const pick = (t: TokenView) => {
     if (!ask.area) return onPick(t);
@@ -222,9 +248,10 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
           : `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.`}
     </>
   );
+  const freeVerb = part === "efeito" && !ask.damage ? (ask.verb === "usou" ? "Usar" : "Lançar") : "Rolar";
   const none = (
     <button ref={free} type="button" className={`btn btn-sm whitespace-nowrap ${slim ? "!min-h-9" : ""}`} onClick={() => onPick(null)}>
-      {ask.area ? "Rolar sem apontar" : "Rolar sem alvo"}
+      {ask.area ? `${freeVerb} sem apontar` : `${freeVerb} sem alvo`}
     </button>
   );
   const cancel = (
@@ -247,7 +274,8 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
           >
             {t.doll ? <Cutout of={t.doll} h={22} maxW={24} /> : <Cutout look={t.look} h={22} maxW={24} />}
             <span>
-              <strong>{t.name}</strong> · {formatMeters(meters)}
+              <strong>{t.id === from.id ? "Em si" : t.name}</strong>
+              {t.id !== from.id && ` · ${formatMeters(meters)}`}
             </span>
           </button>
         </li>

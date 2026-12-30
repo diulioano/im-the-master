@@ -1,6 +1,7 @@
 /** Chão e paredes: um punhado de desenhos por terreno, feitos uma vez e reaproveitados por toda a grade. */
 import { hash, ellipse, ink, line, makeCanvas, pathLines, pencil, poly, rng, type Line } from "../ink/ink";
 import { C } from "../ink/colors";
+import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
 import type { Terrain } from "../../shared/map";
 
 export const TEX = 128;
@@ -180,15 +181,108 @@ export const danger = (): HTMLCanvasElement =>
     for (let i = -TEX; i < TEX; i += 26) ink(ctx, line(i, TEX + 4, i + TEX + 8, -4), { color: C.red, width: 7, seed: i + 200, alpha: 0.72, amp: 1.6 });
   });
 
-/** A área acontecendo: rabisco cheio na cor da magia. Três desenhos para tremer. */
-export const blast = (color: string, v: number): HTMLCanvasElement =>
-  memo(`blast${color}${v % 3}`, (ctx) => {
-    ctx.globalAlpha = 0.9;
-    pencil(ctx, full, { color: C.paper, seed: v + 1, gap: 6, width: 8, tint: 0.5, alpha: 0.9, angle: 0.4 + v });
-    pencil(ctx, full, { color, seed: hash(color, v), gap: 9, width: 8, tint: 0.4, alpha: 0.95, angle: -0.7 + (v % 3) * 0.5 });
-    const r = rng(hash("blast", color, v));
-    for (let i = 0; i < 3; i++) {
-      const [x, y] = [18 + r() * 80, 26 + r() * 76];
-      ink(ctx, p(`M${x} ${y} Q${x + 14} ${y - 24} ${x + 24} ${y - 2} Q${x + 32} ${y + 18} ${x + 44} ${y - 6}`), { color: C.pen, width: 4, seed: i + v, alpha: 0.65 });
+/** A área acontecendo: rabisco cheio na cor e no traço da magia. Três desenhos para tremer. */
+export const blast = (color: string, v: number, kind?: EffectKind): HTMLCanvasElement =>
+  memo(`blast${kind ?? ""}${color}${v % 3}`, (ctx) => {
+    const style = kind ? EFFECT_STYLE[kind] : null;
+    const main = style?.color ?? color;
+    const accent = style?.accent ?? C.paper;
+    const dark = style?.dark ?? C.pen;
+    ctx.globalAlpha = 0.92;
+    pencil(ctx, full, { color: C.paper, seed: v + 1, gap: 6, width: 8, tint: 0.52, alpha: 0.9, angle: 0.4 + v });
+    pencil(ctx, full, { color: main, seed: hash(main, v), gap: 9, width: 7.5, tint: 0.42, alpha: 0.92, angle: -0.7 + (v % 3) * 0.5 });
+    const r = rng(hash("blast", kind ?? color, v));
+    const draw = (l: Line, stroke: string, width = 4, alpha = 0.75) => ink(ctx, l, { color: stroke, width, seed: hash(v, l.length, Math.round(l[0]?.[0] ?? 0)), alpha });
+
+    switch (kind) {
+      case "fogo":
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = [22 + r() * 76, 46 + r() * 58];
+          pencil(ctx, p(`M${x} ${y} Q${x - 14} ${y - 20} ${x + 2} ${y - 38} Q${x + 16} ${y - 18} ${x} ${y} Z`), { color: accent, seed: v + i, tint: 0.85, gap: 3 });
+          draw(p(`M${x} ${y} Q${x - 14} ${y - 20} ${x + 2} ${y - 38} Q${x + 16} ${y - 18} ${x} ${y}`), dark, 3.4, 0.8);
+        }
+        return;
+      case "gelo":
+        for (let i = 0; i < 2; i++) {
+          const [x, y] = [34 + i * 54 + (r() - 0.5) * 16, 40 + r() * 48];
+          for (let a = 0; a < 3; a++) {
+            const ang = (a * Math.PI) / 3 + v * 0.2;
+            draw(line(x - Math.cos(ang) * 20, y - Math.sin(ang) * 20, x + Math.cos(ang) * 20, y + Math.sin(ang) * 20), C.paper, 5, 0.95);
+            draw(line(x - Math.cos(ang) * 18, y - Math.sin(ang) * 18, x + Math.cos(ang) * 18, y + Math.sin(ang) * 18), dark, 2.4, 0.8);
+          }
+        }
+        return;
+      case "raio":
+        for (let i = 0; i < 2; i++) {
+          const y0 = 26 + i * 54;
+          const bolt = line(10, y0, 38, y0 + (r() - 0.5) * 26, 66, y0 - 16 + r() * 32, 96, y0 + (r() - 0.5) * 28, 118, y0);
+          draw(bolt, C.paper, 7, 0.95);
+          draw(bolt, accent, 3.4, 0.95);
+        }
+        return;
+      case "trovao":
+        for (let i = 1; i <= 2; i++) {
+          const rad = 22 + i * 19 + (v % 3) * 4;
+          draw(ellipse(64, 64, rad, rad, -0.4 + i, 2.4 + i), C.paper, 6, 0.85);
+          draw(ellipse(64, 64, rad, rad, -0.4 + i, 2.4 + i), dark, 3, 0.78);
+        }
+        return;
+      case "acido":
+      case "veneno":
+        for (let i = 0; i < 4; i++) {
+          const [x, y, rad] = [24 + r() * 80, 24 + r() * 80, 8 + r() * 11];
+          pencil(ctx, ellipse(x, y, rad), { color: accent, seed: v + i, tint: 0.7, gap: 3 });
+          draw(ellipse(x, y, rad), dark, 2.8, 0.75);
+        }
+        return;
+      case "radiante":
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + v * 0.25;
+          draw(line(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14, 64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50), C.paper, 6, 0.9);
+          draw(line(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14, 64 + Math.cos(a) * 48, 64 + Math.sin(a) * 48), dark, 2.6, 0.72);
+        }
+        return;
+      case "necrotico":
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = [18 + r() * 76, 26 + r() * 76];
+          draw(p(`M${x} ${y + 18} Q${x + 12} ${y - 20} ${x + 32} ${y - 8} Q${x + 16} ${y + 6} ${x + 38} ${y + 16}`), dark, 4.4, 0.85);
+        }
+        return;
+      case "psiquico":
+      case "ilusao":
+        for (let i = 0; i < 2; i++) {
+          const [x, y] = [36 + i * 52, 42 + i * 40];
+          draw(ellipse(x, y, 22, 14, 0, Math.PI * 1.6), C.paper, 5.5, 0.85);
+          draw(ellipse(x, y, 16, 10, 0.8, Math.PI * 2.2), dark, 2.8, 0.78);
+        }
+        return;
+      case "cura":
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = [26 + r() * 76, 26 + r() * 76];
+          draw(line(x - 11, y, x + 11, y), C.paper, 7, 0.95);
+          draw(line(x, y - 11, x, y + 11), C.paper, 7, 0.95);
+          draw(line(x - 9, y, x + 9, y), dark, 3.2, 0.9);
+          draw(line(x, y - 9, x, y + 9), dark, 3.2, 0.9);
+        }
+        return;
+      case "natureza":
+        for (let i = 0; i < 3; i++) {
+          const y = 24 + i * 38;
+          draw(p(`M10 ${y} Q42 ${y - 20} 66 ${y} Q92 ${y + 20} 118 ${y - 4}`), dark, 3.6, 0.82);
+          pencil(ctx, ellipse(44 + i * 16, y - 8, 9, 5), { color: accent, seed: v + i, tint: 0.85, gap: 2.5 });
+        }
+        return;
+      case "escudo":
+      case "portal":
+      case "visao":
+        draw(ellipse(64, 64, 42), C.paper, 6, 0.85);
+        draw(ellipse(64, 64, 42), dark, 2.8, 0.78);
+        draw(ellipse(64, 64, 24), accent, 2.8, 0.82);
+        return;
+      default:
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = [18 + r() * 80, 26 + r() * 76];
+          draw(p(`M${x} ${y} Q${x + 14} ${y - 24} ${x + 24} ${y - 2} Q${x + 32} ${y + 18} ${x + 44} ${y - 6}`), dark, 4, 0.65);
+        }
     }
   });

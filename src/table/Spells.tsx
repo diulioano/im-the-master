@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { derive } from "../../shared/character";
 import { magicOf } from "../../shared/classes";
 import { signed } from "../../shared/dice";
+import { EFFECT_STYLE, spellEffect } from "../../shared/effects";
 import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, spellsOf, type Spell } from "../../shared/spells";
 import { ABILITY_NAME, classOf, type Ability } from "../../shared/srd";
 import { plain } from "../../shared/import";
 import { Btn, Dialog, Field } from "../ui/kit";
 import { SpellForm } from "./Attacks";
-import { useTable } from "./ctx";
+import { useTable, type AttackAsk } from "./ctx";
 import type { FullSheet } from "./Sheet";
 
 /** O grimório é grande: só desce quando alguém abre a ficha de quem conjura. */
@@ -40,11 +41,12 @@ const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
 
 type Props = { sheet: FullSheet; canRoll: boolean; mine: boolean; tokenId: string | undefined };
 export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
-  const { attack } = useTable();
+  const { attack, preview } = useTable();
   const c = sheet.data;
   const d = derive(c);
   const { all, failed, retry } = useSpells();
   const [picking, setPicking] = useState(false);
+  useEffect(() => () => preview(null), []);
   // Guerreiro e companhia só ganham a parte se trouxeram alguma magia escolhida.
   if (!magicOf(c) && !c.spells?.length) return null;
   const list = all ? spellsOf(all, c) : [];
@@ -58,7 +60,7 @@ export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
         <>
           <p className="flex flex-wrap items-center gap-2">
             {ABILITY_NAME[d.spell.ability]}: CD <strong>{d.spell.dc}</strong>
-            <Btn small disabled={!canRoll} onClick={() => attack({ ...(tokenId ? { tokenId } : {}), name: "magia", strike: "magia", hit: d.spell!.attack, damage: "" }, "golpe")}>
+            <Btn small disabled={!canRoll} onClick={() => attack({ ...(tokenId ? { tokenId } : {}), name: "magia", strike: "magia", kind: "energia", form: "projetil", hit: d.spell!.attack, damage: "" }, "golpe")}>
               ataque {signed(d.spell.attack)}
             </Btn>
           </p>
@@ -137,7 +139,7 @@ function About({ spell: s }: { spell: Spell }) {
 const tags = (s: Spell) => [s.concentration && "concentração", s.ritual && "ritual"].filter(Boolean).join(", ");
 
 function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: FullSheet; canRoll: boolean; tokenId: string | undefined }) {
-  const { run, roll, attack } = useTable();
+  const { run, attack, preview } = useTable();
   const c = sheet.data;
   const d = derive(c);
   const pools = castPools(c, sheet.spent, s);
@@ -147,15 +149,25 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   const slot = open.find((p) => p.pool.id === want) ?? open[0];
   const rolls = rollsOf(s, c, slot?.circle ?? Math.max(s.level, pools[0]?.circle ?? 0));
   const save: Ability | undefined = s.save;
-  const ask = {
+  const fx = spellEffect(s);
+  const style = EFFECT_STYLE[fx.kind];
+  const ask: AttackAsk = {
     ...(tokenId ? { tokenId } : {}),
     name: s.name.slice(0, 30),
-    strike: "magia" as const,
+    strike: "magia",
     damage: rolls.damage ?? "",
+    kind: fx.kind,
+    form: fx.form,
+    ...(fx.self ? { self: true } : {}),
+    ...(fx.instant ? { instant: true } : {}),
+    ...(!s.attack && rolls.damage ? { cast: true } : {}),
     ...(s.attack && d.spell ? { hit: d.spell.attack } : {}),
-    ...(s.area ? { area: s.area } : {}),
-    ...(save && s.area && d.spell ? { save: { ability: save, dc: d.spell.dc } } : {}),
+    ...(!fx.instant && s.area ? { area: s.area } : {}),
+    ...(save && d.spell ? { save: { ability: save, dc: d.spell.dc } } : {}),
+    verb: "lançou",
   };
+  const dot = <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} />;
+  const hasRoll = ask.hit !== undefined || rolls.damage !== undefined || rolls.heal !== undefined;
   return (
     <li className="border-b border-grid py-1">
       <details>
@@ -169,42 +181,45 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
           <About spell={s} />
         </div>
       </details>
-      {(rolls.damage || rolls.heal || rolls.flat || ask.hit !== undefined || s.level > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 px-1">
-          {ask.hit !== undefined && (
-            <Btn small disabled={!canRoll} title={`Rolar o ataque de ${s.name}`} onClick={() => attack(ask, "golpe")}>
-              {signed(ask.hit)}
+      <div className="flex flex-wrap items-center gap-1.5 px-1" onPointerEnter={(e) => e.pointerType === "mouse" && canRoll && s.area && preview(ask)} onPointerLeave={() => s.area && preview(null)}>
+        {ask.hit !== undefined && (
+          <Btn small disabled={!canRoll} title={`Rolar o ataque de ${s.name} (${style.label})`} onClick={() => attack(ask, "golpe")}>
+            {dot} {signed(ask.hit)}
+          </Btn>
+        )}
+        {rolls.damage && (
+          <Btn small disabled={!canRoll} title={s.area ? `Apontar no mapa e rolar o dano (${style.label})` : `Rolar o dano de ${s.name} (${style.label})`} onClick={() => attack(ask, "dano")}>
+            {ask.hit === undefined && dot} dano {rolls.damage}
+          </Btn>
+        )}
+        {rolls.heal && (
+          <Btn small disabled={!canRoll} title={`Lançar e rolar a cura de ${s.name}`} onClick={() => attack({ ...ask, damage: rolls.heal!, self: true }, "cura")}>
+            {dot} cura {rolls.heal}
+          </Btn>
+        )}
+        {!hasRoll && (
+          <Btn small disabled={!canRoll} title={`Lançar ${s.name} (${style.label})`} onClick={() => attack({ ...ask, damage: "" }, "efeito")}>
+            {dot} Lançar
+          </Btn>
+        )}
+        {rolls.flat && <span className="text-sm">cura {rolls.flat} PV</span>}
+        {s.level > 0 && pools.length > 0 && (
+          <span className="ml-auto flex items-center gap-1.5">
+            {open.length > 1 && (
+              <select aria-label={`Círculo para ${s.name}`} className="field field-sm w-auto" value={slot?.pool.id} disabled={!canRoll} onChange={(e) => setWant(e.target.value)}>
+                {open.map((p) => (
+                  <option key={p.pool.id} value={p.pool.id}>
+                    {p.circle}º ({p.left})
+                  </option>
+                ))}
+              </select>
+            )}
+            <Btn small disabled={!canRoll || !slot} title="Marcar um espaço de magia como usado" onClick={() => slot && void run({ t: "gasto", sheetId: sheet.id, pool: slot.pool.id, by: 1 })}>
+              {slot ? `Gastar ${slot.circle}º` : "Sem espaço"}
             </Btn>
-          )}
-          {rolls.damage && (
-            <Btn small disabled={!canRoll} title={s.area ? "Apontar no mapa e rolar o dano" : `Rolar o dano de ${s.name}`} onClick={() => attack(ask, "dano")}>
-              dano {rolls.damage}
-            </Btn>
-          )}
-          {rolls.heal && (
-            <Btn small disabled={!canRoll} title={`Rolar a cura de ${s.name}`} onClick={() => roll({ formula: rolls.heal!, label: `Cura: ${s.name}`.slice(0, 60), tokenId })}>
-              cura {rolls.heal}
-            </Btn>
-          )}
-          {rolls.flat && <span className="text-sm">cura {rolls.flat} PV</span>}
-          {s.level > 0 && pools.length > 0 && (
-            <span className="ml-auto flex items-center gap-1.5">
-              {open.length > 1 && (
-                <select aria-label={`Círculo para ${s.name}`} className="field field-sm w-auto" value={slot?.pool.id} disabled={!canRoll} onChange={(e) => setWant(e.target.value)}>
-                  {open.map((p) => (
-                    <option key={p.pool.id} value={p.pool.id}>
-                      {p.circle}º ({p.left})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <Btn small disabled={!canRoll || !slot} title="Marcar um espaço de magia como usado" onClick={() => slot && void run({ t: "gasto", sheetId: sheet.id, pool: slot.pool.id, by: 1 })}>
-                {slot ? `Gastar ${slot.circle}º` : "Sem espaço"}
-              </Btn>
-            </span>
-          )}
-        </div>
-      )}
+          </span>
+        )}
+      </div>
     </li>
   );
 }
