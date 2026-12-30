@@ -5,9 +5,11 @@ import { Demo } from "../demo";
 import { Guide } from "../table/Guide";
 import { Btn, Paper, Tape } from "../ui/kit";
 import { Logo } from "../ui/Logo";
+import { useTab } from "../ui/notice";
 
 export function Start() {
   const { user } = useMe();
+  useTab("Como começar");
   const home = user ? "Suas mesas" : "Entrar";
   return (
     <div className="desk min-h-full">

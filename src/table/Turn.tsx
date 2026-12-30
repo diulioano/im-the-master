@@ -76,7 +76,9 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
     ? turn.order.flatMap((e): Clip[] => {
         const t = tokens.find((q) => q.id === e.tokenId);
         if (!t) return [];
-        return [{ key: t.id, owner: playing(sheets.find((s) => s.id === t.charId)?.ownerId), name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
+        const owner = playing(sheets.find((s) => s.id === t.charId)?.ownerId);
+        const away = owner !== undefined && !online.includes(owner);
+        return [{ key: t.id, owner, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, away, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}${away ? ", fora agora" : ""}`, open: () => select([t.id]) }];
       })
     : sheets.map((s) => {
         const c = s.data;
@@ -218,6 +220,8 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
   const art: ReactNode = c.doll ? <Cutout of={c.doll} h={big ? 108 : 82} maxW={big ? 82 : 62} down={c.down} frame={c.now ? 1 : 0} /> : <Cutout look={c.look!} h={big ? 82 : 64} maxW={big ? 76 : 56} down={c.down} />;
   const known = c.hp !== undefined && c.maxHp !== undefined;
   const list = c.conditions.map((id) => CONDITIONS[id]).join(", ");
+  /** Só no combate: a mesa espera por quem está nesta etiqueta. */
+  const tag = c.init === undefined ? "" : [c.soon ? "a seguir" : "", c.away ? "fora" : ""].filter(Boolean).join(", ");
   return (
     <li className="clip pointer-events-auto" style={style} aria-current={c.now || undefined}>
       <Peg className="top-0 left-1/2 -translate-x-1/2" />
@@ -235,7 +239,7 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
           {c.conditions.length}
         </span>
       )}
-      {c.soon && <span className="absolute inset-x-0 bottom-[-15px] z-10 mx-auto w-fit border-[1.4px] border-pen bg-paper px-1 font-hand text-[0.7rem] leading-[1.05rem] font-semibold whitespace-nowrap text-pen">a seguir</span>}
+      {tag && <span className="absolute inset-x-0 bottom-[-15px] z-10 mx-auto w-fit border-[1.4px] border-pen bg-paper px-1 font-hand text-[0.7rem] leading-[1.05rem] font-semibold whitespace-nowrap text-pen">{tag}</span>}
       {c.owner && <Stuck owner={c.owner} big={big} />}
     </li>
   );

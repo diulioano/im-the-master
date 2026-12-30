@@ -6,6 +6,7 @@ import type { TokenView } from "../../shared/view";
 import type { Board } from "../board/board";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
+import { NOTICE, setNotice, useNotice } from "../ui/notice";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
@@ -57,6 +58,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
+  const notice = useNotice();
   const [making, setMaking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
@@ -139,6 +141,12 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
                   </label>
                   {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                {NOTICE && (
+                  <label className="-mt-2 flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-pen" checked={notice} onChange={(e) => void setNotice(e.target.checked).then((ok) => ok || say("O navegador bloqueou os avisos. Libere no cadeado, ao lado do endereço."))} />
+                    {NOTICE === "vibra" ? "Vibrar quando me chamarem" : "Avisar também fora desta aba"}
+                  </label>
+                )}
                 <button type="button" className="link w-fit" onClick={() => (close(), help())}>
                   Como usar a mesa
                 </button>

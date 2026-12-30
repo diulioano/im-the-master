@@ -1,6 +1,6 @@
 /** Bilhetes: o mestre escreve para uma pessoa só, e ela responde só para o mestre. */
 import { useState } from "react";
-import type { LogView } from "../../shared/view";
+import type { LogView, View } from "../../shared/view";
 import { Btn, Paper, Tape } from "../ui/kit";
 import { useTable } from "./ctx";
 
@@ -28,11 +28,17 @@ export function useRead(key: string): [number, (at: number) => void] {
   ];
 }
 
-export function Letters() {
-  const { view, log, writeTo } = useTable();
+export type Mail = { unread: LogView[]; keep: (line: LogView) => void };
+/** Mora na tela, e não no papel: a aba também precisa saber que tem bilhete esperando. */
+export function useMail(view: View, log: LogView[]): Mail {
   const { userId } = view.you;
   const [read, setRead] = useRead(`mesa:bilhetes:${view.table.id}:${userId}`);
-  const unread = log.filter((l) => l.note?.to === userId && l.at > read);
+  return { unread: log.filter((l) => l.note?.to === userId && l.at > read), keep: (line) => setRead(line.at) };
+}
+
+export function Letters({ mail: { unread, keep } }: { mail: Mail }) {
+  const { view, writeTo } = useTable();
+  const { userId } = view.you;
   const [first] = unread;
   if (!first) return null;
   return (
@@ -43,10 +49,10 @@ export function Letters() {
       </p>
       <p className="mt-1 max-h-48 overflow-y-auto text-[1.05rem] leading-relaxed whitespace-pre-wrap">{first.text}</p>
       <div className="mt-2.5 flex items-center gap-3">
-        <Btn small look="main" onClick={() => setRead(first.at)}>
+        <Btn small look="main" onClick={() => keep(first)}>
           Guardar
         </Btn>
-        <button type="button" className="link text-sm" onClick={() => (setRead(first.at), writeTo(first.note!.from))}>
+        <button type="button" className="link text-sm" onClick={() => (keep(first), writeTo(first.note!.from))}>
           Responder
         </button>
         {unread.length > 1 && <span className="ml-auto text-sm text-graphite">mais {unread.length - 1} para ler</span>}

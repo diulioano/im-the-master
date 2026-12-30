@@ -13,19 +13,21 @@ import { Board, naturalHeight, type Aim, type BoardEvents, type Tool } from "../
 import type { TableClient } from "../net/table";
 import { Btn, Paper } from "../ui/kit";
 import { useCalm } from "../ui/motion";
+import { useCall } from "../ui/notice";
 import { play } from "../ui/sound";
 import { byFinger, useAwake } from "../ui/touch";
 import { isLamp } from "../../shared/light";
 import { Arrows } from "./arrows";
 import { AimBanner, DamageNotes, FollowUp, type Aiming, type Follow, type Note } from "./Attacks";
 import { Balloon, PropBalloon } from "./Balloon";
+import { callOf } from "./bell";
 import { Clocks } from "./Clocks";
 import { Column, type Tab } from "./Column";
 import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { NextUp, TurnCard } from "./TurnCard";
 import { handOf, momentOf, paceOf, speedOf } from "./hand";
-import { Letters } from "./Letters";
+import { Letters, useMail } from "./Letters";
 import { DoorOffer, FarSignal, HpUndo } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { LastTime, RecapEditor } from "./Recap";
@@ -371,8 +373,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /** A vez em que a pessoa escolheu correr: na seguinte já não vale. */
   const [dashed, setDashed] = useState("");
   const dash = moment !== "" && dashed === moment;
-  const hand = handOf(view, gm, selection);
-  const pace = paceOf(view, gm, selection, dash);
+  const hand = handOf(view, gm, selection, online);
+  const pace = paceOf(view, gm, selection, dash, online);
   const stroll = useMemo(() => pace && { id: pace.token.id, left: pace.left, walked: pace.walked, speed: pace.speed, go: pace.go }, [pace?.token.id, pace?.left, pace?.walked, pace?.speed, pace?.go]);
   useEffect(() => board.current?.setStroll(stroll), [stroll]);
   // A pergunta do dano era da vez que passou.
@@ -726,6 +728,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     board.current?.redraw();
   });
   const myTurn = !master && hand !== null;
+  const mail = useMail(view, log);
+  useCall(callOf(view, mail.unread[0]), view.table.name);
   useAwake(view.session !== null && view.session.endedAt === null);
   // Em tela de celular o mapa inteiro deixa a peça do tamanho de uma formiga: na vez dela, a câmera chega perto.
   const visited = slim && hand ? hand.id : null;
@@ -800,7 +804,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
               <HandsUp />
               {!aiming && <LastTime />}
-              <Letters />
+              <Letters mail={mail} />
               {dropped && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   A conexão caiu. Voltando para a mesa…
@@ -905,13 +909,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 /** Chama quem estava no celular ou em outra aba. Só para quem joga: o mestre é quem passa a vez. */
 function YourTurn({ on }: { on: boolean }) {
   useEffect(() => {
-    if (!on) return;
-    play("vez");
-    const before = document.title;
-    document.title = "É a sua vez!";
-    return () => {
-      document.title = before;
-    };
+    if (on) play("vez");
   }, [on]);
   const calm = useCalm();
   const [shown, setShown] = useState(false);

@@ -6,6 +6,7 @@ import { A, go, useMe } from "../app";
 import { api } from "../net/api";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { Logo } from "../ui/Logo";
+import { useTab } from "../ui/notice";
 import { hash } from "../ink/ink";
 import { NameForm } from "./Login";
 
@@ -34,6 +35,7 @@ const when = (ts: number): string => new Date(ts).toLocaleDateString("pt-BR", { 
 
 export function Tables() {
   const { user, logout } = useMe();
+  useTab("Suas mesas");
   const [tables, setTables] = useState<TableDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

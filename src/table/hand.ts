@@ -37,24 +37,26 @@ export function rowsOf(view: View, t: TokenView): AttackRow[] {
 }
 
 /**
- * A peça da vez, se é esta pessoa quem joga com ela. O mestre tem os monstros;
- * a de um jogador, só quando a escolhe: quem faltou ainda joga pela mão dele.
+ * A peça da vez, se é esta pessoa quem joga com ela. O mestre tem os monstros e
+ * quem está fora agora; a de quem está à mesa, só quando a escolhe.
  */
-export function handOf(view: View, gm: boolean, selection: readonly TokenView[]): TokenView | null {
+export function handOf(view: View, gm: boolean, selection: readonly TokenView[], online?: readonly string[]): TokenView | null {
   const t = view.tokens.find((q) => q.id === view.turn?.current);
   if (!t) return null;
   if (!gm) return view.you.role === "jogador" && t.mine ? t : null;
-  return t.kind !== "personagem" || t.mine || (selection.length === 1 && selection[0]!.id === t.id) ? t : null;
+  const owner = view.sheets.find((s) => s.id === t.charId)?.ownerId;
+  const away = online !== undefined && owner !== undefined && !online.includes(owner);
+  return t.kind !== "personagem" || t.mine || away || (selection.length === 1 && selection[0]!.id === t.id) ? t : null;
 }
 
 export type Pace = { token: TokenView; speed: number; walked: number; left: number; /** Falso = ainda não é a vez: só planeja. */ go: boolean };
 
 /** Quem um clique no chão leva andando, e até onde. */
-export function paceOf(view: View, gm: boolean, selection: readonly TokenView[], dash: boolean): Pace | null {
+export function paceOf(view: View, gm: boolean, selection: readonly TokenView[], dash: boolean, online?: readonly string[]): Pace | null {
   const { turn, table } = view;
   if (!gm && (table.locked || view.you.role !== "jogador")) return null;
   const one = selection.length === 1 ? selection[0]! : null;
-  const now = handOf(view, gm, selection);
+  const now = handOf(view, gm, selection, online);
   // Com outra peça escolhida, o mestre está cuidando de outra coisa: o clique dele no chão é para largar a seleção.
   const mine = now && (!gm || !selection.length || one?.id === now.id) ? now : null;
   const t = mine ?? (!gm && one?.mine ? one : null);

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { draftCharacter } from "../../shared/character";
 import { blankMap } from "../../shared/map";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomState } from "../../shared/room";
-import { viewFor } from "../../shared/view";
-import { handOf, nextUp, paceOf, rowsOf, speedOf } from "./hand";
+import { logFor, viewFor, type LogView } from "../../shared/view";
+import { callOf } from "./bell";
+import { handOf, momentOf, nextUp, paceOf, rowsOf, speedOf } from "./hand";
 
 const [GM, LIA, TEO] = ["mestra", "lia", "teo"];
 let n = 0;
@@ -147,5 +148,70 @@ describe("com o que ataca", () => {
   it("o monstro que a mesa vê não entrega o que sabe fazer", () => {
     expect(rowsOf(see(GM), tokenOf(GM, foe)).map((r) => r.name)).toEqual(["Mordida"]);
     expect(rowsOf(see(LIA), tokenOf(LIA, foe))).toEqual([]);
+  });
+});
+
+describe("quem está fora agora", () => {
+  it("joga pela mão do mestre, sem ele precisar escolher a peça", () => {
+    fight();
+    const now = (online: string[]) => handOf(see(GM), true, [], online)?.id;
+    expect(now([GM, LIA, TEO])).toBeUndefined();
+    expect(now([GM, TEO])).toBe(lia);
+    expect(paceOf(see(GM), true, [], false, [GM, TEO])?.go).toBe(true);
+  });
+  it("não muda nada para os outros jogadores", () => {
+    fight();
+    expect(handOf(see(TEO), false, [], [GM, TEO])).toBeNull();
+  });
+});
+
+describe("o que chama cada pessoa quando ela está em outra janela", () => {
+  const call = (who: string, letter?: LogView) => callOf(see(who), letter)?.text ?? null;
+  const keyOf = (who: string) => callOf(see(who), undefined)?.key;
+
+  it("fora do combate e sem ninguém esperando, nada", () => {
+    expect([call(GM), call(LIA)]).toEqual([null, null]);
+    expect(momentOf(see(LIA))).toBe("");
+  });
+  it("a vez chama quem joga, e quem vem depois já se prepara", () => {
+    fight();
+    expect([call(LIA), call(TEO), call(GM)]).toEqual(["É a sua vez!", null, null]);
+    next();
+    expect([call(LIA), call(TEO), call(GM)]).toEqual([null, "Você é o próximo", "Vez de Lobo"]);
+  });
+  it("cada vez é um chamado novo, mesmo sendo a mesma pessoa", () => {
+    fight();
+    const first = keyOf(LIA);
+    next(), next(), next();
+    expect(call(LIA)).toBe("É a sua vez!");
+    expect(keyOf(LIA)).not.toBe(first);
+  });
+  it("vez de quem está escondido não chama ninguém nem entrega quem é", () => {
+    act(GM, { t: "peca.editar", tokenId: foe, hidden: true });
+    fight();
+    next();
+    expect([call(LIA), call(TEO)]).toEqual([null, null]);
+  });
+  it("o teste pedido passa na frente da vez, e o mestre sabe quando todos rolaram", () => {
+    fight();
+    act(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [charId(LIA), charId(TEO)], secret: false });
+    expect([call(LIA), call(TEO), call(GM)]).toEqual(["Role: Percepção", "Role: Percepção", null]);
+    act(LIA, { t: "teste.rolar", sheetId: charId(LIA) });
+    expect([call(LIA), call(GM)]).toEqual(["É a sua vez!", null]);
+    act(TEO, { t: "teste.rolar", sheetId: charId(TEO) });
+    expect(call(GM)).toBe("Todos rolaram: Percepção");
+  });
+  it("mão levantada chama o mestre, na ordem da fila", () => {
+    act(TEO, { t: "mao", up: true });
+    act(LIA, { t: "mao", up: true });
+    expect([call(GM), call(LIA)]).toEqual(["Téo quer falar", null]);
+  });
+  it("bilhete diz de quem é, nunca o que está escrito", () => {
+    const r = apply(state, GM, { t: "bilhete", to: LIA, text: "O guarda mente." }, ctx);
+    if (!r.ok) throw new Error(r.error);
+    const line = logFor(r.log[0]!, false, LIA)!;
+    expect(call(LIA, line)).toBe("Bilhete de Mestra");
+    fight();
+    expect(call(LIA, line)).toBe("É a sua vez!");
   });
 });

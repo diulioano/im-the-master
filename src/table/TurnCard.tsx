@@ -25,7 +25,7 @@ function Paces({ walked, total }: { walked: number; total: number }) {
   return (
     <span aria-hidden className="flex">
       {Array.from({ length: all }, (_, i) => (
-        <i key={i} className="pace" data-used={i < used || undefined} data-over={i >= n || undefined} data-tight={all > 12 || undefined} />
+        <i key={i} className="pace" data-used={i < used || undefined} data-over={i >= n || undefined} data-tight={all > 8 || undefined} />
       ))}
     </span>
   );
