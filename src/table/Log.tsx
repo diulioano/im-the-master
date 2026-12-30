@@ -26,11 +26,13 @@ export function groupLog(log: LogView[]): Group[] {
 const time = (at: number): string => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 const Line = memo(function Line({ line, text, brief }: { line: LogView; text: string; brief?: boolean | undefined }) {
-  const { gm, selection, run } = useTable();
+  const { gm, selection, run, view, log } = useTable();
   const { roll } = line;
-  const targets = gm ? selection.filter((t) => t.hp !== undefined && t.kind !== "objeto") : [];
+  // Quem foi mirado na rolagem; sem alvo, quem estiver selecionado agora.
+  const aimed = line.fx?.at ? view.tokens.filter((t) => t.id === line.fx!.at) : selection;
+  const targets = gm && roll && !log.some((l) => l.of === line.id) ? aimed.filter((t) => t.hp !== undefined && t.kind !== "objeto") : [];
   const canApply = !brief && roll && targets.length > 0 && roll.total > 0 && !roll.dice.some((d) => d.sides === 20);
-  const apply = (n: number) => void run({ t: "pv", tokenIds: targets.map((t) => t.id), delta: -n });
+  const apply = (n: number) => void run({ t: "pv", tokenIds: targets.map((t) => t.id), delta: -n, of: line.id });
 
   if (line.kind === "sessao")
     return (
@@ -65,6 +67,7 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
           {roll.crit && <span className={`ml-1.5 font-hand font-semibold ${roll.crit === "acerto" ? "text-pen" : "text-red"}`}>{roll.crit === "acerto" ? "20 natural!" : "1 natural"}</span>}
         </span>
       )}
+      {gm && line.hint && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">{line.hint}</span>}
       {line.secret && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">só você vê</span>}
       {!brief && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>}
       {canApply && (

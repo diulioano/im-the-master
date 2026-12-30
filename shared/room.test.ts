@@ -109,11 +109,46 @@ describe("segredos do mestre", () => {
     expect(viewFor(s, LIA)!.tokens.some((t) => t.id === ogre.id)).toBe(true);
   });
 
-  it("rolagem de monstro escondido sai sem nome para o jogador", () => {
+  it("rolagem de monstro escondido não chega ao jogador nem sem nome", () => {
     const { log } = run(base, GM, { t: "rolar", formula: "1d20+4", label: "Cimitarra", tokenId: foe("Goblin").id });
-    expect(logFor(log[0]!, false)).toMatchObject({ who: "Mestra", text: "Rolagem" });
-    expect(logFor(log[0]!, false)).not.toHaveProperty("gm");
+    expect(logFor(log[0]!, false)).toBeNull();
     expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin", text: "Cimitarra", secret: true });
+  });
+
+  it("mexer no baú falso e no baú de verdade manda exatamente o mesmo ao jogador", () => {
+    const m = map();
+    let s = run(base, GM, { t: "nevoa", mapId: m.id, cells: [...m.terrain].map((_, i) => i), revealed: true }).state;
+    const fake = Object.values(s.tokens).find((t) => t.monster === "mimico")!;
+    const put = run(s, GM, { t: "peca.por", mapId: m.id, x: fake.x, y: fake.y, what: { kind: "objeto", prop: "bau" } }).state;
+    const real = Object.values(put.tokens).find((t) => t.look === "bau" && t.id !== fake.id)!;
+    s = put;
+    const script = (id: string): Command[] => [
+      { t: "rolar", formula: "1d20+5", label: "Ataque com Espada", tokenId: pcOf(TEO).id, attack: { part: "golpe", strike: "corte", targetId: id } },
+      { t: "rolar", formula: "1d8", label: "Dano de Espada", tokenId: pcOf(TEO).id, attack: { part: "dano", strike: "corte", targetId: id } },
+      { t: "peca.mover", tokenId: id, x: fake.x, y: fake.y + 1 },
+      { t: "peca.editar", tokenId: id, conditions: ["envenenado"] },
+    ];
+    const told = (id: string) => {
+      let state = s;
+      return script(id).map((cmd) => {
+        // Condição em objeto de verdade a tela não oferece; o que importa é o falso não mostrar.
+        if (cmd.t === "peca.editar" && id === real.id) return "[null,[]]";
+        const next = run(state, GM, cmd);
+        const sent = JSON.stringify([patchBetween(viewFor(state, LIA)!, viewFor(next.state, LIA)!) && "peça andou", next.log.map((e) => logFor(e, false)).filter(Boolean)]);
+        state = next.state;
+        return sent.replaceAll(id, "BAU").replace(/"id\d+"/g, '"ID"');
+      });
+    };
+    expect(told(fake.id)).toEqual(told(real.id));
+    // Dano só existe no falso: some inteiro para o jogador, mesmo a zero.
+    const hit = run(s, GM, { t: "pv", tokenIds: [fake.id], delta: -500 });
+    expect(patchBetween(viewFor(s, LIA)!, viewFor(hit.state, LIA)!)).toBeNull();
+    expect(hit.log.map((e) => logFor(e, false)).filter(Boolean)).toEqual([]);
+    expect(viewFor(hit.state, GM)!.tokens.find((t) => t.id === fake.id)!.down).toBe(true);
+  });
+
+  it("criatura grande não se disfarça de objeto", () => {
+    expect(refuse(base, GM, { t: "peca.editar", tokenId: foe("Ogro").id, look: "bau" })).toMatch(/um quadrado/);
   });
 
   it("iniciativa não conta quem está escondido", () => {
@@ -141,6 +176,52 @@ describe("segredos do mestre", () => {
     const player = viewFor(base, LIA)!;
     expect(asPlayer.map).toEqual(player.map);
     expect(asPlayer.tokens.map((t) => t.id)).toEqual(player.tokens.map((t) => t.id));
+  });
+});
+
+describe("ataques", () => {
+  const strike = (targetId?: string): Command => ({ t: "rolar", formula: "1d20+5", label: "Ataque com Bordão", attack: { part: "golpe", strike: "impacto", ...(targetId ? { targetId } : {}) } });
+  const elder = () => Object.values(base.tokens).find((t) => t.kind === "npc")!;
+
+  it("golpe do jogador diz quem bateu e em quem", () => {
+    const { log } = run(base, LIA, strike(pcOf(TEO).id));
+    expect(logFor(log[0]!, false)).toMatchObject({ who: "Aurora", text: "Ataque com Bordão em Brom", fx: { by: pcOf(LIA).id, at: pcOf(TEO).id, strike: "impacto" } });
+  });
+  it("a peça que ataca é sempre a do próprio jogador", () => {
+    const { log } = run(base, LIA, { ...strike(elder().id), tokenId: pcOf(TEO).id } as Command);
+    expect(log[0]!.fx!.by).toBe(pcOf(LIA).id);
+  });
+  it("mirar em algo escondido é igual a mirar no nada", () => {
+    const strip = (l: LogEntry[]) => JSON.stringify(l).replace(/"id\d+"/g, '"ID"');
+    expect(strip(run(base, LIA, strike(foe("Goblin").id)).log)).toBe(strip(run(base, LIA, strike("não existe")).log));
+  });
+  it("CA e acerto só o mestre recebe, e a linha não vira segredo por isso", () => {
+    const { log } = run(base, LIA, strike(pcOf(TEO).id));
+    expect(logFor(log[0]!, true)!.hint).toMatch(/^CA \d+: (acerta|erra)$/);
+    expect(logFor(log[0]!, true)).not.toHaveProperty("secret");
+    expect(JSON.stringify(logFor(log[0]!, false))).not.toMatch(/CA \d|hint/);
+  });
+  it("mestre ataca alguém escondido: o jogador vê o golpe, não o alvo", () => {
+    const { log } = run(base, GM, { ...strike(foe("Goblin").id), tokenId: elder().id } as Command);
+    const seen = logFor(log[0]!, false)!;
+    expect(seen).toMatchObject({ text: "Ataque com Bordão", fx: { by: elder().id } });
+    expect(JSON.stringify(seen)).not.toContain(foe("Goblin").id);
+    expect(logFor(log[0]!, true)).toMatchObject({ text: "Ataque com Bordão em Goblin", fx: { at: foe("Goblin").id }, secret: true });
+  });
+  it("dano aplicado guarda de qual rolagem veio, e só o mestre sabe", () => {
+    const { log } = run(base, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -3, of: "rolagem1" });
+    expect(logFor(log[0]!, true)).toMatchObject({ of: "rolagem1", delta: -3 });
+    expect(logFor(log[0]!, false)).not.toHaveProperty("of");
+  });
+  it("círculo com centro na névoa não conta onde caiu", () => {
+    const area = { shape: "circulo" as const, size: 6, x: 23, y: 13 };
+    const { log } = run(base, GM, { t: "rolar", formula: "8d6", label: "Bola de fogo", tokenId: elder().id, attack: { part: "dano", strike: "magia", area, save: { ability: "des", dc: 14 } } });
+    expect(logFor(log[0]!, false)!.fx).not.toHaveProperty("area");
+    expect(logFor(log[0]!, true)).toMatchObject({ fx: { area }, hint: "CD 14" });
+  });
+  it("vida que o jogador mexe na própria ficha aponta para a peça", () => {
+    const { log } = run(base, TEO, { t: "ficha.pv", sheetId: sheetOf(TEO).id, delta: -2 });
+    expect(log[0]).toMatchObject({ tokenId: pcOf(TEO).id, delta: -2 });
   });
 });
 

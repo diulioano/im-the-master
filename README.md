@@ -52,7 +52,16 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | F, +, − | Enquadra, aproxima, afasta |
 | J, D | Abre o diário, vai para a fórmula de dados |
 | Ctrl+Z | Desfaz a última pincelada |
-| Esc | Larga a ferramenta ou a seleção |
+| Enter, com a mira aberta | Rola sem alvo |
+| Esc | Cancela a mira, larga a ferramenta ou a seleção |
+
+## Atacar
+
+Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha e círculo pintam os quadrados atingidos antes de rolar.
+
+Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade.
+
+As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema.
 
 ## Onde fica cada coisa
 

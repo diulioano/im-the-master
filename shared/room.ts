@@ -7,7 +7,7 @@ import { z } from "zod";
 import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, type Rng, type RollResult } from "./dice";
 import { MAX_HEIGHT, MAX_SIDE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, type GameMap } from "./map";
-import { CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, monsterOf, type ConditionId, type MonsterId, type NpcId, type PropId } from "./srd";
+import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, STRIKES, monsterOf, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Strike } from "./srd";
 
 export const SCHEMA_VERSION = 1;
 
@@ -49,6 +49,8 @@ export type RoomState = {
 };
 
 export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "mesa";
+/** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
+export type Fx = { part: "golpe" | "dano"; strike: Strike; by: string; at?: string; area?: Area & { x: number; y: number } };
 /** Público e nomes ficam congelados na hora: revelar algo depois não abre o passado. */
 export type LogEntry = {
   id: string;
@@ -61,14 +63,22 @@ export type LogEntry = {
   roll?: RollResult & { advantage?: "vantagem" | "desvantagem" };
   color?: string;
   tokenId?: string;
+  /** PV que mudaram, o mesmo número do texto. */
+  delta?: number;
+  fx?: Fx;
   /** Versão do mestre quando a pública precisa esconder algo. */
-  gm?: { who?: string; text?: string; tokenId?: string };
+  gm?: { who?: string; text?: string; tokenId?: string; fx?: Fx };
+  /** Só para o mestre, sem marcar a linha como segredo: "CA 13: acerta". */
+  hint?: string;
+  /** Só para o mestre: a rolagem que virou este dano. */
+  of?: string;
 };
 
 const id = z.string().min(1).max(64);
 const cells = z.array(z.number().int().min(0).max(MAX_SIDE * MAX_SIDE - 1)).min(1).max(MAX_SIDE * MAX_SIDE);
 const side = z.number().int().min(MIN_SIDE).max(MAX_SIDE);
 const coord = z.number().int().min(0).max(MAX_SIDE - 1);
+const half = z.number().min(-1).max(MAX_SIDE + 1).multipleOf(0.5);
 const terrain = z.enum(TERRAIN_KEYS);
 const mapName = z.string().trim().min(1, "Dê um nome ao mapa.").max(60);
 
@@ -107,8 +117,8 @@ export const CommandSchema = z.discriminatedUnion("t", [
     conditions: z.array(z.enum(CONDITION_IDS)).max(CONDITION_IDS.length).optional(),
   }),
   z.object({ t: z.literal("peca.tirar"), tokenIds: z.array(id).min(1).max(100) }),
-  /** Negativo = dano, positivo = cura. */
-  z.object({ t: z.literal("pv"), tokenIds: z.array(id).min(1).max(50), delta: z.number().int().min(-999).max(999) }),
+  /** Negativo = dano, positivo = cura. `of`: a rolagem de onde veio. */
+  z.object({ t: z.literal("pv"), tokenIds: z.array(id).min(1).max(50), delta: z.number().int().min(-999).max(999), of: id.optional() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
@@ -119,6 +129,16 @@ export const CommandSchema = z.discriminatedUnion("t", [
     advantage: z.enum(["vantagem", "desvantagem"]).optional(),
     crit: z.boolean().optional(),
     tokenId: id.optional(),
+    /** Sem alvo ou com alvo fora de alcance também vale: a rolagem sai do mesmo jeito. */
+    attack: z
+      .object({
+        part: z.enum(["golpe", "dano"]),
+        strike: z.enum(STRIKES),
+        targetId: id.optional(),
+        area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+        save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
+      })
+      .optional(),
   }),
   z.object({ t: z.literal("iniciativa.rolar"), tokenIds: z.array(id).min(1).max(60) }),
   z.object({ t: z.literal("iniciativa.proximo") }),
@@ -163,6 +183,8 @@ export function tokenVisible(state: RoomState, t: Token): boolean {
 
 /** Mímico com cara de baú: para os jogadores, objeto não rola nem entra na ordem do combate. */
 export const disguised = (t: Token): boolean => t.kind !== "objeto" && isProp(t.look);
+/** O que acontece com um baú de verdade não vai para o diário. Com o falso, os jogadores também não podem ler. */
+const publicly = (state: RoomState, t: Token): boolean => tokenVisible(state, t) && !disguised(t);
 
 export function numberedName(state: RoomState, mapId: string, base: string): string {
   const used = new Set(Object.values(state.tokens).filter((t) => t.mapId === mapId).map((t) => t.name));
@@ -314,8 +336,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const moved = { ...t, x: cmd.x, y: cmd.y };
       const next = { ...state, tokens: { ...state.tokens, [t.id]: moved } };
       if (t.kind === "objeto") return done({ tokens: next.tokens });
-      const before = tokenVisible(state, t);
-      const after = tokenVisible(next, moved);
+      const before = publicly(state, t);
+      const after = publicly(next, moved);
       const far = formatMeters(metersBetween(t.x, t.y, cmd.x, cmd.y));
       // Quem sai da névoa "aparece": o trajeto só existe para o mestre.
       const text = before && after ? `andou ${far}.` : after ? "apareceu." : before ? "sumiu de vista." : `andou ${far}.`;
@@ -328,6 +350,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const t = state.tokens[cmd.tokenId];
       if (!t) return fail("Peça não encontrada.");
       const pc = t.kind === "personagem";
+      // Objeto ocupa sempre um quadrado: um baú 2×2 se entregaria sozinho.
+      if (cmd.look && isProp(cmd.look) && t.size > 1) return fail("Só criatura de um quadrado passa por objeto.");
       const next: Token = {
         ...t,
         ...(cmd.name && !pc ? { name: cmd.name } : {}),
@@ -359,7 +383,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           left = Math.max(0, Math.min(t.maxHp ?? 0, (t.hp ?? 0) + cmd.delta));
           tokens[t.id] = { ...t, hp: left };
         }
-        log.push(hpEntry(entry, t.name, cmd.delta, left, tokenVisible(state, t), t.id));
+        log.push(hpEntry(entry, t.name, cmd.delta, left, publicly(state, t), t.id, cmd.of));
       }
       if (!log.length) return fail("Selecione uma criatura.");
       return done({ tokens, sheets }, log);
@@ -383,7 +407,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const sheet = state.sheets[cmd.sheetId];
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
       const data = changeHp(sheet.data, cmd.delta);
-      return done({ sheets: { ...state.sheets, [sheet.id]: { ...sheet, data } } }, [hpEntry(entry, data.name, cmd.delta, data.hp, true)]);
+      return done({ sheets: { ...state.sheets, [sheet.id]: { ...sheet, data } } }, [hpEntry(entry, data.name, cmd.delta, data.hp, true, Object.values(state.tokens).find((t) => t.charId === sheet.id)?.id)]);
     }
     case "ficha.apagar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -397,19 +421,41 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "rolar": {
       const roll = rollFormula(cmd.formula, ctx.rng, cmd.advantage ?? "normal", cmd.crit);
       if (!roll) return fail("Não entendi essa rolagem. Tente algo como 2d6+3.");
-      const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : undefined;
+      const { attack } = cmd;
+      // O jogador ataca sempre com a própria peça: o servidor acha qual é.
+      const mine = attack && !gm && mySheet ? Object.values(state.tokens).find((t) => t.charId === mySheet.id && t.mapId === state.activeMapId) : undefined;
+      const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : mine;
       const label = cmd.label || "Rolagem";
       const who = token?.name ?? (gm ? me.name : (mySheet?.data.name ?? me.name));
-      const secret = token && (!tokenVisible(state, token) || disguised(token));
+      const secret = token !== undefined && !publicly(state, token);
+
+      // Alvo que não serve é ignorado sem aviso: um erro diria que ali tem algo.
+      const aimed = attack?.targetId ? state.tokens[attack.targetId] : undefined;
+      const target = token && aimed && aimed.id !== token.id && aimed.mapId === token.mapId && (gm || tokenVisible(state, aimed)) ? aimed : undefined;
+      const seen = target !== undefined && tokenVisible(state, target);
+      const save = attack?.area && attack.save ? `, resistência de ${ABILITY_NAME[attack.save.ability]}` : "";
+      // Bola de fogo com centro na névoa: onde ela caiu é assunto do mestre.
+      const { area } = attack ?? {};
+      const map = token && state.maps[token.mapId];
+      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
+        token && attack ? { fx: { part: attack.part, strike: attack.strike, by: token.id, ...(target && (all || seen) ? { at: target.id } : {}), ...(area && (all || lit) ? { area } : {}) } } : {};
+      const textFor = (all: boolean): string => label + save + (target && (all || seen) ? ` em ${target.name}` : "");
+      const partial = !secret && ((target && !seen) || !lit);
+      const hint = target && attack?.part === "golpe" ? armorHint(state, target, roll) : area && attack?.save ? `CD ${attack.save.dc}` : undefined;
       return done({}, [
         entry({
           kind: "rolagem",
-          who: secret ? me.name : who,
-          text: secret ? "Rolagem" : label,
+          who,
+          text: textFor(secret),
           roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) },
+          // Até "alguém rolou alguma coisa" diz que tem alguém ali.
+          ...(secret ? { audience: "mestre" as const } : {}),
           ...(mySheet && !gm ? { color: mySheet.data.color } : {}),
-          ...(token && !secret ? { tokenId: token.id } : {}),
-          ...(secret ? { gm: { who, text: label, tokenId: token.id } } : {}),
+          ...(token ? { tokenId: token.id } : {}),
+          ...fxFor(secret),
+          ...(partial ? { gm: { text: textFor(true), ...fxFor(true) } } : {}),
+          ...(hint ? { hint } : {}),
         }),
       ]);
     }
@@ -443,10 +489,19 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
   }
 }
 
-function hpEntry(entry: (e: Pick<LogEntry, "kind" | "who" | "text"> & Partial<LogEntry>) => LogEntry, who: string, delta: number, left: number, visible: boolean, tokenId?: string): LogEntry {
+function hpEntry(entry: (e: Pick<LogEntry, "kind" | "who" | "text"> & Partial<LogEntry>) => LogEntry, who: string, delta: number, left: number, visible: boolean, tokenId?: string, of?: string): LogEntry {
   const hurt = delta < 0;
   const text = hurt ? `levou ${-delta} de dano${left === 0 ? " e caiu." : "."}` : `recuperou ${delta} PV.`;
-  return entry({ kind: hurt ? "dano" : "cura", who, text, audience: visible ? "todos" : "mestre", ...(tokenId ? { tokenId } : {}) });
+  return entry({ kind: hurt ? "dano" : "cura", who, text, delta, audience: visible ? "todos" : "mestre", ...(tokenId ? { tokenId } : {}), ...(of ? { of } : {}) });
+}
+
+/** O site só conta ao mestre: cobertura, magia Escudo e item mágico ele não conhece. */
+function armorHint(state: RoomState, t: Token, roll: RollResult): string | undefined {
+  const sheet = t.charId ? state.sheets[t.charId] : undefined;
+  const ac = sheet ? derive(sheet.data).ac : t.monster ? monsterOf(t.monster).ac : undefined;
+  if (ac === undefined) return undefined;
+  const hits = roll.crit === "acerto" || (roll.crit !== "falha" && roll.total >= ac);
+  return `CA ${ac}: ${hits ? "acerta" : "erra"}`;
 }
 
 /** Dano come primeiro os PV temporários, como manda o 5e. */

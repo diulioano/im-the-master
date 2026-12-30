@@ -107,12 +107,13 @@ export function DiceFall() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 overflow-hidden" aria-hidden>
       {throws.map((t) => (
-        <div key={t.key} className="absolute bottom-3 flex -translate-x-1/2 flex-col items-center" style={{ left: `${[50, 27, 73][t.slot]}%` }}>
+        <div key={t.key} className="absolute bottom-3 flex -translate-x-1/2 flex-col items-center" style={{ left: `${window.innerWidth < 860 ? 50 : [50, 27, 73][t.slot]}%` }}>
           <div className="mb-1" style={{ animation: "land .2s .62s ease-out both" }}>
-            <Paper seed={t.key} className="flex items-center gap-3 px-4 py-1">
-              <span className="font-hand text-[0.95rem] leading-tight font-semibold whitespace-nowrap text-pen">
+            <Paper seed={t.key} className="flex w-max max-w-[min(440px,calc(100vw-1.5rem))] items-center gap-3 px-4 py-1">
+              <span className="font-hand text-[0.95rem] leading-tight font-semibold text-pen">
                 {t.line.who}
                 <span className="block text-sm font-normal text-ink">{t.line.text}</span>
+                {t.line.hint && <span className="block text-sm text-graphite">{t.line.hint} (só você vê)</span>}
               </span>
               {t.line.roll && <span className={`font-title text-5xl leading-none font-black ${t.line.roll.crit === "falha" ? "text-red" : "text-pen"} ${t.line.roll.crit === "acerto" ? "marked px-1" : ""}`}>{t.line.roll.total}</span>}
             </Paper>

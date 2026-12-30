@@ -32,6 +32,28 @@ O briefing deixou a stack em aberto. Estas decisões saíram de duas rodadas de 
 | Sem iniciativa | A primeira missão precisa | Iniciativa mínima: rolar, próximo, encerrar. Condições sem regra automática |
 | Transmitir o tamanho do mapa | Entrega quanto falta explorar | **Mantido.** A folha está na mesa e o tamanho dela é visível, como numa mesa física |
 
+## Ataques, mira e animações
+
+As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área.
+
+| Proposta inicial | Contestação | Ficou |
+|---|---|---|
+| O site anuncia "acertou" ou "errou" para a mesa | Ele não conhece cobertura, magia Escudo nem item mágico, e a CA do monstro é segredo | Só o mestre lê "CA 13: acerta". O golpe é neutro; quem confirma o acerto é o dano |
+| Pedir o alvo em todo ataque | Três ataques por turno viram seis cliques | O alvo fica guardado por peça até cair, sumir ou alguém trocar |
+| Bloquear ataque fora de alcance | O mestre pode ter motivo que o site não sabe | Avisa em vermelho e deixa rolar |
+| Aplicar todas as desvantagens sozinho | "Inimigo colado" tem exceções demais | Tiro longo aplica, com botão para desligar; inimigo colado só avisa |
+| Pintar todo quadrado ao alcance | Um arco pinta o mapa inteiro | Quadrados até 9 m; além disso, contorno e anéis em quem dá para atingir |
+| Peça tomba de lado ao cair | Deitada, cobre o vizinho | Encolhe até o chão com o X; de cima, só o X |
+| Rolagem de monstro escondido sai como "Mestra: Rolagem" | Já diz que tem alguém ali | Só o mestre vê |
+
+O que o tabuleiro não pode contar:
+
+- Mirar num baú funciona igual para o de verdade e para o mímico. O falso também não mostra condição, queda nem dano ao jogador, e só criatura de um quadrado pode se disfarçar.
+- Avisos de parede e de inimigo colado usam apenas o que aquela pessoa vê.
+- Numa área, cada tela calcula os quadrados com o mapa que tem. Explosão com centro na névoa só aparece para o mestre.
+
+Como foi feito: o servidor manda no diário quem atacou, como e em quem (`fx` em `shared/room.ts`), e cada tela encena. `src/board/fx.ts` só tem tempo e traço. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

@@ -3,6 +3,7 @@ import "@fontsource/londrina-solid/latin-900.css";
 import "@fontsource-variable/shantell-sans/index.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
 import "./index.css";
+import "./ui/motion";
 import { createRoot } from "react-dom/client";
 
 const root = createRoot(document.getElementById("root")!);

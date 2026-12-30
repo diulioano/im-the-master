@@ -18,6 +18,8 @@ import {
   type RaceId,
   type SkillId,
   type WeaponId,
+  strikeOf,
+  type Strike,
 } from "./srd";
 import { withMod } from "./dice";
 
@@ -65,7 +67,7 @@ export function finalAbilities(c: Pick<Character, "base" | "race" | "freeBonus">
   return out;
 }
 
-export type AttackLine = { id: WeaponId; name: string; hit: number; damage: string; type: string; note?: string };
+export type AttackLine = { id: WeaponId; name: string; hit: number; damage: string; type: string; strike: Strike; /** Metros; 0 = só à distância. */ reach: number; range?: readonly [number, number]; note?: string };
 export type Derived = {
   abilities: Abilities;
   mods: Abilities;
@@ -124,7 +126,7 @@ export function derive(c: Character): Derived {
     const finesse = w.ability === "acuidade" || monk;
     const mod = finesse ? Math.max(mods.for, mods.des) : mods[w.ability as "for" | "des"];
     const die = id === "desarmado" && c.level >= 5 ? "1d6" : w.die;
-    return { id, name: w.name, hit: mod + proficiency, damage: withMod(die, mod), type: w.damage, ...(w.note ? { note: w.note } : {}) };
+    return { id, name: w.name, hit: mod + proficiency, damage: withMod(die, mod), type: w.damage, strike: strikeOf(w), reach: w.ranged ? 0 : 1.5, ...(w.range ? { range: w.range } : {}), ...(w.note ? { note: w.note } : {}) };
   });
 
   const casting = cls.casting && c.level >= cls.casting.from ? cls.casting : undefined;

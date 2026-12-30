@@ -76,8 +76,9 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
       kind: gm || t.kind === "personagem" ? t.kind : isProp(t.look) ? "objeto" : t.kind,
       look: t.look,
       name: t.name,
-      conditions: [...t.conditions],
-      down: sheet ? sheet.data.hp === 0 : t.hp === 0,
+      // Baú não fica envenenado nem cai: o falso não pode mostrar que fica.
+      conditions: !gm && disguised(t) ? [] : [...t.conditions],
+      down: (gm || !disguised(t)) && (sheet ? sheet.data.hp === 0 : t.hp === 0),
     };
     if (sheet) {
       view.doll = summaryOf(sheet.data);
@@ -158,12 +159,14 @@ function mask(layer: string, revealed: string, cover: string): string {
 
 export type LogView = Omit<LogEntry, "gm" | "audience"> & { secret?: boolean };
 
+/** Campo a campo, como a visão: o que for novo no diário só chega ao jogador se for escrito aqui. */
 export function logFor(entry: LogEntry, gm: boolean): LogView | null {
   if (!gm && entry.audience === "mestre") return null;
-  const { gm: own, audience, ...open } = entry;
+  const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx } = entry;
+  const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}) };
   if (!gm) return open;
-  const hidden = audience === "mestre" || own !== undefined;
-  return { ...open, ...(own ?? {}), ...(hidden ? { secret: true } : {}) };
+  const { gm: own, hint, of } = entry;
+  return { ...open, ...(own ?? {}), ...(hint ? { hint } : {}), ...(of ? { of } : {}), ...(entry.audience === "mestre" || own ? { secret: true } : {}) };
 }
 
 /* ---------- transmissão ---------- */

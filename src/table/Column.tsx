@@ -1,11 +1,11 @@
 /** O fichário à direita: uma folha só, com orelhas. */
 import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { signed, withMod } from "../../shared/dice";
 import { cellsToCover, roomRevealed } from "../../shared/map";
-import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, Paper } from "../ui/kit";
+import { Attacks } from "./Attacks";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { HpBar, HpInput, Sheet, type FullSheet } from "./Sheet";
@@ -258,7 +258,7 @@ function Overview() {
 }
 
 function Piece({ t }: { t: TokenView }) {
-  const { run, roll } = useTable();
+  const { run } = useTable();
   const name = useDraft(t.name, (v) => (v.trim() ? run({ t: "peca.editar", tokenId: t.id, name: v }) : Promise.resolve(true)));
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
@@ -294,25 +294,10 @@ function Piece({ t }: { t: TokenView }) {
       {m && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
-          <ul>
-            {m.attacks.map((k) => (
-              <li key={k.name} className="flex items-center gap-1.5 border-b border-grid py-1">
-                <span className="min-w-0 flex-1 leading-tight">
-                  <span className="font-semibold">{k.name}</span>
-                  <span className="block text-sm text-graphite">{k.type}</span>
-                </span>
-                <Btn small title="Rolar o ataque" onClick={() => roll({ formula: withMod("1d20", k.hit), label: `Ataque com ${k.name}`, tokenId: t.id })}>
-                  {signed(k.hit)}
-                </Btn>
-                <Btn small title="Rolar o dano" onClick={() => roll({ formula: k.dmg, label: `Dano de ${k.name}`, tokenId: t.id })}>
-                  {k.dmg}
-                </Btn>
-                <Btn small className="!px-2" title="Dano crítico: o dobro dos dados" aria-label={`Dano crítico de ${k.name}`} onClick={() => roll({ formula: k.dmg, label: `Dano crítico de ${k.name}`, tokenId: t.id, crit: true })}>
-                  ×2
-                </Btn>
-              </li>
-            ))}
-          </ul>
+          <Attacks
+            tokenId={t.id}
+            rows={m.attacks.map(({ dmg, type, ...k }) => ({ ...k, tokenId: t.id, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }) }))}
+          />
           {m.note && <p className="mt-2">{m.note}</p>}
         </>
       )}
@@ -322,7 +307,7 @@ function Piece({ t }: { t: TokenView }) {
         </div>
       )}
       <PieceActions tokens={[t]} />
-      {m && (
+      {m && t.size === 1 && (
         <label className="mt-5 flex items-center gap-2 text-sm">
           <span className="label">Aparece para os jogadores como</span>
           <select className="field field-sm w-auto" value={t.look} onChange={(e) => void run({ t: "peca.editar", tokenId: t.id, look: e.target.value as "bau", ...(e.target.value in PROPS ? { name: PROPS[e.target.value as "bau"] } : { name: m.name }) })}>

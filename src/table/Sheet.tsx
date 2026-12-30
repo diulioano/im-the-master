@@ -6,6 +6,7 @@ import { formatMeters } from "../../shared/map";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout } from "../ui/kit";
+import { Attacks, SpellForm } from "./Attacks";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
@@ -55,14 +56,14 @@ export function HpInput({ onDelta, autoFocus, id }: { onDelta: (delta: number) =
 }
 
 export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode }) {
-  const { view, run, roll } = useTable();
+  const { view, run, roll, attack } = useTable();
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
   const tokenId = view.tokens.find((t) => t.charId === sheet.id)?.id;
   const canRoll = mine || view.you.role === "mestre";
   const canHurt = canRoll;
-  const go = (formula: string, label: string, crit = false) => roll({ formula, label, tokenId, crit });
+  const go = (formula: string, label: string) => roll({ formula, label, tokenId });
   const save = (part: Partial<Character>) => run({ t: "ficha.salvar", sheetId: sheet.id, data: { ...c, ...part } });
   const race = raceOf(c.race);
   const cls = classOf(c.cls);
@@ -122,36 +123,21 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
       </div>
 
       <Title>Ataques</Title>
-      <ul>
-        {d.attacks.map((k) => (
-          <li key={k.id} className="flex items-center gap-1.5 border-b border-grid py-1">
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="font-semibold">{k.name}</span>
-              <span className="block text-sm text-graphite">
-                {k.type}
-                {k.note && `, ${k.note}`}
-              </span>
-            </span>
-            <Btn small disabled={!canRoll} onClick={() => go(withMod("1d20", k.hit), `Ataque com ${k.name}`)} title="Rolar o ataque">
-              {signed(k.hit)}
-            </Btn>
-            <Btn small disabled={!canRoll} onClick={() => go(k.damage, `Dano de ${k.name}`)} title="Rolar o dano">
-              {k.damage}
-            </Btn>
-            <Btn small disabled={!canRoll} onClick={() => go(k.damage, `Dano crítico de ${k.name}`, true)} title="Dano crítico: o dobro dos dados" aria-label={`Dano crítico de ${k.name}`} className="!px-2">
-              ×2
-            </Btn>
-          </li>
-        ))}
-        {!d.attacks.length && <li className="text-graphite">Nenhuma arma na ficha.</li>}
-      </ul>
+      <Attacks
+        disabled={!canRoll}
+        tokenId={tokenId}
+        rows={d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }))}
+      />
       {d.spell && (
-        <p className="mt-2 flex flex-wrap items-center gap-2">
-          Magia ({ABILITY_NAME[d.spell.ability]}): CD <strong>{d.spell.dc}</strong>
-          <Btn small disabled={!canRoll} onClick={() => go(withMod("1d20", d.spell!.attack), "Ataque mágico")}>
-            ataque {signed(d.spell.attack)}
-          </Btn>
-        </p>
+        <>
+          <p className="mt-2 flex flex-wrap items-center gap-2">
+            Magia ({ABILITY_NAME[d.spell.ability]}): CD <strong>{d.spell.dc}</strong>
+            <Btn small disabled={!canRoll} onClick={() => attack({ ...(tokenId ? { tokenId } : {}), name: "magia", strike: "magia", hit: d.spell!.attack, damage: "" }, "golpe")}>
+              ataque {signed(d.spell.attack)}
+            </Btn>
+          </p>
+          {canRoll && <SpellForm tokenId={tokenId} dc={d.spell.dc} />}
+        </>
       )}
 
       <Title>Resistências</Title>

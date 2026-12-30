@@ -319,7 +319,29 @@
   animation: drop-in 0.22s ease-out both;
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* O carimbo da vez: bate, fica e sai sozinho. */
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-13deg);
+  }
+  9% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-5deg);
+  }
+  14%,
+  84% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+/* Ligado pelo sistema da pessoa ou pelo menu da mesa (src/ui/motion.ts). */
+:root[data-calm] {
   *,
   ::before,
   ::after {

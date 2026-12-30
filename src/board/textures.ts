@@ -158,3 +158,24 @@ export const scribble = (v: number): HTMLCanvasElement =>
     for (let i = 0; i < 9; i++) d += ` Q${18 + i * 11} ${r() * 30} ${14 + i * 12} ${44 + r() * 50}`;
     ink(ctx, p(d), { color: C.graphite, width: 2.6, seed: v, alpha: 0.5 });
   });
+
+/** Quadrado que uma área vai atingir: riscado de lápis vermelho, com o chão ainda à vista. */
+export const danger = (): HTMLCanvasElement =>
+  memo("danger", (ctx) => {
+    ctx.fillStyle = "rgb(216 38 47 / 0.2)";
+    ctx.fillRect(0, 0, TEX, TEX);
+    for (let i = -TEX; i < TEX; i += 26) ink(ctx, line(i, TEX + 4, i + TEX + 8, -4), { color: C.red, width: 7, seed: i + 200, alpha: 0.72, amp: 1.6 });
+  });
+
+/** A área acontecendo: rabisco cheio na cor da magia. Três desenhos para tremer. */
+export const blast = (color: string, v: number): HTMLCanvasElement =>
+  memo(`blast${color}${v % 3}`, (ctx) => {
+    ctx.globalAlpha = 0.9;
+    pencil(ctx, full, { color: C.paper, seed: v + 1, gap: 6, width: 8, tint: 0.5, alpha: 0.9, angle: 0.4 + v });
+    pencil(ctx, full, { color, seed: hash(color, v), gap: 9, width: 8, tint: 0.4, alpha: 0.95, angle: -0.7 + (v % 3) * 0.5 });
+    const r = rng(hash("blast", color, v));
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = [18 + r() * 80, 26 + r() * 76];
+      ink(ctx, p(`M${x} ${y} Q${x + 14} ${y - 24} ${x + 24} ${y - 2} Q${x + 32} ${y + 18} ${x + 44} ${y - 6}`), { color: C.pen, width: 4, seed: i + v, alpha: 0.65 });
+    }
+  });

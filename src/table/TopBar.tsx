@@ -4,6 +4,7 @@ import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { Board } from "../board/board";
 import { Btn, Dialog, Field, Paper } from "../ui/kit";
+import { setCalm, useCalm } from "../ui/motion";
 import { useTable } from "./ctx";
 
 /** Botão que abre um papel embaixo. Fecha com Esc, com clique fora ou ao escolher. */
@@ -49,6 +50,7 @@ type Props = {
 
 export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
   const { view, gm, run, online, say } = useTable();
+  const calm = useCalm();
   const [making, setMaking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
@@ -109,6 +111,10 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
                   </li>
                 ))}
               </ul>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-pen" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
+                Animações neste aparelho
+              </label>
               <p className="text-xs leading-snug text-graphite">{SRD_ATTRIBUTION}</p>
             </div>
           )}

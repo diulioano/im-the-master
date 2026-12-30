@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { PENCILS, derive } from "../../shared/character";
-import type { Advantage } from "../../shared/dice";
+import { areaCells, bandOf, bodiesIn, isShot, metersApart, type Point } from "../../shared/aim";
+import { withMod, type Advantage } from "../../shared/dice";
 import { cellsToCover, roomRevealed } from "../../shared/map";
-import type { Command } from "../../shared/room";
+import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
-import type { SheetView, TokenView, View } from "../../shared/view";
-import { Board, naturalHeight, type BoardEvents, type Tool } from "../board/board";
+import type { LogView, SheetView, TokenView, View } from "../../shared/view";
+import { Board, naturalHeight, type Aim, type BoardEvents, type Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 import { Btn, Paper } from "../ui/kit";
+import { useCalm } from "../ui/motion";
+import { AimBanner, DamageNotes, FollowUp, type Aiming, type Note } from "./Attacks";
 import { Balloon } from "./Balloon";
 import { Column, type Tab } from "./Column";
 import { DiceFall, DiceTray } from "./Dice";
@@ -17,7 +20,7 @@ import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
 import { TopBar, ViewTools } from "./TopBar";
 import { TurnStrip } from "./Turn";
-import { Ctx, type RollAsk, type TableCtx } from "./ctx";
+import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
   client: TableClient;
@@ -83,6 +86,26 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [offer, setOffer] = useState<string[]>([]);
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
+  const calm = useCalm();
+  /** Tela estreita: o fichário cobre o mapa inteiro. */
+  const over = wide < 860;
+
+  const [aiming, setAiming] = useState<Aiming | null>(null);
+  const [hovered, setHovered] = useState<AttackAsk | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [targets, setTargets] = useState<Record<string, { id: string | null; look?: string }>>({});
+  const [farHurts, setFarHurts] = useState(true);
+  const [follow, setFollow] = useState<{ ask: AttackAsk; target: string | null } | null>(null);
+  const [rolled, setRolled] = useState<LogView[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  /** O bilhete de vida sai da frente enquanto há golpe para ver. */
+  const [quiet, setQuiet] = useState(false);
+  const quietTimer = useRef(0);
+  const hush = useCallback(() => {
+    clearTimeout(quietTimer.current);
+    setQuiet(true);
+    quietTimer.current = window.setTimeout(() => setQuiet(false), 2600);
+  }, []);
 
   const board = useRef<Board | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -113,6 +136,115 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (d20) setAdvantage("normal");
     },
     [run, advantage],
+  );
+
+  /* ---------- ataque ---------- */
+
+  const targetOf = (tokenId: string): TokenView | null | undefined => {
+    const kept = targets[tokenId];
+    if (!kept) return undefined;
+    if (kept.id === null) return null;
+    // Caiu, sumiu ou mostrou os dentes: o próximo ataque pergunta de novo.
+    return view.tokens.find((t) => t.id === kept.id && !t.down && t.look === kept.look);
+  };
+  const dropTarget = (tokenId: string) => setTargets(({ [tokenId]: _, ...rest }) => rest);
+
+  const wait = useRef(0);
+  const preview = useCallback((a: AttackAsk | null) => {
+    clearTimeout(wait.current);
+    if (a) wait.current = window.setTimeout(() => setHovered(a), 150);
+    else setHovered(null);
+  }, []);
+
+  const throwAttack = (ask: AttackAsk, part: "golpe" | "dano", target: TokenView | null, at?: Point) => {
+    const from = view.tokens.find((t) => t.id === ask.tokenId);
+    const meters = from && target ? metersApart(from, target) : 0;
+    const golpe = part === "golpe";
+    const far = golpe && farHurts && target !== null && bandOf(ask, meters) === "longe";
+    const adv: Advantage = !golpe ? "normal" : !far ? advantage : advantage === "vantagem" ? "normal" : "desvantagem";
+    const strike = ask.strike !== "flecha" && target && isShot(ask, meters) ? "arremesso" : ask.strike;
+    const label = golpe ? `Ataque com ${ask.name}${far ? " (longe)" : ""}` : `Dano ${ask.crit ? "crítico " : ""}de ${ask.name}`;
+    const place = ask.area && at ? { area: { ...ask.area, x: at.x, y: at.y } } : {};
+    setAiming(null);
+    preview(null);
+    setPointed(null);
+    setFollow(null);
+    hush();
+    void run({
+      t: "rolar",
+      formula: golpe ? withMod("1d20", ask.hit ?? 0) : ask.damage,
+      label: label.slice(0, 60),
+      ...(ask.tokenId ? { tokenId: ask.tokenId } : {}),
+      ...(ask.crit ? { crit: true } : {}),
+      ...(adv !== "normal" ? { advantage: adv } : {}),
+      attack: { part, strike, ...(target ? { targetId: target.id } : {}), ...place, ...(ask.save ? { save: ask.save } : {}) },
+    }).then((ok) => {
+      if (!ok || !golpe || !ask.damage || (column && !over)) return;
+      window.setTimeout(() => setFollow({ ask, target: target?.name ?? null }), 900);
+    });
+    if (golpe) setAdvantage("normal");
+  };
+  const attack = (ask: AttackAsk, part: "golpe" | "dano") => {
+    const from = view.tokens.find((t) => t.id === ask.tokenId);
+    // Sem peça neste mapa não há de onde mirar: rola como sempre rolou.
+    if (!from) return throwAttack(ask, part, null);
+    const kept = ask.area ? undefined : targetOf(from.id);
+    if (kept !== undefined) return throwAttack(ask, part, kept);
+    if (verb !== "mover") setVerb("mover");
+    if (over) setColumn(false);
+    preview(null);
+    setFollow(null);
+    setAiming({ ask, part, from });
+  };
+  const cancelAim = () => {
+    setAiming(null);
+    setPointed(null);
+    if (over) setColumn(true);
+  };
+  const pick = (t: TokenView | null) => {
+    if (!aiming) return;
+    if (!aiming.ask.area) setTargets((old) => ({ ...old, [aiming.from.id]: t ? { id: t.id, look: t.look } : { id: null } }));
+    throwAttack(aiming.ask, aiming.part, t);
+  };
+  useEffect(() => {
+    if (aiming && !view.tokens.some((t) => t.id === aiming.from.id)) setAiming(null);
+  }, [aiming, view.tokens]);
+
+  const kept = hovered?.tokenId ? (targetOf(hovered.tokenId)?.id ?? null) : null;
+  const aim = useMemo((): Aim | null => {
+    const ask = aiming?.ask ?? hovered;
+    if (!ask?.tokenId) return null;
+    return { from: ask.tokenId, live: aiming !== null, at: aiming ? pointed : kept, farHurts, ...(ask.reach !== undefined ? { reach: ask.reach } : {}), ...(ask.range ? { range: ask.range } : {}), ...(ask.area ? { area: ask.area } : {}) };
+  }, [aiming, hovered, pointed, kept, farHurts]);
+
+  /** Dano rolado vira bilhete quando o mestre está olhando o mapa como mestre: espiando, ele espera. */
+  useEffect(() => {
+    const { map } = view;
+    if (!gm || !map || !rolled.length) return;
+    const ready = rolled.filter((l) => view.tokens.some((t) => t.id === l.fx!.by));
+    if (!ready.length) return;
+    setRolled(rolled.filter((l) => !ready.includes(l)));
+    const fresh = ready.flatMap((l): Note[] => {
+      const { by, at, area } = l.fx as Fx;
+      const from = view.tokens.find((t) => t.id === by)!;
+      const hit = area ? bodiesIn(map, new Set(areaCells(map, area, from, area)), view.tokens) : view.tokens.filter((t) => t.id === at);
+      const left = hit.filter((t) => t.hp !== undefined && t.kind !== "objeto" && !(t.down && t.kind === "monstro")).map((t) => t.id);
+      return left.length && l.roll!.total > 0 ? [{ id: l.id, who: l.who, text: l.text, total: l.roll!.total, left, save: area !== undefined }] : [];
+    });
+    if (fresh.length) setNotes((old) => [...old, ...fresh].slice(-6));
+  }, [rolled, gm, view.map, view.tokens]);
+  const settle = useCallback((id: string, done: string[]) => setNotes((old) => old.flatMap((n) => (n.id !== id ? [n] : n.left.every((t) => done.includes(t)) ? [] : [{ ...n, left: n.left.filter((t) => !done.includes(t)) }]))), []);
+  useEffect(
+    () =>
+      client.onLog((lines) => {
+        board.current?.play(lines);
+        if (!master) return;
+        const dealt = lines.filter((l) => l.roll && l.fx?.part === "dano" && (l.fx.at || l.fx.area));
+        if (dealt.length) setRolled((old) => [...old, ...dealt].slice(-6));
+        // Tirado pelo diário: o bilhete daquela rolagem já cumpriu o papel.
+        for (const l of lines) if (l.of && l.tokenId) settle(l.of, [l.tokenId]);
+      }),
+    [client, master, settle],
   );
 
   /* ---------- ferramentas ---------- */
@@ -186,6 +318,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (!cells.length) return say("Esta sala divide todos os quadrados com outra que está aberta.");
       void run({ t: "nevoa", mapId: map.id, cells, revealed: !open }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells, revealed: open }]]));
     },
+    aim: (id) => {
+      const t = view.tokens.find((q) => q.id === id);
+      if (t) pick(t);
+    },
+    aimArea: (x, y) => aiming && throwAttack(aiming.ask, aiming.part, null, { x, y }),
     frame: () => {
       const el = balloon.current;
       const b = board.current;
@@ -197,7 +334,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (!r) return;
       const box = area.getBoundingClientRect();
       const [w, h] = [el.offsetWidth, el.offsetHeight];
-      const right = r.x + r.w + 14 + w < box.right - 6;
+      const foe = targetOf(id!);
+      const beside = foe && b.rectOf(foe.id);
+      // Do outro lado de quem está sendo atacado, se couber.
+      const right = r.x + r.w + 14 + w < box.right - 6 && !(beside && beside.x > r.x && r.x - w - 14 > box.left);
       const x = right ? r.x + r.w + 14 : r.x - w - 14;
       const y = Math.max(box.top + 4, Math.min(box.bottom - h - 4, r.y + r.h / 2 - h / 2));
       el.style.transform = `translate(${Math.max(box.left + 4, x)}px, ${y}px)`;
@@ -217,6 +357,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       place: (...a) => h.current.place(...a),
       room: (a) => h.current.room(a),
       frame: () => h.current.frame(),
+      aim: (a) => h.current.aim(a),
+      aimArea: (...a) => h.current.aimArea(...a),
     });
     board.current = b;
     return () => {
@@ -226,7 +368,6 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   }, []);
 
   const w = wide >= 1360 ? 400 : 360;
-  const over = wide < 860;
   useLayoutEffect(() => {
     const on = () => setWide(window.innerWidth);
     window.addEventListener("resize", on);
@@ -250,6 +391,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (fresh.length) setOffer(fresh.map((t) => t.id));
   }, [view.map, view.tokens, gm]);
   useEffect(() => board.current?.setTool(tool), [tool]);
+  useEffect(() => board.current?.setAim(aim), [aim]);
+  useEffect(() => board.current?.setCalm(calm), [calm]);
   useEffect(() => board.current?.setMarks(lasso), [lasso]);
   useEffect(() => board.current?.setSelection(ids), [ids]);
   useEffect(() => board.current?.setTurn(view.turn?.current ?? null), [view.turn?.current]);
@@ -306,6 +449,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (document.querySelector("dialog[open]")) return;
     if (e.key === "Escape") {
       if (typing) return at!.blur();
+      if (aiming) return cancelAim();
       if (placing) return setPlacing(null);
       if (verb !== "mover") return setVerb("mover");
       return setIds([]);
@@ -348,14 +492,15 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     };
   }, []);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
-  const target = selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
+  const target = aiming || quiet ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
   useLayoutEffect(() => {
     if (balloon.current) balloon.current.dataset.token = target?.id ?? "";
     board.current?.redraw();
   });
+  const myTurn = !master && view.tokens.some((t) => t.mine && t.id === view.turn?.current);
   const noMap = !view.map;
   const used = new Set(view.sheets.map((s) => s.data.color));
 
@@ -386,6 +531,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             )}
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
               <TurnStrip />
+              {aiming && <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />}
+              {follow && !aiming && <FollowUp ask={follow.ask} target={follow.target} onDone={() => setFollow(null)} />}
+              {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
               {dropped && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   A conexão caiu. Voltando para a mesa…
@@ -450,6 +598,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           </aside>
         )}
 
+        <YourTurn on={myTurn} />
+
         {toast && (
           <div key={toast.id} role="alert" className="animate-drop-in pointer-events-none absolute inset-x-0 top-24 z-40 flex justify-center px-4">
             <Paper seed={toast.id} className="px-5 py-2.5 font-semibold text-pen">
@@ -461,6 +611,35 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {inviting && invite?.(() => setInviting(false))}
       </main>
     </Ctx.Provider>
+  );
+}
+
+/** Chama quem estava no celular ou em outra aba. Só para quem joga: o mestre é quem passa a vez. */
+function YourTurn({ on }: { on: boolean }) {
+  useEffect(() => {
+    if (!on) return;
+    const before = document.title;
+    document.title = "É a sua vez!";
+    return () => {
+      document.title = before;
+    };
+  }, [on]);
+  const calm = useCalm();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    setShown(on);
+    if (!on) return;
+    const t = setTimeout(() => setShown(false), 2300);
+    return () => clearTimeout(t);
+  }, [on]);
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 top-[34%] z-40 flex justify-center">
+      {shown && (
+        <span className="border-[5px] border-red bg-paper/90 px-6 pt-1 pb-2 font-title text-6xl leading-none font-black text-red" style={calm ? {} : { animation: "stamp 2.3s both" }}>
+          É a sua vez
+        </span>
+      )}
+    </div>
   );
 }
 

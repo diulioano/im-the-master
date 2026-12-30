@@ -2,11 +2,25 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Advantage } from "../../shared/dice";
 import type { Command } from "../../shared/room";
+import type { Ability, Area, Strike } from "../../shared/srd";
 import type { LogView, TokenView, View } from "../../shared/view";
 import type { Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 
 export type RollAsk = { formula: string; label: string; tokenId?: string | undefined; crit?: boolean };
+/** Um ataque pronto para rolar. Sem `reach` nem `range`, o site não sabe o alcance e não opina. */
+export type AttackAsk = {
+  tokenId?: string;
+  name: string;
+  strike: Strike;
+  hit?: number;
+  damage: string;
+  crit?: boolean;
+  reach?: number;
+  range?: readonly [number, number];
+  area?: Area;
+  save?: { ability: Ability; dc: number };
+};
 export type TableCtx = {
   client: TableClient;
   view: View;
@@ -24,6 +38,15 @@ export type TableCtx = {
   advantage: Advantage;
   setAdvantage: (a: Advantage) => void;
   roll: (r: RollAsk) => void;
+  /** Rola já no alvo guardado, ou pede um no mapa. */
+  attack: (a: AttackAsk, part: "golpe" | "dano") => void;
+  /** Mostra no mapa até onde o ataque vai, sem escolher nada. */
+  preview: (a: AttackAsk | null) => void;
+  /** `null` = a pessoa escolheu rolar sem alvo; `undefined` = ainda não escolheu. */
+  targetOf: (tokenId: string) => TokenView | null | undefined;
+  dropTarget: (tokenId: string) => void;
+  farHurts: boolean;
+  setFarHurts: (on: boolean) => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);
