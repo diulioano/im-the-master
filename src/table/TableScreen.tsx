@@ -20,7 +20,7 @@ import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Letters } from "./Letters";
 import { DoorOffer, FarSignal, HpUndo } from "./Notices";
-import { Pencils, ToolPanel, VERBS, type Placing, type Verb } from "./Ruler";
+import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
 import { Camera, TableActions, TopBar } from "./TopBar";
@@ -459,7 +459,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const slim = span < 640 || low;
   /** Sem largura para tudo numa linha, o varal desce para uma só dele. */
   const stacked = span < 860 && !(low && span >= 600);
-  const left = gm ? (slim ? 48 : 96) : 16;
+  const left = gm ? (slim ? 58 : 96) : 16;
   // Fixos por formato de tela: aviso que entra e sai não pode sacudir o mapa.
   const top = (banner ? 40 : 0) + (stacked ? 194 : low ? (view.turn ? 112 : 76) : 128);
   const bottom = low ? 84 : slim ? 128 : 104;
@@ -637,7 +637,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           </div>
           {stacked && <div className="flex shrink-0">{varal}</div>}
           <div className="relative flex min-h-0 flex-1 items-start gap-3">
-            {gm && !noMap && <Pencils verb={verb} setVerb={setVerb} slim={slim} low={low} />}
+            {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && (
               <div className="flex h-full min-h-0 items-start">
                 <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} />

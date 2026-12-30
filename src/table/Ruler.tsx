@@ -1,39 +1,34 @@
-/** O estojo do mestre: cinco lápis saindo da borda e, ao lado, só as opções do que está em uso. */
-import { useState, type CSSProperties, type ReactNode } from "react";
+/** As ferramentas do mestre: uma tira com cinco verbos e, ao lado, só as opções do que está em uso. */
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
 import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
 import { topTexture } from "../board/textures";
-import { Btn, Cutout, InkIcon, Paper, PencilShape, Swatch } from "../ui/kit";
+import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
 import { useTable } from "./ctx";
 
 export type What = Extract<Command, { t: "peca.por" }>["what"];
 export type Placing = { what: What; name: string };
 
-/** O nome escrito no lápis é o que ele faz: "borracha" sugeriria apagar, e revelar não apaga. */
+/** O nome é o que a ferramenta faz: "borracha" sugeriria apagar, e revelar não apaga. */
 export const VERBS = [
-  { id: "mover", name: "Mover", key: "M", color: "#ffd23f", on: "#1b2f8f" },
-  { id: "terreno", name: "Terreno", key: "T", color: "#2f7d40", on: "#fff" },
-  { id: "altura", name: "Altura", key: "A", color: "#b8501a", on: "#fff" },
-  { id: "revelar", name: "Revelar", key: "R", color: "#2456b8", on: "#fff" },
-  { id: "pecas", name: "Peças", key: "P", color: "#c0242d", on: "#fff" },
+  { id: "mover", name: "Mover", key: "M" },
+  { id: "terreno", name: "Terreno", key: "T" },
+  { id: "altura", name: "Altura", key: "A" },
+  { id: "revelar", name: "Revelar", key: "R" },
+  { id: "pecas", name: "Peças", key: "P" },
 ] as const;
 export type Verb = (typeof VERBS)[number]["id"];
 
-export function Pencils({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: Verb) => void; slim: boolean; low: boolean }) {
+export function Tools({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: Verb) => void; slim: boolean; low: boolean }) {
   return (
-    <div className={`pointer-events-auto relative -ml-3 flex shrink-0 flex-col ${low ? "gap-0.5" : "gap-1.5 pt-1"} ${slim ? "w-[70px]" : "w-[112px]"}`} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
+    <div className="strip pointer-events-auto shrink-0" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       {VERBS.map((v) => (
-        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className="pencil" style={{ "--on": v.on, ...(slim ? { marginLeft: -78, paddingLeft: 86, height: low ? 34 : 42 } : {}) } as CSSProperties}>
-          <PencilShape color={v.color} />
-          <span className={`relative flex items-baseline gap-1.5 font-hand leading-none font-bold ${slim ? "sr-only" : "pl-3.5 text-[0.98rem]"}`}>{v.name}</span>
-          {slim && (
-            <span aria-hidden className="relative rounded-full bg-paper p-[3px] shadow-[0_0_0_1.6px_var(--color-pen)]">
-              <InkIcon name={v.id} size={20} />
-            </span>
-          )}
+        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`tool ${low ? "h-[34px] w-11" : slim ? "h-11 w-11" : "h-[52px] w-[70px]"}`}>
+          <InkIcon name={v.id} size={slim ? 24 : 26} />
+          <span className={slim ? "sr-only" : "font-hand text-[0.84rem] leading-none font-semibold"}>{v.name}</span>
         </button>
       ))}
     </div>

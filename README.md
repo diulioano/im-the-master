@@ -64,7 +64,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 ## Em cima da mesa
 
 - **Varal, no alto:** o grupo, com a vida de quem você pode ver. No combate vira a ordem de iniciativa. Clicar num papel abre a ficha ou seleciona a peça.
-- **Lápis, à esquerda:** as ferramentas do mestre.
+- **Tira, à esquerda:** as ferramentas do mestre.
 - **Caderno, à direita:** ficha, grupo e diário. Sem nada selecionado, o mestre vê a planta do mapa: clique numa sala, na planta ou na lista, para revelar ou cobrir.
 - **Tampa da caixa, embaixo:** os dados. "vant." e "desv." valem para o próximo d20. No celular, os outros dados ficam em "Dados".
 

@@ -176,19 +176,6 @@ export const Peg = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-/** Lápis de cor deitado: três faces no corpo, madeira apontada e a ponta na cor. */
-export const PencilShape = ({ color }: { color: string }) => (
-  <svg aria-hidden viewBox="0 0 146 38" preserveAspectRatio="none">
-    <g stroke="#1b2f8f" strokeWidth="1.8" strokeLinejoin="round">
-      <path d="M0 3H108Q113 6 108 9.500 Q114 14 108 19 Q114 24 108 28.500 Q113 32 108 35H0Z" fill={color} />
-      <path d="M108 3L143 17.500Q145 19 143 20.500L108 35Q113 32 108 28.500Q114 24 108 19Q114 14 108 9.500Q113 6 108 3Z" fill="#f0cd98" />
-      <path d="M131 12.500L143 17.500Q145 19 143 20.500L131 25.500Q133.500 19 131 12.500Z" fill={color} />
-    </g>
-    <path d="M0 5H107V9H0Z" fill="#fff" opacity=".34" />
-    <path d="M0 28.500H107V33.500H0Z" fill="#101840" opacity=".24" />
-  </svg>
-);
-
 /** Amostra de um desenho qualquer num canvas pequeno (terrenos, por exemplo). */
 export function Swatch({ source, size }: { source: () => HTMLCanvasElement; size: number }) {
   return <Drawing w={size} h={size} deps={[]} draw={(ctx, dpr) => ctx.drawImage(source(), 0, 0, size * dpr, size * dpr)} />;

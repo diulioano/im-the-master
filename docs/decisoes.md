@@ -41,7 +41,7 @@ Antes, tudo que não era mapa era um retângulo branco de mesmo peso. Agora cada
 | Escrivaninha e tapete de corte | O fundo do mapa | O tapete tem fim e régua na beira: dá escala e diz onde o mundo acaba |
 | Etiqueta escolar | Nome da mesa, mapa, sessão e trava | Texto sobre papel continua legível com o mapa aproximado por baixo |
 | Varal | O grupo; no combate, a ordem de iniciativa | A vida do grupo não aparecia em lugar nenhum. Sai de `view`, então mostra a cada um só o que ele já podia ver |
-| Lápis de cor | As cinco ferramentas do mestre | O que está em uso sai do estojo. Os nomes continuam sendo verbos |
+| Tira de papel | As cinco ferramentas do mestre, com ícone e nome | Igual à tira da câmera, do outro lado. Já foi um estojo de lápis de cor: o formato chamava mais atenção que a ferramenta. Os nomes continuam sendo verbos |
 | Tampa da caixa | Os dados, com o d20 em destaque | É o dado de quase toda rolagem. Vantagem e desvantagem ficam encostadas nele, e com elas o botão mostra dois |
 | Caderno espiral | Ficha, grupo e diário | Capa azul para quem joga, vermelha para quem mestra: dá para saber em que papel se está |
 | Caixas de jogo | A lista de mesas | Cada mesa tem capa e cor próprias |
