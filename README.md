@@ -20,6 +20,16 @@ Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https:/
 node scripts/classes.mjs
 ```
 
+## Base do SRD em português
+
+Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A tela ainda não lê essa base.
+
+A tradução é nossa e não foi revisada por uma pessoa; fica em `scripts/srd-pt/`. Para corrigir um trecho, edite lá e gere de novo:
+
+```bash
+node scripts/srd.mjs
+```
+
 ## Ver sem instalar nada
 
 ```bash

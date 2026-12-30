@@ -16,6 +16,8 @@ const demoMeta: Plugin = {
 /** `--mode demo` gera um HTML só, com a mesa de demonstração rodando no navegador. */
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(mode === "demo" ? [demoMeta, viteSingleFile()] : [])],
+  // A demonstração é um HTML só: não leva junto a base de regras de public/.
+  publicDir: mode === "demo" ? false : "public",
   build: mode === "demo" ? { outDir: "dist-demo" } : {},
   server: { proxy: { "/api": { target: "http://127.0.0.1:8787", ws: true } } },
 }));
