@@ -51,7 +51,7 @@ Só é preciso uma chave, uma vez:
 
 Se a primeira publicação aconteceu antes de a chave existir, rode de novo em **Actions > Deploy > Run workflow**.
 
-O link de entrada sai pelo e-mail do próprio Cloudflare, com o remetente `entrar@bet.diuliano.com`, que já está verificado na conta. Para usar outro endereço, troque `EMAIL_FROM` e `allowed_sender_addresses` em `wrangler.jsonc`. Para enviar pelo Resend, cadastre a chave com `pnpm wrangler secret put RESEND_API_KEY`: ela passa a ter preferência.
+O link de entrada sai pelo e-mail do próprio Cloudflare, com o remetente `entrar@bet.diuliano.com`, que já está verificado na conta. Para usar outro endereço, troque `EMAIL_FROM` e `allowed_sender_addresses` em `wrangler.jsonc`. Para enviar pelo Resend, crie no GitHub o segredo `RESEND_API_KEY` (no mesmo lugar do `CLOUDFLARE_API_TOKEN`) e rode o deploy: ele cadastra a chave no Cloudflare, e ela passa a ter preferência. O domínio do remetente precisa estar verificado no Resend. Apagar o segredo do GitHub não tira a chave do Cloudflare; para voltar atrás, use `pnpm wrangler secret delete RESEND_API_KEY`.
 
 ## Testes
 

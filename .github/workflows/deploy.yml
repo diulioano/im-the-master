@@ -49,3 +49,14 @@ jobs:
 
       - name: Publica
         run: pnpm run deploy
+
+      # Opcional: sem o segredo, o link de entrada sai pelo e-mail do Cloudflare.
+      - name: Chave do Resend
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          if [ -z "$RESEND_API_KEY" ]; then
+            echo "Sem RESEND_API_KEY no GitHub: nada a cadastrar."
+            exit 0
+          fi
+          printf '%s' "$RESEND_API_KEY" | pnpm exec wrangler secret put RESEND_API_KEY
