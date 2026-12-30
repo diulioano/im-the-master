@@ -2,15 +2,18 @@
  * O bilhete da vez, preso na tampa dos dados. Embaixo fica o que é da pessoa, no
  * alto o que é da mesa: a mira e o dano que vem depois dela ocupam este lugar.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { deathState } from "../../shared/life";
 import { METERS_PER_TILE, formatMeters } from "../../shared/map";
 import { metersApart } from "../../shared/aim";
 import { signed } from "../../shared/dice";
+import { CONDITION_RULES } from "../../shared/rules";
+import type { ConditionId } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { FollowRow, type Follow } from "./Attacks";
+import { ConditionTags } from "./Conditions";
 import { useDeathRoll } from "./Death";
 import { nextUp, rowsOf, speedOf } from "./hand";
 import { CloseX } from "./Notices";
@@ -119,11 +122,15 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
 /** Com o que atacar, a um clique. O alvo guardado aparece antes: rola nele, sem perguntar. */
 function Strikes({ token, slim }: { token: TokenView; slim: boolean }) {
   const { view, attack, preview, targetOf, dropTarget } = useTable();
+  const [open, setOpen] = useState<ConditionId | null>(null);
   const rows = useMemo(() => rowsOf(view, token), [view.sheets, token.id, token.monster]);
   const to = targetOf(token.id);
-  if (!rows.length) return <span className="text-sm text-graphite">Sem ataque na ficha.</span>;
+  const told = open && token.conditions.includes(open) ? open : null;
   return (
+    <>
     <div className={`flex items-center gap-1.5 ${slim ? "no-bar -mx-2.5 overflow-x-auto px-2.5" : "flex-wrap"}`} role="group" aria-label="Atacar">
+      <ConditionTags list={token.conditions} open={told} setOpen={setOpen} />
+      {!rows.length && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (
         <span className="flex shrink-0 items-center text-sm whitespace-nowrap">
           em <strong className="marked mx-1 max-w-[120px] truncate px-1 text-pen">{to.name}</strong> {formatMeters(metersApart(token, to))}
@@ -138,6 +145,8 @@ function Strikes({ token, slim }: { token: TokenView; slim: boolean }) {
         </span>
       ))}
     </div>
+    {told && <p className="mt-1.5 text-sm leading-snug">{CONDITION_RULES[told].text}</p>}
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Search, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
@@ -52,9 +52,11 @@ type Props = {
   lookAt: (mapId: string | null) => void;
   /** Entre uma sessão e outra: rever o resumo que vai abrir a próxima. */
   onRecap?: (() => void) | undefined;
+  /** No celular do mestre a busca não cabe no alto: mora aqui. */
+  onFind?: (() => void) | undefined;
 };
 
-export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
+export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
@@ -89,6 +91,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
             {(close) => (
               <div className="flex flex-col gap-4">
                 {table.campaign && <p className="font-hand font-semibold text-pen">{table.campaign}</p>}
+                {onFind && (
+                  <Btn className="self-start" onClick={() => (close(), onFind())}>
+                    <Search size={17} strokeWidth={2.8} /> Achar peça ou regra
+                  </Btn>
+                )}
                 {gm && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Btn small look={live ? "plain" : "main"} onClick={() => void run({ t: live ? "sessao.encerrar" : "sessao.abrir" }).then(close)}>
@@ -304,11 +311,16 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
 }
 
 /** O que é da mesa, não da câmera: espiar como jogador e apontar um lugar. */
-type ActionsProps = { peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
-export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
+type ActionsProps = { onFind: (() => void) | undefined; peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
+export function TableActions({ onFind, peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
   const { gm, askTrial, help } = useTable();
   return (
     <>
+      {onFind && (
+        <Btn small icon={!roomy} onClick={onFind} title="Achar peça, perícia, monstro, sala ou regra (Ctrl K)">
+          <Search size={17} strokeWidth={2.8} /> <span className={roomy ? "" : "sr-only"}>Achar</span>
+        </Btn>
+      )}
       {gm && (
         <Btn small onClick={() => askTrial()} title="Escolher um teste e quem rola. Cada jogador recebe um botão." aria-label="Pedir teste">
           <Dices size={17} strokeWidth={2.4} /> <span className={roomy ? "" : "sr-only"}>Teste</span>

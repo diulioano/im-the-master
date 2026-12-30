@@ -7,6 +7,7 @@ import { cellsToCover, roomRevealed, type Room } from "../../shared/map";
 import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
+import type { TrialWhat } from "../../shared/trial";
 import type { LogView, SheetView, Signal, TokenView, View } from "../../shared/view";
 import { DICE_MS } from "../board/fx";
 import { Board, naturalHeight, type Aim, type BoardEvents, type Tool } from "../board/board";
@@ -21,10 +22,13 @@ import { Arrows } from "./arrows";
 import { AimBanner, DamageNotes, FollowUp, type Aiming, type Follow, type Note } from "./Attacks";
 import { Balloon, PropBalloon } from "./Balloon";
 import { callOf } from "./bell";
+import type { Act, Deed } from "./catalog";
 import { Clocks } from "./Clocks";
 import { Column, type Tab } from "./Column";
+import { toggleCondition } from "./Conditions";
 import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
+import { Find } from "./Find";
 import { NextUp, TurnCard } from "./TurnCard";
 import { handOf, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
@@ -38,7 +42,7 @@ import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
 import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
-import { Varal, hungPlayers } from "./Turn";
+import { Varal, hungPlayers, startOf } from "./Turn";
 import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
@@ -95,6 +99,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [tool, setTool] = useState<Tool>(TOOL_OF.mover);
   const [placing, setPlacingState] = useState<Placing | null>(null);
   const [library, setLibrary] = useState(false);
+  const [finding, setFinding] = useState(false);
+  /** A peça veio da busca: a gaveta não abre em cima do mapa em que ela vai cair. */
+  const [quick, setQuick] = useState(false);
   const [lasso, setLasso] = useState<number[]>([]);
   const [undo, setUndo] = useState<Command[][]>([]);
   const [advantage, setAdvantage] = useState<Advantage>("normal");
@@ -112,7 +119,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [far, setFar] = useState<(Signal & { id: number }) | null>(null);
   const [pointing, setPointing] = useState(false);
   const [letterTo, setLetterTo] = useState("");
-  const [asking, setAsking] = useState<{ preset: string[] | null } | null>(null);
+  const [asking, setAsking] = useState<{ preset: string[] | null; first?: TrialWhat } | null>(null);
   const [recapping, setRecapping] = useState(false);
   const [askingRest, setAskingRest] = useState<Rest | null>(null);
   const stickers = useStickers(client);
@@ -405,6 +412,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   };
   const setVerb = (v: Verb) => {
     setLasso([]);
+    setQuick(false);
     setPlacingState(null);
     setLibrary(v === "pecas");
     setTool(v === "pecas" ? TOOL_OF.mover : TOOL_OF[v]);
@@ -637,6 +645,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const at = e.target as HTMLElement | null;
     const typing = at?.closest?.("input,textarea,select,[contenteditable]");
     if (document.querySelector("dialog[open]")) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") return e.preventDefault(), setFinding(true);
     if (e.key === "Escape") {
       if (typing) return at!.blur();
       if (pointing) return setPointing(false);
@@ -661,6 +670,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (k === "-") board.current?.zoomBy(1 / 1.2);
     else if (k === "o") (board.current?.signalHover() || setPointing(true));
     else if (k === "?") help();
+    else if (k === "/") (e.preventDefault(), setFinding(true));
     else if (k === "j") (setColumn(true), setTab("diario"));
     else if (k === "d") (e.preventDefault(), document.getElementById("formula")?.focus());
     else if (k === "n" && hand && !gm) passTurn();
@@ -754,6 +764,57 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     setReading(sheetId);
     setTab("dois");
   };
+
+  /* ---------- achar ---------- */
+
+  const starter = startOf(view, run);
+  const deeds: Record<Deed, () => void> = {
+    iniciativa: starter.start,
+    passar: passTurn,
+    voltar: () => void run({ t: "iniciativa.anterior" }),
+    curto: () => askRest("curto"),
+    longo: () => askRest("longo"),
+    teste: () => askTrial(),
+    travar: () => void run({ t: "mesa.editar", locked: !view.table.locked }),
+    apontar: () => setPointing(true),
+    diario: () => (setColumn(true), setTab("diario")),
+    bilhete: () => writeTo(view.table.members.find((m) => m.role === "mestre")?.userId ?? ""),
+    guia: help,
+    camera: () => setFlat(!flat),
+    enquadrar: () => board.current?.whole(),
+  };
+  const act = (a: Act) => {
+    // O que acontece no mapa precisa do mapa à vista.
+    if (over && a.do !== "ficha" && a.do !== "pedir" && a.do !== "condicao") setColumn(false);
+    if (a.do === "por") {
+      setLasso([]);
+      setLibrary(false);
+      setPlacing({ what: a.what, name: a.name });
+      return setQuick(true);
+    }
+    if (a.do === "peca") {
+      if (gm) select([a.tokenId]);
+      return board.current?.focus(a.tokenId);
+    }
+    if (a.do === "sala") {
+      const cells = view.map?.rooms.find((r) => r.id === a.roomId)?.cells ?? [];
+      const w = view.map?.w ?? 1;
+      const mid = (list: number[]) => Math.round(list.reduce((s, n) => s + n, 0) / Math.max(1, list.length));
+      board.current?.lookAt(mid(cells.map((c) => c % w)), mid(cells.map((c) => Math.floor(c / w))));
+      return toggleRoom(a.roomId);
+    }
+    if (a.do === "ficha") return openSheet(a.sheetId);
+    if (a.do === "mapa") return lookAt(view.maps.some((m) => m.active && m.id === a.mapId) ? null : a.mapId);
+    if (a.do === "pedir") {
+      const heroes = selection.flatMap((t) => t.charId ?? []);
+      return setAsking({ preset: heroes.length ? heroes : null, first: a.what });
+    }
+    if (a.do === "rolar") return roll(a);
+    if (a.do === "atacar") return attack(a.row, "golpe");
+    if (a.do === "condicao") return void toggleCondition(run, selection, a.condition);
+    if (a.do === "ferramenta") return setVerb(a.verb);
+    deeds[a.what]();
+  };
   // Deitado, o varal só sai da gaveta no combate: fora dele, quem precisa de lugar é o mapa.
   const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} />;
   const used = new Set(view.sheets.map((s) => s.data.color));
@@ -768,10 +829,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <div ref={areaRef} className={`pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 ${slim ? "p-2" : "p-3"}`} style={{ right }}>
           {banner}
           <div className={`relative z-20 flex items-start gap-4 ${stacked || low ? "" : "min-h-[134px]"}`}>
-            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} />
+            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} onFind={slim && master ? () => setFinding(true) : undefined} />
             {!stacked && varal}
             <div className={`pointer-events-auto flex shrink-0 items-start gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
-              <TableActions peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1240} />
+              <TableActions onFind={slim && master ? undefined : () => setFinding(true)} peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1240} />
               {!column && !slim && (
                 <Btn small onClick={() => setColumn(true)} title="Abrir o caderno">
                   <BookOpen size={17} strokeWidth={2.5} /> {gm ? "Caderno" : "Ficha"}
@@ -782,7 +843,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           {stacked && <div className="flex shrink-0">{varal}</div>}
           <div className="relative flex min-h-0 flex-1 items-start gap-3" style={{ "--hand": `${lift}px` } as CSSProperties}>
             {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
-            {gm && !noMap && verb !== "mover" && (
+            {gm && !noMap && verb !== "mover" && !(quick && placing) && (
               <div className="flex h-full min-h-0 items-start">
                 <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
               </div>
@@ -792,6 +853,15 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               {pointing && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   {byFinger() ? "Toque" : "Clique"} no lugar que você quer mostrar.
+                </p>
+              )}
+              {quick && placing && (
+                <p role="status" className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 bg-marker px-3 py-1 font-hand font-semibold text-pen">
+                  {byFinger() ? "Toque" : "Clique"} onde pôr {placing.name}
+                  {slim ? "." : ", quantas vezes quiser."}
+                  <button type="button" className="underline underline-offset-2" onClick={() => setPlacing(null)}>
+                    Pronto
+                  </button>
                 </p>
               )}
               {!aiming && !peek && !hand && <DeathCall />}
@@ -886,7 +956,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             {undoSlip}
           </div>
         )}
-        <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} onClose={() => setAsking(null)} />
+        <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} first={asking?.first} onClose={() => setAsking(null)} />
+        <Find open={finding} onClose={() => setFinding(false)} ready={starter.ready} playing={gm ? view.turn !== null : hand !== null} flat={flat} act={act} />
         <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />

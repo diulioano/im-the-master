@@ -56,10 +56,9 @@ export function Field({ label, hint, error, className = "", ...rest }: InputHTML
   );
 }
 
-/** Diálogo nativo: foco preso, Esc fecha, fundo inerte. */
-export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number }) {
+/** Janela nativa: foco preso, Esc fecha, fundo inerte. */
+export function Modal({ open, onClose, className = "", children, ...name }: { open: boolean; onClose: () => void; className?: string; children: ReactNode; "aria-label"?: string; "aria-labelledby"?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -67,30 +66,31 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { ope
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
-      className={`m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-desk-dark/75 ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}
-    >
-      {open && (
-        <Paper seed={seed} className="animate-drop-in">
-          <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
-          <div className="flex max-h-[92dvh] flex-col">
-            <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-2">
-              <h2 id={titleId} className="text-3xl text-pen">
-                {title}
-              </h2>
-              <button type="button" onClick={onClose} aria-label="Fechar" className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center text-pen hover:text-red">
-                <X size={22} strokeWidth={2.6} />
-              </button>
-            </header>
-            <div className="min-h-0 overflow-y-auto px-6 pb-6">{children}</div>
-          </div>
-        </Paper>
-      )}
+    <dialog ref={ref} {...name} onClose={onClose} onPointerDown={(e) => e.target === e.currentTarget && onClose()} className={`max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-desk-dark/75 ${className}`}>
+      {open && children}
     </dialog>
+  );
+}
+
+export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number }) {
+  const titleId = useId();
+  return (
+    <Modal open={open} onClose={onClose} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
+      <Paper seed={seed} className="animate-drop-in">
+        <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
+        <div className="flex max-h-[92dvh] flex-col">
+          <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 id={titleId} className="text-3xl text-pen">
+              {title}
+            </h2>
+            <button type="button" onClick={onClose} aria-label="Fechar" className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center text-pen hover:text-red">
+              <X size={22} strokeWidth={2.6} />
+            </button>
+          </header>
+          <div className="min-h-0 overflow-y-auto px-6 pb-6">{children}</div>
+        </div>
+      </Paper>
+    </Modal>
   );
 }
 
@@ -148,6 +148,9 @@ const ICONS: Record<string, { fill?: [Line, string][]; ink: Line[] }> = {
   magia: { fill: [[p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z")[0]!, "#7a4fd0"]], ink: p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z") },
   sopro: { fill: [[p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z")[0]!, "#f08a24"]], ink: [...p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z"), ...p("M24 28 C30 34 30 40 24 44")] },
   luz: { fill: [[p("M24 4 C36 16 38 22 32 30 Q24 35 16 30 C10 20 20 16 24 4 Z")[0]!, "#f7922a"]], ink: [...p("M24 4 C36 16 38 22 32 30 Q24 35 16 30 C10 20 20 16 24 4 Z"), ...p("M17 32 L31 32 L27 45 L21 45 Z"), ...p("M5 16 L9 18"), ...p("M43 16 L39 18")] },
+  dado: { fill: [[p("M24 4 L42 14 L42 34 L24 44 L6 34 L6 14 Z")[0]!, "#e23b3b"]], ink: [...p("M24 4 L42 14 L42 34 L24 44 L6 34 L6 14 Z"), ...p("M24 14 L35 32 L13 32 Z"), ...p("M24 4 L24 14"), ...p("M42 34 L35 32"), ...p("M6 34 L13 32")] },
+  livro: { fill: [[p("M4 9 Q15 5 24 11 L24 42 Q15 36 4 40 Z")[0]!, "#cfdcf5"], [p("M44 9 Q33 5 24 11 L24 42 Q33 36 44 40 Z")[0]!, "#cfdcf5"]], ink: [...p("M4 9 Q15 5 24 11 Q33 5 44 9 L44 40 Q33 36 24 42 Q15 36 4 40 Z"), ...p("M24 11 L24 42"), ...p("M10 17 L18 18"), ...p("M10 25 L18 26"), ...p("M30 18 L38 17"), ...p("M30 26 L38 25")] },
+  mapa: { fill: [[p("M4 11 L17 6 L31 11 L44 6 L44 37 L31 42 L17 37 L4 42 Z")[0]!, "#9ccf8f"]], ink: [...p("M4 11 L17 6 L31 11 L44 6 L44 37 L31 42 L17 37 L4 42 Z"), ...p("M17 6 L17 37"), ...p("M31 11 L31 42")] },
   pecas: { fill: [[p("M14 42 L18 24 Q24 28 30 24 L34 42 Z")[0]!, "#e23b3b"], [ellipse(24, 14, 8), "#e23b3b"]], ink: [...p("M14 42 L18 24 Q24 28 30 24 L34 42 Z"), ellipse(24, 14, 8), line(9, 43, 39, 43)] },
 };
 export function InkIcon({ name, size = 28, className = "" }: { name: string; size?: number; className?: string }) {

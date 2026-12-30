@@ -12,10 +12,11 @@ import { useTable } from "./ctx";
 
 /* ---------- o mestre pede ---------- */
 
-export function AskTrial({ open, onClose, preset }: { open: boolean; onClose: () => void; preset: string[] | null }) {
+/** `preset`: quem já vem marcado. `first`: o teste já escolhido, para quem chegou pela busca. */
+export function AskTrial({ open, onClose, preset, first }: { open: boolean; onClose: () => void; preset: string[] | null; first?: TrialWhat | undefined }) {
   return (
     <Dialog open={open} onClose={onClose} title="Pedir teste" seed={38}>
-      <Ask preset={preset} onClose={onClose} />
+      <Ask preset={preset} first={first} onClose={onClose} />
     </Dialog>
   );
 }
@@ -51,10 +52,10 @@ export function Seats({ label, people, who, setWho, note }: { label: string; peo
   );
 }
 
-function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void }) {
+function Ask({ preset, first, onClose }: { preset: string[] | null; first: TrialWhat | undefined; onClose: () => void }) {
   const { run } = useTable();
   const people = useSeated(preset);
-  const [what, setWhat] = useState<TrialWhat>({ kind: "pericia", skill: "percepcao" });
+  const [what, setWhat] = useState<TrialWhat>(first ?? { kind: "pericia", skill: "percepcao" });
   const [who, setWho] = useState<string[]>(() => preset ?? people.map((s) => s.id));
   const [dc, setDc] = useState("");
   const [secret, setSecret] = useState(false);

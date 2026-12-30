@@ -3,7 +3,8 @@ import type { TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
 import { isLamp } from "../../shared/light";
-import { Conditions, Torch } from "./Column";
+import { Torch } from "./Column";
+import { Conditions } from "./Conditions";
 import { HpBar, HpInput } from "./Sheet";
 
 /** Preso à porta ou ao lampião: um clique na peça, outro no botão. */

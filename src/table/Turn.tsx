@@ -10,16 +10,19 @@ import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shar
 import { STICKERS, type TokenView, type View } from "../../shared/view";
 import { Btn, Cutout, Peg } from "../ui/kit";
 import { nextUp } from "./hand";
-import { useTable } from "./ctx";
+import { useTable, type TableCtx } from "./ctx";
 import { HpBar } from "./Sheet";
 import { STICK_MS, Sticker } from "./Stickers";
 
 /** Começar o combate com quem os jogadores estão vendo. */
-export function useStart(): { present: TokenView[]; ready: boolean; start: () => void } {
-  const { view, run } = useTable();
+export function startOf(view: View, run: TableCtx["run"]): { present: TokenView[]; ready: boolean; start: () => void } {
   const present = view.tokens.filter((t) => t.kind !== "objeto" && !t.unseen && !(t.look in PROPS));
   const ready = !view.turn && present.length > 0 && view.maps.some((m) => m.active && m.id === view.map?.id);
   return { present, ready, start: () => void run({ t: "iniciativa.rolar", tokenIds: present.map((t) => t.id) }) };
+}
+export function useStart() {
+  const { view, run } = useTable();
+  return startOf(view, run);
 }
 
 /** Quem joga e tem papel pendurado agora: é nele que cola a figurinha. */
