@@ -57,10 +57,12 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
   const held = view.table.locked && !gm;
   const next = nextUp(view);
   const dying = sheet?.death !== undefined && deathState(sheet.death) === "caido";
+  /** Já rolou nesta vez (o bilhete é outro a cada vez): um segundo clique não pode custar uma falha. */
+  const [saved, setSaved] = useState(false);
 
   const pass = (
     <span className={`flex shrink-0 flex-col items-center justify-center ${slim ? "" : "min-w-[118px]"}`}>
-      <Btn small look={dying ? "plain" : "main"} onClick={passTurn} title={`Passar a vez${next ? ` para ${next.name}` : ""} (N)`} className="whitespace-nowrap">
+      <Btn small look={dying && !saved ? "plain" : "main"} onClick={passTurn} title={`Passar a vez${next ? ` para ${next.name}` : ""} (${gm ? "N" : "N, duas vezes"})`} className="whitespace-nowrap">
         Passar a vez
       </Btn>
       {!slim && next && <span className="mt-1 max-w-[118px] truncate text-xs text-graphite">depois: {next.name}</span>}
@@ -86,7 +88,7 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
       <span className={`text-sm leading-tight whitespace-nowrap ${left < 0 ? "font-semibold text-red" : "text-graphite"}`}>{left < 0 ? `passou ${formatMeters(-left)}` : !walked ? `anda ${formatMeters(speed)}` : left ? `ainda ${formatMeters(left)}` : "já andou tudo"}</span>
     </span>
   ) : null;
-  const act = follow ? <FollowRow follow={follow} slim={slim} onDone={dropFollow} /> : dying ? <Dying sheetId={sheet!.id} ok={sheet!.death!.ok} fail={sheet!.death!.fail} /> : t.down ? <span className="text-sm text-graphite">Sem sentidos nesta vez.</span> : <Strikes token={t} slim={slim} low={low} />;
+  const act = follow ? <FollowRow follow={follow} slim={slim} onDone={dropFollow} /> : dying ? <Dying sheetId={sheet!.id} ok={sheet!.death!.ok} fail={sheet!.death!.fail} saved={saved} onSaved={() => setSaved(true)} /> : t.down ? <span className="text-sm text-graphite">Sem sentidos nesta vez.</span> : <Strikes token={t} slim={slim} low={low} />;
 
   return (
     <Paper seed={91} className={`animate-drop-in pointer-events-auto w-full pb-3.5 ${low ? "max-w-[820px] px-2.5 pt-1.5" : `max-w-[690px] pt-2 ${slim ? "px-2.5" : "px-3.5"}`}`} role="region" aria-label={mine ? `Sua vez, com ${t.name}` : `Vez de ${t.name}`}>
@@ -151,14 +153,17 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
 }
 
 /** No chão, a vez é uma rolagem só. */
-function Dying({ sheetId, ok, fail }: { sheetId: string; ok: number; fail: number }) {
+function Dying({ sheetId, ok, fail, saved, onSaved }: { sheetId: string; ok: number; fail: number; saved: boolean; onSaved: () => void }) {
   const [busy, roll] = useDeathRoll(sheetId);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <Btn small look="main" disabled={busy} onClick={() => void roll()}>
-        Rolar contra a morte
-      </Btn>
+      {!saved && (
+        <Btn small look="main" disabled={busy} onClick={() => void roll().then((done) => done && onSaved())}>
+          Rolar contra a morte
+        </Btn>
+      )}
       <span className="text-sm">
+        {saved && "Rolado nesta vez. "}
         {ok} {ok === 1 ? "sucesso" : "sucessos"}, {fail} {fail === 1 ? "falha" : "falhas"}
       </span>
     </span>

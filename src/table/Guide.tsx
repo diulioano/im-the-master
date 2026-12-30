@@ -209,14 +209,15 @@ const STEPS: Record<Side, Step[]> = {
   ],
 };
 
-const KEYS: { keys: string; does: string; gm?: true }[] = [
+const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "Ctrl K", does: "Achar peça, ataque, perícia ou regra" },
   { keys: "← ↑ ↓ →", does: "Andar um quadrado; duas juntas, na diagonal" },
-  { keys: "N", does: "Passar a vez" },
-  { keys: "Shift N", does: "Voltar uma vez", gm: true },
+  { keys: "N N", does: "Passar a sua vez", only: "jogador" },
+  { keys: "N", does: "Passar a vez", only: "mestre" },
+  { keys: "Shift N", does: "Voltar uma vez", only: "mestre" },
   { keys: "G", does: "Ir até a sua peça" },
-  { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", gm: true },
-  { keys: "V segurado", does: "Ver como os jogadores", gm: true },
+  { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", only: "mestre" },
+  { keys: "V segurado", does: "Ver como os jogadores", only: "mestre" },
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },
   { keys: "F + −", does: "Enquadrar, aproximar, afastar" },
@@ -230,7 +231,7 @@ const KEYS: { keys: string; does: string; gm?: true }[] = [
 /** Escolha do lado e os passos dele. `wide`: em página inteira, os passos cabem em duas colunas. */
 export function Guide({ start, wide }: { start: Side; wide?: boolean }) {
   const [side, setSide] = useState(start);
-  const keys = KEYS.filter((k) => side === "mestre" || !k.gm);
+  const keys = KEYS.filter((k) => !k.only || k.only === side);
   return (
     <div>
       <div role="group" aria-label="Você vai" className="flex flex-wrap gap-2">

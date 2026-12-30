@@ -88,6 +88,7 @@ Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha p
 | Contar os metros em linha reta | Dar a volta na parede sairia de graça | O comando leva o caminho, e o servidor conta os passos. Caminho que não encaixa vale como linha reta |
 | Andar por lava, morro ou terreno difícil | O site não sabe o que atrapalha cada um | O clique não leva ninguém para a lava nem sobe parede; quem quiser, arrasta. Terreno difícil é com o mestre |
 | Só o mestre passa a vez | Todos esperam ele voltar do livro | Quem joga passa a própria. Se os dois clicam juntos, passa uma vez só |
+| A tecla N passa a vez | Quem digita achando que está em outra janela passa sem querer, e só o mestre volta | Para quem joga, o primeiro N avisa e o segundo passa |
 | Quem caiu da conexão na própria vez | A mesa para | A vez dele aparece na mão do mestre, e o papel no varal diz "fora" |
 | Metros que o monstro andou | Contam o que o mestre faz com quem está escondido | Só o mestre e o dono da peça recebem |
 | Condição muda a conta sozinha | Ver "Condições sem regra automática", no começo | O bilhete mostra a condição e a regra. Os números não mudam |

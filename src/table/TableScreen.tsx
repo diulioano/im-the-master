@@ -389,6 +389,13 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     board.current?.flush();
     if (view.turn) void run({ t: "iniciativa.proximo", ...(view.turn.current ? { from: view.turn.current } : {}) });
   };
+  /** Quem joga não tem como voltar a vez: letra perdida, de quem achava que escrevia em outra janela, não pode passá-la. */
+  const sure = useRef({ moment: "", until: 0 });
+  const passByKey = () => {
+    if (sure.current.moment === moment && Date.now() < sure.current.until) return passTurn();
+    sure.current = { moment, until: Date.now() + 4500 };
+    say("N de novo passa a vez.");
+  };
   /** Setas: a peça da vez, a escolhida ou, para quem joga, a única que ela tem. */
   const step = (right: number, down: number) => {
     const mine = view.tokens.filter((t) => t.mine && !t.down);
@@ -644,6 +651,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const at = e.target as HTMLElement | null;
     const typing = at?.closest?.("input,textarea,select,[contenteditable]");
     if (document.querySelector("dialog[open]")) return;
+    if (e.key.toLowerCase() !== "n") sure.current.until = 0;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") return e.preventDefault(), setFinding(true);
     if (e.key === "Escape") {
       if (typing) return at!.blur();
@@ -672,7 +680,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (k === "/") (e.preventDefault(), setFinding(true));
     else if (k === "j") (setColumn(true), setTab("diario"));
     else if (k === "d") (e.preventDefault(), document.getElementById("formula")?.focus());
-    else if (k === "n" && hand && !gm) passTurn();
+    else if (k === "n" && hand && !gm) passByKey();
     else if (gm) {
       const v = VERBS.find((q) => q.key.toLowerCase() === k);
       if (v) setVerb(v.id);

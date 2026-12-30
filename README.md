@@ -67,7 +67,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 |---|---|
 | Ctrl+K ou / | Abre a busca: peça, ataque, perícia, sala, mapa ou regra |
 | Setas | Andam um quadrado; duas juntas, na diagonal |
-| N | Passa a vez (quem joga passa a própria) |
+| N | Passa a vez. Quem joga aperta duas vezes, porque só o mestre pode voltar |
 | Shift+N | Volta uma vez (mestre) |
 | G | Leva a vista até a sua peça; para o mestre, a escolhida ou a da vez |
 | M, T, A, R, L, P | Mover, Terreno, Altura, Revelar, Luz, Peças (mestre) |
