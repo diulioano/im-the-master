@@ -3,17 +3,13 @@
  * regrava shared/classes.gen.ts. Só números e nomes de características: o texto
  * em português mora em shared/classes.text.ts, e um teste cobra o que faltar.
  *
- *   node scripts/classes.mjs                 (baixa do GitHub)
- *   node scripts/classes.mjs <pasta>         (usa um clone de 5e-bits/5e-database)
+ *   node scripts/classes.mjs
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 
 const BASE = "https://raw.githubusercontent.com/5e-bits/5e-database/main/src/2014/en";
-const folder = process.argv[2];
 const load = async (name) => {
   const file = `5e-SRD-${name}.json`;
-  if (folder) return JSON.parse(await readFile(join(folder, "src/2014/en", file), "utf8"));
   const res = await fetch(`${BASE}/${file}`);
   if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`);
   return res.json();

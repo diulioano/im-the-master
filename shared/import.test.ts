@@ -176,3 +176,24 @@ describe("arquivos", () => {
     expect(fromJson(raw, RED).ok).toBe(false);
   });
 });
+
+describe("entrada torta", () => {
+  test.each(["(((", "C++ [mestre]", "*", "\\"])("classe com símbolo não derruba: %s", (cls) => {
+    expect(fromText(`Nome: Zé\nRaça: Elfo\nClasse: ${cls}`, RED).ok).toBe(true);
+  });
+
+  test("dado de dois dígitos não vira bônus de ataque", () => {
+    const { c } = good(fromText("Nome: Zé\nClasse: Mago 3\nArmas: Adaga +10d6", RED));
+    expect(c.weapons).toEqual(["adaga"]);
+  });
+
+  // Com repetição solta nas buscas, qualquer uma destas passava de um minuto.
+  test.each([" ", "\t", "\n", " \n", "0", "1 ", "+ ", "for ", "pv ", "a:", "===a", "<", "("])("60 mil caracteres de %j não prendem a leitura", (unit) => {
+    const flood = unit.repeat(60_000 / unit.length);
+    const start = performance.now();
+    fromText(`Nome: Zé\nClasse: Mago\n${flood}x`, RED);
+    for (const name of ["STR", "HPCurrent", "Equipment", "Ataques", "Pericias", "FeaturesTraits1"]) fromFields([{ name: "CharacterName", value: "Zé" }, { name: "ClassLevel", value: "Wizard 3" }, { name, value: `${flood}x` }], RED);
+    fromJson(JSON.stringify({ name: "Zé", system: { abilities: { str: { value: 10 } }, details: { biography: { value: flood } } }, items: [{ type: "class", name: "Wizard" }] }), RED);
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+});
