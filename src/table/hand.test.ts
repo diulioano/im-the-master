@@ -5,7 +5,7 @@ import { blankMap } from "../../shared/map";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomState } from "../../shared/room";
 import { logFor, viewFor, type LogView } from "../../shared/view";
 import { callOf } from "./bell";
-import { handOf, momentOf, nextUp, paceOf, rowsOf, speedOf } from "./hand";
+import { handOf, inDark, momentOf, nextUp, paceOf, rowsOf, speedOf } from "./hand";
 
 const [GM, LIA, TEO] = ["mestra", "lia", "teo"];
 let n = 0;
@@ -50,6 +50,36 @@ const fight = () => {
   act(GM, { t: "iniciativa.rolar", tokenIds: [lia, foe, teo] });
 };
 const next = () => act(GM, { t: "iniciativa.proximo" });
+
+describe("quem fica fora do combate por estar no breu", () => {
+  const dark = () => act(GM, { t: "luz", mapId: "m", cells: Array.from({ length: 180 }, (_, c) => c), dark: true });
+  const names = (who: string) => inDark(see(who)).map((t) => t.name);
+
+  it("o mestre já mostrou e ninguém do grupo enxerga até lá", () => {
+    const far = put(18, 4, { kind: "monstro", monster: "goblin" });
+    expect(names(GM)).toEqual([]);
+    dark();
+    // O lobo está ao alcance da visão no escuro da elfa; o goblin, não.
+    expect(names(GM)).toEqual(["Goblin"]);
+    act(GM, { t: "peca.mover", tokenId: far, x: 8, y: 4 });
+    expect(names(GM)).toEqual([]);
+  });
+  it("escondido, coberto pela névoa e caído não contam: nesses o mestre não mostrou ninguém", () => {
+    dark();
+    put(18, 1, { kind: "monstro", monster: "goblin" }, true);
+    put(16, 1, { kind: "monstro", monster: "orc" });
+    const down = put(18, 7, { kind: "monstro", monster: "kobold" });
+    expect(names(GM)).toEqual(["Orc", "Kobold"]);
+    act(GM, { t: "pv", tokenIds: [down], delta: -99 });
+    act(GM, { t: "nevoa", mapId: "m", cells: [20 + 16], revealed: false });
+    expect(names(GM)).toEqual([]);
+  });
+  it("jogador não fica sabendo", () => {
+    put(18, 4, { kind: "monstro", monster: "goblin" });
+    dark();
+    expect([names(LIA), names(TEO)]).toEqual([[], []]);
+  });
+});
 
 describe("de quem é o bilhete da vez", () => {
   it("cada jogador recebe o seu, na vez dele", () => {

@@ -221,8 +221,8 @@ function Dock({ label, icon, onClick, on, flat }: { label: string; icon: ReactNo
 type Throw = { key: number; line: LogView; dice: { sides: number; value: number; kept: boolean }[]; more: number; slot: number };
 const SHOWN = 7;
 
-/** Todo mundo vê os dados de todo mundo. Nunca fica na frente de um clique. */
-export function DiceFall() {
+/** Todo mundo vê os dados de todo mundo. Nunca fica na frente de um clique. `low`: deitado, em pé um sobre o outro iriam parar atrás do varal. */
+export function DiceFall({ low }: { low: boolean }) {
   const { client } = useTable();
   const [throws, setThrows] = useState<Throw[]>([]);
   const n = useRef(0);
@@ -243,8 +243,8 @@ export function DiceFall() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-[var(--hand,0px)] z-10 h-56 overflow-hidden" aria-hidden>
       {throws.map((t) => (
-        <div key={t.key} className="absolute bottom-3 flex -translate-x-1/2 flex-col items-center" style={{ left: `${window.innerWidth < 860 ? 50 : [50, 27, 73][t.slot]}%` }}>
-          <div className="mb-1" style={{ animation: "land .2s .62s ease-out both" }}>
+        <div key={t.key} className={`absolute bottom-3 flex w-max -translate-x-1/2 items-center ${low ? "gap-2" : "flex-col"}`} style={{ left: `${window.innerWidth < 860 ? 50 : [50, 27, 73][t.slot]}%` }}>
+          <div className={low ? "" : "mb-1"} style={{ animation: "land .2s .62s ease-out both" }}>
             <Paper seed={t.key} className={`flex w-max items-center gap-3 px-4 py-1 ${throws.length > 1 && window.innerWidth >= 860 ? "max-w-[232px]" : "max-w-[min(440px,calc(100vw-1.5rem))]"}`}>
               <span className="font-hand text-[0.95rem] leading-tight font-semibold text-pen">
                 {t.line.who}

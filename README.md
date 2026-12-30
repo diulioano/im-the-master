@@ -151,6 +151,7 @@ Com a ferramenta Luz, o mestre escurece uma sala por clique, com o pincel, ou o 
 - Elfos, anões e outras raças com visão no escuro enxergam até 18 m sem luz nenhuma.
 - Quem não enxerga acende uma tocha na própria ficha, e todos passam a ver aquele lugar.
 - Monstro no breu some da tela de quem não o enxerga. Os colegas aparecem sempre.
+- Ao rolar a iniciativa, só entra quem o grupo vê. Se alguém já mostrado ficou no breu, o mestre recebe um papel com o nome dele e o botão para pôr no combate.
 
 A mina que vem de exemplo já é escura.
 

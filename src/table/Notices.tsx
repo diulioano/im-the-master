@@ -1,10 +1,11 @@
 /** Papéis que aparecem no alto do mapa por um motivo só e somem sozinhos ou num clique. */
-import { useEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Swords, X } from "lucide-react";
 import { roomsAtDoor, type Room } from "../../shared/map";
 import type { LogView, Signal, TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
+import { inDark } from "./hand";
 
 export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; label?: string }) => (
   <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
@@ -69,6 +70,33 @@ export function DoorOffer({ door, show, onDone }: { door: TokenView; show: (r: R
       <button type="button" className="link text-sm" onClick={onDone}>
         Deixar coberto
       </button>
+    </Slip>
+  );
+}
+
+/** O combate começou sem quem está no breu. Sem este papel, o monstro que o mestre acabou de mostrar sumia da ordem sem explicação. */
+export function LeftOut() {
+  const { view, gm, run } = useTable();
+  const [ids, setIds] = useState<string[]>([]);
+  const on = view.turn !== null;
+  const last = useRef({ on, map: view.map?.id });
+  useEffect(() => {
+    const was = last.current;
+    last.current = { on, map: view.map?.id };
+    // Voltar de outro mapa também acende o combate na tela, mas não é um começo.
+    if (!on) setIds([]);
+    else if (gm && !was.on && was.map === view.map?.id) setIds(inDark(view).map((t) => t.id));
+  }, [on, view.map?.id]);
+  const out = gm ? view.tokens.filter((t) => ids.includes(t.id) && !t.hidden && !t.down && !view.turn?.order.some((e) => e.tokenId === t.id)) : [];
+  if (!out.length) return null;
+  return (
+    <Slip seed={44} onDone={() => setIds([])}>
+      <span>
+        {out.length === 1 ? "Ficou" : "Ficaram"} fora do combate, no breu: <strong className="text-pen">{out.map((t) => t.name).join(", ")}</strong>
+      </span>
+      <Btn small look="main" onClick={() => void run({ t: "iniciativa.entrar", tokenIds: out.map((t) => t.id) })} title="Rola a iniciativa e entra na ordem. Os jogadores não veem.">
+        <Swords size={16} strokeWidth={2.4} /> {out.length === 1 ? "Pôr no combate" : `Pôr os ${out.length} no combate`}
+      </Btn>
     </Slip>
   );
 }

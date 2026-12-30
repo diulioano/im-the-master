@@ -47,7 +47,7 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
                 {k.damage}
               </Btn>
               {!k.area && (
-                <Btn small disabled={disabled} className="!px-2" title="Dano crítico: o dobro dos dados" aria-label={`Dano crítico de ${k.name}`} onClick={() => attack({ ...k, crit: true }, "dano")}>
+                <Btn small disabled={disabled} className="!px-2" title="Dano crítico: o dobro dos dados" aria-label={`×2, dano crítico de ${k.name}`} onClick={() => attack({ ...k, crit: true }, "dano")}>
                   ×2
                 </Btn>
               )}

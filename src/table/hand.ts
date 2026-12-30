@@ -1,6 +1,6 @@
 /** O que a pessoa tem na mão agora: a peça da vez, quanto ela anda, com o que ataca e quem vem depois. */
 import { derive, type Derived } from "../../shared/character";
-import { monsterOf, reachOf, type MonsterId } from "../../shared/srd";
+import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
 import type { TokenView, View } from "../../shared/view";
 import { onFoot } from "../../shared/walk";
 import type { AttackRow } from "./ctx";
@@ -66,6 +66,18 @@ export function paceOf(view: View, gm: boolean, selection: readonly TokenView[],
   const speed = base * (mine && dash ? 2 : 1);
   const walked = mine ? (turn?.walk?.meters ?? 0) : 0;
   return { token: t, speed, walked, left: Math.max(0, speed - walked), go: !turn || mine !== null };
+}
+
+/** A peça inteira está num pedaço revelado do mapa? */
+export function covers(map: { w: number; h: number }, t: TokenView, revealed: string): boolean {
+  for (let y = t.y; y < Math.min(map.h, t.y + t.size); y++) for (let x = t.x; x < Math.min(map.w, t.x + t.size); x++) if (revealed[y * map.w + x] !== "1") return false;
+  return true;
+}
+
+/** O mestre já mostrou, mas está no breu e ninguém do grupo enxerga: a iniciativa não chama. Só a tela do mestre sabe. */
+export function inDark({ map, maps, tokens }: View): TokenView[] {
+  if (!map || !maps.some((m) => m.active && m.id === map.id)) return [];
+  return tokens.filter((t) => t.unseen && !t.hidden && !t.down && t.kind !== "objeto" && !(t.look in PROPS) && covers(map, t, map.revealed));
 }
 
 /** Quem joga depois desta vez, do que a tela mostra. Se quem joga agora está escondido, não dá para saber. */

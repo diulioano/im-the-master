@@ -31,9 +31,9 @@ import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Find } from "./Find";
 import { NextUp, TurnCard } from "./TurnCard";
-import { handOf, momentOf, paceOf, speedOf } from "./hand";
+import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
-import { DoorOffer, FarSignal, HpUndo } from "./Notices";
+import { DoorOffer, FarSignal, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
@@ -164,6 +164,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
       const error = await client.send(cmd);
+      // Deu certo: o recado do passo anterior já não interessa.
+      setToast(null);
       if (error) say(error);
       else if (hp && lastHp.current.length) {
         const lines = lastHp.current;
@@ -719,6 +721,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const { order } = view.turn ?? { order: [] };
     const late = offered.filter((t) => !order.some((e) => e.tokenId === t.id));
     if (fight && late.length) await run({ t: "iniciativa.entrar", tokenIds: late.map((t) => t.id) });
+    const { view: now } = client.snapshot();
+    const dark = now ? inDark(now).filter((t) => offered.some((o) => o.id === t.id)) : [];
+    if (dark.length) say(`${dark.length === 1 ? `${dark[0]!.name} está` : "Estão"} no breu: o grupo só vê com luz por perto.`);
   };
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
   // Com dano por tirar, quem fala de vida é o bilhete, e os dois não cabem no mesmo canto.
@@ -727,6 +732,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const opened = view.tokens.find((t) => t.id === door && t.open);
   // Desfeito pelo diário, pelo Ctrl+Z ou por outra pessoa: o papel sai junto.
   const recent = harm.filter((l) => view.undo.includes(l.id));
+  /** Recado curto. Vem embaixo dos avisos e não tampa o varal nem empurra botão; com o caderno aberto no celular, por cima dele. */
+  const word = toast && (
+    <Paper key={toast.id} role="alert" seed={toast.id} className="animate-drop-in px-5 py-2.5 font-semibold text-pen">
+      {toast.text}
+    </Paper>
+  );
   const undoSlip = recent.length > 0 && !aiming && <HpUndo key={recent[0]!.id} lines={recent} onDone={() => setHarm([])} />;
   const hidden = over && column;
   const restCalls = !aiming && <RestCalls onSheet={() => (setColumn(true), setTab("um"))} />;
@@ -902,10 +913,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                     </button>
                   </Paper>
                 )}
+                {!aiming && <LeftOut />}
                 <HandsUp />
                 {!aiming && <LastTime />}
                 <Letters mail={mail} />
               </Pile>
+              {!hidden && word}
             </div>
             {noMap && (
               <Paper seed={29} className="pointer-events-auto m-auto max-w-sm p-6">
@@ -920,7 +933,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             <div className={`absolute right-0 ${low ? "-bottom-[64px]" : slim && lift ? "bottom-[calc(var(--hand)-1px)]" : "bottom-1"}`}>
               <Camera board={() => board.current} flat={flat} setFlat={setFlat} slim={slim} seek={seek} />
             </div>
-            <DiceFall />
+            <DiceFall low={low} />
             <div ref={handBox} className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center ${slim ? "bottom-[-9px]" : "bottom-[-11px] px-12"} ${low ? "px-[52px]" : ""}`}>
               {aiming ? (
                 <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} slim={slim} low={low} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />
@@ -961,13 +974,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />
 
-        {toast && (
-          <div key={toast.id} role="alert" className="animate-drop-in pointer-events-none absolute inset-x-0 top-24 z-40 flex justify-center px-4">
-            <Paper seed={toast.id} className="px-5 py-2.5 font-semibold text-pen">
-              {toast.text}
-            </Paper>
-          </div>
-        )}
+        {hidden && word && <div className="pointer-events-none absolute inset-x-0 top-24 z-40 flex justify-center px-4">{word}</div>}
         <SheetMaker key={maker?.sheet?.id ?? (maker ? "nova" : "nada")} open={maker !== null} onClose={() => setMaker(null)} sheet={maker?.sheet} bring={maker?.bring} startColor={PENCILS.find((p) => !used.has(p)) ?? PENCILS[5]} />
         <GuideNote open={guide} onClose={() => setGuide(false)} start={master ? "mestre" : "jogador"} />
         {inviting && invite?.(() => setInviting(false))}
@@ -1000,7 +1007,3 @@ function YourTurn({ on }: { on: boolean }) {
   );
 }
 
-function covers(map: { w: number; h: number }, t: TokenView, revealed: string): boolean {
-  for (let y = t.y; y < Math.min(map.h, t.y + t.size); y++) for (let x = t.x; x < Math.min(map.w, t.x + t.size); x++) if (revealed[y * map.w + x] !== "1") return false;
-  return true;
-}

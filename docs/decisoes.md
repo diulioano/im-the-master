@@ -124,6 +124,8 @@ As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 2
 |---|---|---|
 | Vários avisos ao mesmo tempo | No celular cobriam o mapa, e o botão do último ficava fora da tela | Um monte: os mais urgentes à vista, os outros embaixo, com o nome na beirada. Resolvido o de cima, o próximo sobe |
 | Aviso que some sozinho | Embaixo do monte ninguém o veria | Está sempre à vista, e não tira o lugar de quem espera resposta |
+| Recado de erro no alto da tela | Tampava o varal e o "Próximo" | Vem embaixo dos avisos, sem empurrar nenhum, e sai quando a pessoa faz outra coisa |
+| Monstro mostrado, mas no breu | A iniciativa só chama quem o grupo vê, e ele sumia da ordem sem explicação | A regra fica. O mestre lê quem está no breu ao mostrar, e quem ficou fora ao começar o combate, com um botão para pôr na ordem |
 | Ficha comprida | Rolar até as perícias tirava os PV da tela | Uma fita no alto acompanha: nome, vida e um atalho para cada parte. Nada desce quando ela entra |
 | Tela vazia enquanto carrega | Parece que travou | O d20 rola no lugar. Só aparece se demorar, para a espera curta não piscar |
 

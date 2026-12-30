@@ -234,7 +234,7 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
         </span>
         {known && <HpBar hp={c.hp!} maxHp={c.maxHp!} h={7} bare />}
         <span className="w-full truncate px-1 pt-0.5 text-[0.8rem] leading-tight font-semibold">{c.name}</span>
-        <span className="pb-0.5 text-xs leading-tight text-graphite tabular-nums">{c.down ? <strong className="text-red">no chão</strong> : known ? `${c.hp}/${c.maxHp}` : c.away ? "fora" : c.init !== undefined ? " " : c.doll ? `nível ${c.doll.level}` : " "}</span>
+        <span className={`pb-0.5 text-xs leading-tight tabular-nums ${c.now ? "text-ink" : "text-graphite"}`}>{c.down ? <strong className={c.now ? "" : "text-red"}>no chão</strong> : known ? `${c.hp}/${c.maxHp}` : c.away ? "fora" : c.init !== undefined ? " " : c.doll ? `nível ${c.doll.level}` : " "}</span>
       </button>
       {c.init !== undefined && <span className="absolute top-[11px] left-[-5px] z-10 min-w-5 rounded-full border-[1.6px] border-pen bg-paper px-1 text-xs leading-[1.15rem] font-bold text-pen tabular-nums">{c.init}</span>}
       {c.conditions.length > 0 && (
