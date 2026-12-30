@@ -96,7 +96,10 @@ const reached = (table: Table, at: number): string | undefined => {
 };
 
 /** "2d8 + MOD" vira "2d8+3" com o modificador de quem conjura. */
-const withCaster = (formula: string, mod: number): string => (formula.includes("MOD") ? withMod(formula.replace(/\s*\+\s*MOD/, ""), mod) : formula.replace(/\s+/g, ""));
+function withCaster(formula: string, mod: number): string {
+  const tight = formula.replaceAll(" ", "");
+  return tight.endsWith("+MOD") ? withMod(tight.slice(0, -"+MOD".length), mod) : tight;
+}
 
 /** Dano e cura desta magia neste círculo. `flat`: cura de valor fixo, que não se rola. */
 export function rollsOf(s: Spell, c: Character, circle: number): { damage?: string; heal?: string; flat?: string } {
