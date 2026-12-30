@@ -14,7 +14,7 @@ function heart(m: Map, room: Room): [number, number] {
   const at = room.cells.map((c) => [c % m.w, Math.floor(c / m.w)] as const);
   const mx = at.reduce((s, [x]) => s + x, 0) / at.length;
   const my = at.reduce((s, [, y]) => s + y, 0) / at.length;
-  const near = at.reduce((a, b) => (Math.hypot(b[0] - mx, b[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? b : a));
+  const near = at.reduce((a, b) => (Math.hypot(b[0] - mx, b[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? b : a), at[0] ?? [0, 0]);
   const inside = at.some(([x, y]) => x === Math.round(mx) && y === Math.round(my));
   return inside ? [mx + 0.5, my + 0.5] : [near[0] + 0.5, near[1] + 0.5];
 }
@@ -88,13 +88,13 @@ export function Plan({ map, width }: { map: Map; width: number }) {
     });
   }, [map, view.tokens, selection, w, h, k, hearts]);
 
-  // A lista logo abaixo faz o mesmo pelo teclado.
+  // Botão fora da ordem do Tab: é o atalho do mouse; a lista logo abaixo faz o mesmo pelo teclado.
   return (
-    <canvas
-      ref={ref}
+    <button
+      type="button"
+      tabIndex={-1}
       aria-hidden
       className="mx-auto block cursor-pointer rounded-[2px] shadow-[0_0_0_1.6px_var(--color-pen),3px_4px_0_1px_var(--color-grid)]"
-      style={{ width: w, height: h }}
       title="Clique numa sala para revelar ou cobrir"
       onClick={(e) => {
         const box = e.currentTarget.getBoundingClientRect();
@@ -104,6 +104,8 @@ export function Plan({ map, width }: { map: Map; width: number }) {
         const room = map.rooms[near] ?? map.rooms.find((r) => r.cells.includes(cell));
         if (room) toggleRoom(room.id);
       }}
-    />
+    >
+      <canvas ref={ref} className="block rounded-[2px]" style={{ width: w, height: h }} />
+    </button>
   );
 }
