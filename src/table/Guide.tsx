@@ -1,4 +1,5 @@
 /** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
+import { Dices, Smile, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CharacterSummary } from "../../shared/character";
 import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
@@ -13,6 +14,8 @@ const Mail = () => <span className="whitespace-nowrap">e-mail</span>;
 const doll = (of: CharacterSummary) => <Cutout of={of} h={84} maxW={78} />;
 const look = (id: string) => <Cutout look={id} h={78} maxW={78} />;
 const icon = (name: string) => <InkIcon name={name} size={58} />;
+/** O mesmo desenho do botão, para a pessoa achar na tela. */
+const button = (Icon: LucideIcon) => <Icon size={50} strokeWidth={2} className="text-pen" aria-hidden />;
 
 const STEPS: Record<Side, Step[]> = {
   jogador: [
@@ -62,7 +65,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("magia"),
       text: (
         <>
-          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta tudo.
+          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
         </>
       ),
     },
@@ -73,7 +76,7 @@ const STEPS: Record<Side, Step[]> = {
     },
     {
       title: "Reaja sem interromper",
-      art: icon("impacto"),
+      art: button(Smile),
       text: (
         <>
           O botão da carinha cola uma figurinha no seu papel, para todos verem. <On>Quero falar</On> levanta a mão até o mestre passar a palavra.
@@ -147,7 +150,7 @@ const STEPS: Record<Side, Step[]> = {
     },
     {
       title: "Peça um teste",
-      art: icon("estocada"),
+      art: button(Dices),
       text: (
         <>
           Os dados, no alto, abrem <On>Pedir teste</On>. Escolha a perícia e quem rola: cada jogador recebe um botão, e os números chegam juntos para você.
