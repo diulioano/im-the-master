@@ -6,7 +6,7 @@ import { cryptoRng } from "../../shared/dice";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
 import { withSampleMap } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
-import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type ViewOptions } from "../../shared/view";
+import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
 import { BaseTable } from "./table";
 
 export type Cast = { id: string; name: string; label: string };
@@ -39,7 +39,7 @@ export class LocalRoom {
     const parsed = CommandSchema.safeParse(JSON.parse(JSON.stringify(raw)));
     if (!parsed.success) return parsed.error.issues[0]?.message ?? "Comando inválido.";
     const prev = this.state;
-    const r = apply(prev, userId, parsed.data, { now: Date.now(), rng: cryptoRng, newId: () => crypto.randomUUID() });
+    const r = apply(prev, userId, parsed.data, { now: Date.now(), rng: cryptoRng, newId: () => crypto.randomUUID(), history: () => this.log });
     if (!r.ok) return r.error;
     this.state = r.state;
     this.log.push(...r.log);
@@ -48,6 +48,9 @@ export class LocalRoom {
   }
   signal(from: LocalTable, at: { x: number; y: number }): void {
     for (const s of this.seats) s.signalled(signalFor(this.state, at, from.seat, s.seat));
+  }
+  stick(userId: string, sticker: StickerId): void {
+    for (const s of this.seats) s.stuck(userId, sticker);
   }
   sit(seat: LocalTable): () => void {
     this.seats.add(seat);
@@ -82,6 +85,9 @@ export class LocalTable extends BaseTable {
   signalled(signal: Signal | null): void {
     if (signal) this.wire({ t: "sinal", signal });
   }
+  stuck(userId: string, sticker: StickerId): void {
+    this.wire({ t: "figurinha", userId, sticker });
+  }
   private all(): void {
     const view = viewFor(this.room.state, this.userId, this.opts);
     if (view) this.wire({ t: "tudo", view, log: this.lines(this.room.log) });
@@ -98,6 +104,9 @@ export class LocalTable extends BaseTable {
   }
   signal(x: number, y: number): void {
     this.room.signal(this, { x, y });
+  }
+  stick(sticker: StickerId): void {
+    this.room.stick(this.userId, sticker);
   }
   look(opts: ViewOptions): void {
     this.opts = opts;

@@ -2,18 +2,26 @@ import { forwardRef, useState } from "react";
 import type { TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
-import { Conditions } from "./Column";
+import { isLamp } from "../../shared/light";
+import { Conditions, Torch } from "./Column";
 import { HpBar, HpInput } from "./Sheet";
 
-/** Preso à porta: um clique na peça, outro no botão. */
-export const DoorBalloon = forwardRef<HTMLDivElement, { door: TokenView }>(function DoorBalloon({ door }, ref) {
-  const { setDoor } = useTable();
+/** Preso à porta ou ao lampião: um clique na peça, outro no botão. */
+export const PropBalloon = forwardRef<HTMLDivElement, { prop: TokenView }>(function PropBalloon({ prop: t }, ref) {
+  const { setDoor, run } = useTable();
+  const out = t.lit === false;
   return (
     <div ref={ref} className="pointer-events-auto absolute top-0 left-0 z-20 will-change-transform" style={{ visibility: "hidden" }}>
       <Paper seed={93} className="px-3 py-2.5">
-        <Btn small look="main" onClick={() => setDoor(door, !door.open)}>
-          {door.open ? "Fechar a porta" : "Abrir a porta"}
-        </Btn>
+        {isLamp(t.look) ? (
+          <Btn small look="main" onClick={() => void run({ t: "tocha", tokenId: t.id, lit: out })}>
+            {out ? "Acender" : "Apagar"}
+          </Btn>
+        ) : (
+          <Btn small look="main" onClick={() => setDoor(t, !t.open)}>
+            {t.open ? "Fechar a porta" : "Abrir a porta"}
+          </Btn>
+        )}
       </Paper>
     </div>
   );
@@ -46,6 +54,7 @@ export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
             <HpBar hp={first.hp!} maxHp={first.maxHp!} h={10} />
           </div>
         )}
+        {alive.length === 1 && first.charId && <Torch t={first} />}
         <HpInput full key={alive.map((t) => t.id).join()} id="pv-rapido" onDelta={hurt} />
         {gm && (
           <button type="button" className="link mt-1.5 text-sm" aria-expanded={more} onClick={() => setMore(!more)}>

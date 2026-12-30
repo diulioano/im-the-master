@@ -44,7 +44,7 @@ export const sameVitals = (a: Vitals, b: Vitals): boolean => a.hp === b.hp && a.
 /* ---------- voltar atrás ---------- */
 
 /** Uma mudança de vida que ainda dá para desfazer. */
-export type Step = { before: Vitals; after: Vitals; /** Golpe ou cura. */ delta?: number; crit?: boolean; /** O d20 do teste contra a morte. */ save?: number };
+export type Step = { before: Vitals; after: Vitals; /** Golpe ou cura. */ delta?: number; crit?: boolean; /** O d20 do teste contra a morte. */ save?: number; rest?: "curto" | "longo" };
 
 /**
  * Tira um passo do meio e refaz os que vieram depois: dano que "sobrou" num
@@ -59,6 +59,7 @@ export function replay<T extends Step>(undone: Step, later: readonly T[], now: V
     const before = v;
     if (s.delta !== undefined) v = change(v, max, s.delta, mortal, s.crit);
     else if (s.save !== undefined) v = deathSave(v, s.save);
+    else if (s.rest) v = s.rest === "longo" ? { hp: max, temp: 0, death: null } : v;
     else if (v.hp === 0) v = { ...v, death: s.after.death };
     return { ...s, before, after: v };
   });

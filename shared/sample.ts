@@ -74,7 +74,10 @@ export function withSampleMap(state: RoomState, newId: () => string): RoomState 
   for (const [x0, y0, x1, y1, h] of RAISED) for (const c of rect(x0, y0, x1, y1)) if (terrain[c] !== "r") height[c] = String(h);
   const rooms = ROOMS.map(([name, cells]): Room => ({ id: newId(), name, cells: [...new Set(cells)] }));
   const open = new Set(rooms[0]!.cells);
-  const map: GameMap = { id: mapId, name: "Mina do Uivo", w: W, h: H, terrain, height: height.join(""), revealed: [...terrain].map((_, i) => (open.has(i) ? "1" : "0")).join(""), rooms };
+  // Dentro da rocha é escuro; a neve lá fora, não.
+  const inner = new Set(rooms.slice(1).flatMap((r) => r.cells));
+  const dark = [...terrain].map((c, i) => (inner.has(i) && "prma".includes(c) ? "1" : "0")).join("");
+  const map: GameMap = { id: mapId, name: "Mina do Uivo", w: W, h: H, terrain, height: height.join(""), revealed: [...terrain].map((_, i) => (open.has(i) ? "1" : "0")).join(""), dark, rooms };
 
   const tokens: Record<string, Token> = { ...state.tokens };
   const add = (t: Omit<Token, "id" | "mapId" | "conditions">) => {

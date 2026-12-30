@@ -2,7 +2,7 @@
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Shield } from "lucide-react";
 import { derive, type Character } from "../../shared/character";
-import { SUBCLASSES, countersOf, featuresOf, magicOf } from "../../shared/classes";
+import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
 import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
@@ -11,6 +11,7 @@ import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { Attacks, SpellForm } from "./Attacks";
 import { DeathPanel } from "./Death";
+import { Resources } from "./Rest";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
@@ -97,7 +98,6 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
   const race = raceOf(c.race);
   const cls = classOf(c.cls);
   const sub = SUBCLASSES[c.cls];
-  const magic = magicOf(c);
   const about = [c.level >= sub.level && `${sub.kind}: ${c.subclass ?? sub.name}`, c.background && `Antecedente: ${c.background}`].filter(Boolean);
 
   return (
@@ -189,26 +189,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
           {canRoll && <SpellForm tokenId={tokenId} dc={d.spell.dc} />}
         </>
       )}
-      {magic && (
-        <p className="mt-2 leading-snug">
-          {magic.slots.some(Boolean) && (
-            <>
-              Espaços por descanso:{" "}
-              {magic.slots.flatMap((n, i) =>
-                n
-                  ? [
-                      <span key={i} className="mr-2.5 inline-block whitespace-nowrap">
-                        {i + 1}º <strong>×{n}</strong>
-                      </span>,
-                    ]
-                  : [],
-              )}
-            </>
-          )}
-          <span className="block text-sm text-graphite">{[magic.cantrips && `${magic.cantrips} truques`, magic.known ? `${magic.known} magias conhecidas` : magic.slots.some(Boolean) && "prepara as magias a cada dia"].filter(Boolean).join(", ")}</span>
-        </p>
-      )}
-      <Counters c={c} onRoll={canRoll ? go : undefined} />
+      <Resources sheet={sheet} canUse={canRoll} onRoll={canRoll ? go : undefined} />
 
       <Title>Perícias</Title>
       <div className="columns-2 gap-x-4">
@@ -264,28 +245,6 @@ function Stat({ icon, label, title, value, onClick }: { icon: string; label: str
     <div className={box} title={title}>
       {body}
     </div>
-  );
-}
-
-/** Fúrias, ki, dados de furtivo. O que for dado, rola. */
-function Counters({ c, onRoll }: { c: Character; onRoll: ((formula: string, label: string) => void) | undefined }) {
-  const list = countersOf(c);
-  if (!list.length) return null;
-  return (
-    <ul className="mt-3 grid grid-cols-2 gap-x-4 border-t-[1.4px] border-grid pt-2" aria-label={`Recursos de ${classOf(c.cls).name.toLowerCase()}`}>
-      {list.map(({ label, value }) => (
-        <li key={label} className="flex min-h-7 items-center justify-between gap-2 text-[0.95rem] leading-tight">
-          <span>{label}</span>
-          {/^\d+d\d+$/.test(value) && onRoll ? (
-            <button type="button" className="roll px-1.5 font-semibold text-pen underline underline-offset-2" title={`Rolar ${label}`} onClick={() => onRoll(value, label)}>
-              {value}
-            </button>
-          ) : (
-            <strong className="shrink-0 text-right">{value}</strong>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }
 

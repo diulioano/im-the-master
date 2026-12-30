@@ -49,6 +49,12 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
         {!brief && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>}
       </p>
     );
+  if (line.kind === "resumo")
+    return (
+      <p className={brief ? "truncate italic" : "my-2 border-l-4 border-pen-soft bg-paper-2 py-1.5 pr-2 pl-3 leading-relaxed whitespace-pre-wrap"}>
+        <span className="font-hand font-semibold text-pen">{line.who}:</span> {text}
+      </p>
+    );
   if (line.kind === "narracao") return <p className={brief ? "truncate italic" : "my-2 border-l-4 border-marker py-0.5 pl-3 text-[1.02rem] leading-relaxed whitespace-pre-wrap"}>{text}</p>;
   return (
     <div className={brief ? "truncate" : "group py-1"}>

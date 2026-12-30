@@ -1,11 +1,12 @@
 /** O caderno à direita: espiral, divisórias coloridas, capa azul de jogador ou vermelha de mestre. */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Eye, EyeOff, Trash2, X } from "lucide-react";
+import { Dices, Eye, EyeOff, Swords, Trash2, X } from "lucide-react";
+import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
 import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
-import { Btn, Cutout } from "../ui/kit";
+import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { deathText } from "./Death";
@@ -13,6 +14,7 @@ import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { Plan } from "./Plan";
 import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
+import { ClockShelf } from "./Clocks";
 import { useStart } from "./Turn";
 
 export type Tab = "um" | "dois" | "diario";
@@ -79,7 +81,8 @@ export function Column({ tab, setTab, open, setOpen, onMake, onEdit, place, onCl
 function Mine({ onMake, onEdit }: { onMake: (bring?: boolean) => void; onEdit: (s: FullSheet) => void }) {
   const { view, help } = useTable();
   const mine = view.sheets.find((s): s is FullSheet => s.full && s.ownerId === view.you.userId);
-  if (mine) return <Sheet sheet={mine} onEdit={() => onEdit(mine)} />;
+  const token = mine && view.tokens.find((t) => t.charId === mine.id);
+  if (mine) return <Sheet sheet={mine} onEdit={() => onEdit(mine)} extra={token && <Torch t={token} />} />;
   return (
     <div className="flex flex-col items-start gap-4 p-6">
       <div className="flex w-full items-end justify-center gap-1 border-[2px] border-dashed border-pen-soft bg-paper-2 px-2 pt-6">
@@ -245,7 +248,12 @@ function Selected({ onEdit }: { onEdit: (s: FullSheet) => void }) {
       <Sheet
         sheet={sheet}
         onEdit={() => onEdit(sheet)}
-        extra={<ActiveConditions token={one} />}
+        extra={
+          <>
+            <ActiveConditions token={one} />
+            <Torch t={one} />
+          </>
+        }
         footer={<PieceActions tokens={[one]} />}
       />
     );
@@ -254,9 +262,39 @@ function Selected({ onEdit }: { onEdit: (s: FullSheet) => void }) {
   return <Overview />;
 }
 
+const SIGHT = { "0": "Tem luz aqui.", "1": "Penumbra aqui.", "2": "Escuro, mas dá para enxergar.", "3": "Breu: não dá para ver nada." };
+/** Só aparece em mapa com escuridão, ou para apagar uma tocha esquecida. */
+export function Torch({ t }: { t: TokenView }) {
+  const { view, run, gm } = useTable();
+  const { shade, map } = view;
+  if ((!shade && !t.lit) || !map || t.kind === "objeto" || (!gm && !t.mine)) return null;
+  const level = shade?.[t.y * map.w + t.x] as keyof typeof SIGHT | undefined;
+  return (
+    <p className="my-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <Btn small aria-pressed={t.lit === true} onClick={() => void run({ t: "tocha", tokenId: t.id, lit: !t.lit })} title="Luz até 6 m e penumbra até 12 m. Quem está longe também vê você.">
+        <InkIcon name="luz" size={18} /> {t.lit ? "Apagar a tocha" : "Acender tocha"}
+      </Btn>
+      {!t.lit && !gm && level && <span className={`text-sm ${level === PITCH ? "font-semibold text-red" : "text-graphite"}`}>{SIGHT[level]}</span>}
+    </p>
+  );
+}
+
+/** Entra na ordem sem voltar para a rodada 1. */
+function Join({ tokens, className = "" }: { tokens: TokenView[]; className?: string }) {
+  const { view, run } = useTable();
+  const { turn } = view;
+  const out = turn ? tokens.filter((t) => t.kind !== "objeto" && !turn.order.some((e) => e.tokenId === t.id)) : [];
+  if (!out.length) return null;
+  return (
+    <Btn small className={className} onClick={() => void run({ t: "iniciativa.entrar", tokenIds: out.map((t) => t.id) })} title="Rola a iniciativa e entra na ordem. A rodada não muda.">
+      <Swords size={16} strokeWidth={2.4} /> {out.length === 1 ? `Pôr ${out[0]!.name} no combate` : `Pôr ${out.length} no combate`}
+    </Btn>
+  );
+}
+
 /** Nada selecionado: a planta, quem está em cada sala e o começo de um combate. */
 function Overview() {
-  const { view, run, setTool, tool, select, toggleRoom } = useTable();
+  const { view, run, setTool, tool, select, toggleRoom, askTrial, askRest } = useTable();
   const { map } = view;
   const { present, ready, start } = useStart();
   const box = useRef<HTMLDivElement>(null);
@@ -320,9 +358,12 @@ function Overview() {
 
       <h2 className="mt-6 mb-1 text-[1.6rem] text-pen">Combate</h2>
       {view.turn ? (
-        <p>
-          Rodada {view.turn.round}. A ordem está no varal, no alto; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
-        </p>
+        <>
+          <p>
+            Rodada {view.turn.round}. A ordem está no varal, no alto; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
+          </p>
+          <Join tokens={present} className="mt-2" />
+        </>
       ) : (
         <>
           {present.length > 0 && (
@@ -341,6 +382,24 @@ function Overview() {
           <p className="mt-2 text-sm text-graphite">{present.length ? "Entra quem os jogadores estão vendo. Para escolher outras peças, selecione antes." : "Nenhuma criatura à vista dos jogadores."}</p>
         </>
       )}
+      <h2 className="mt-6 mb-1 text-[1.6rem] text-pen">Teste</h2>
+      <Btn small onClick={() => askTrial()}>
+        <Dices size={17} strokeWidth={2.4} /> Pedir teste
+      </Btn>
+      <p className="mt-2 text-sm text-graphite">Cada jogador recebe um botão para rolar, e os números chegam juntos para você.</p>
+
+      <h2 className="mt-6 mb-1 text-[1.6rem] text-pen">Descanso</h2>
+      <div className="flex flex-wrap gap-2">
+        <Btn small onClick={() => askRest("curto")}>
+          Curto
+        </Btn>
+        <Btn small onClick={() => askRest("longo")}>
+          Longo
+        </Btn>
+      </div>
+      <p className="mt-2 text-sm text-graphite">Devolve espaços de magia e poderes a quem descansou. O longo também enche os PV.</p>
+
+      <ClockShelf />
       <p className="mt-5 text-sm text-graphite">Clique numa peça para ver vida, ataques e condições. Com Shift, junte várias.</p>
     </div>
   );
@@ -372,6 +431,14 @@ function Piece({ t }: { t: TokenView }) {
             {t.open ? "Fechar a porta" : "Abrir a porta"}
           </Btn>
           <p className="mt-2 text-sm text-graphite">Fechada, ela segura a mira e as explosões como uma parede. Ao abrir, o site oferece revelar a sala do outro lado.</p>
+        </div>
+      )}
+      {t.kind === "objeto" && isLamp(t.look) && (
+        <div className="mt-5">
+          <Btn look="main" onClick={() => void run({ t: "tocha", tokenId: t.id, lit: t.lit === false })}>
+            {t.lit === false ? "Acender" : "Apagar"}
+          </Btn>
+          <p className="mt-2 text-sm text-graphite">Onde o mapa é escuro, ilumina até 6 m e deixa penumbra até 12 m. Parede e porta fechada seguram a luz.</p>
         </div>
       )}
       {t.hp !== undefined && t.maxHp && <HpBlock hp={t.hp} maxHp={t.maxHp} onDelta={(delta) => void run({ t: "pv", tokenIds: [t.id], delta })} />}
@@ -498,16 +565,27 @@ export function Conditions({ tokens }: { tokens: TokenView[] }) {
 }
 
 function PieceActions({ tokens }: { tokens: TokenView[] }) {
-  const { run, select } = useTable();
+  const { view, run, select, askTrial } = useTable();
+  const heroes = tokens.flatMap((t) => t.charId ?? []);
+  const [one] = tokens;
   const able = tokens.filter((t) => t.kind !== "personagem");
   const hidden = able.length > 0 && able.every((t) => t.hidden);
-  const covered = able.some((t) => !t.hidden && t.unseen);
+  const blind = able.filter((t) => !t.hidden && t.unseen);
+  const covered = blind.length > 0;
+  const inDark = covered && blind.every((t) => view.map?.revealed[t.y * view.map.w + t.x] === "1");
   const show = async () => {
     for (const t of able) await run({ t: "peca.editar", tokenId: t.id, hidden: !hidden });
   };
   return (
     <div className="mt-5">
+      {tokens.length === 1 && !one!.charId && <Torch t={one!} />}
       <div className="flex flex-wrap gap-2">
+        <Join tokens={tokens} />
+        {heroes.length > 0 && (
+          <Btn small onClick={() => askTrial(heroes)}>
+            <Dices size={16} strokeWidth={2.4} /> Pedir teste
+          </Btn>
+        )}
         {able.length > 0 && (
           <Btn small look={hidden ? "main" : "plain"} onClick={() => void show()}>
             {hidden ? "Mostrar aos jogadores" : "Esconder dos jogadores"}
@@ -517,7 +595,7 @@ function PieceActions({ tokens }: { tokens: TokenView[] }) {
           Tirar do mapa
         </Btn>
       </div>
-      {covered && <p className="mt-2 text-sm text-graphite">Está numa área que os jogadores ainda não viram.</p>}
+      {covered && <p className="mt-2 text-sm text-graphite">{inDark ? "Está no breu: ninguém do grupo enxerga até ali." : "Está numa área que os jogadores ainda não viram."}</p>}
     </div>
   );
 }

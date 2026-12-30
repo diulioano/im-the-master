@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { Board } from "../board/board";
 import { Btn, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
+import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
 
 /** Botão que abre um papel embaixo. Fecha com Esc, com clique fora ou ao escolher. */
@@ -47,9 +48,11 @@ type Props = {
   onInvite?: (() => void) | undefined;
   kick?: ((userId: string) => Promise<string | null>) | undefined;
   lookAt: (mapId: string | null) => void;
+  /** Entre uma sessão e outra: rever o resumo que vai abrir a próxima. */
+  onRecap?: (() => void) | undefined;
 };
 
-export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
+export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
@@ -88,6 +91,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
                     <Btn small look={live ? "plain" : "main"} onClick={() => void run({ t: live ? "sessao.encerrar" : "sessao.abrir" }).then(close)}>
                       {live ? `Encerrar a sessão ${session.number}` : `Abrir a sessão ${(session?.number ?? 0) + 1}`}
                     </Btn>
+                    {onRecap && (
+                      <Btn small onClick={() => (close(), onRecap())}>
+                        Resumo da sessão {session?.number}
+                      </Btn>
+                    )}
                     {onInvite && (
                       <Btn small onClick={() => (close(), onInvite())}>
                         <UserPlus size={16} strokeWidth={2.6} /> Convidar
@@ -289,9 +297,14 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
 /** O que é da mesa, não da câmera: espiar como jogador e apontar um lugar. */
 type ActionsProps = { peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
 export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
-  const { help } = useTable();
+  const { gm, askTrial, help } = useTable();
   return (
     <>
+      {gm && (
+        <Btn small onClick={() => askTrial()} title="Escolher um teste e quem rola. Cada jogador recebe um botão." aria-label="Pedir teste">
+          <Dices size={17} strokeWidth={2.4} /> <span className={roomy ? "" : "sr-only"}>Teste</span>
+        </Btn>
+      )}
       {setPeek && (
         <Btn small aria-pressed={peek} onClick={() => setPeek(!peek)} title="Ver a mesa como um jogador vê. Segure V para uma espiada.">
           <Eye size={17} strokeWidth={2.5} /> <span className={roomy ? "" : "sr-only"}>Ver como jogador</span>
@@ -302,6 +315,7 @@ export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy
           <Pointer size={17} strokeWidth={2.5} /> <span className={roomy ? "" : "sr-only"}>Olha aqui</span>
         </Btn>
       )}
+      <Reactions slim={slim} />
       {/* No celular o espaço é do mapa: lá o folheto abre pelo nome da mesa. */}
       {!slim && (
         <Btn small icon onClick={help} aria-label="Como usar a mesa" title="Como usar a mesa (?)">

@@ -97,6 +97,54 @@ O que continua sem vazar: bilhete não sai do servidor para mais ninguém; porta
 
 Os sons são sintetizados em `src/ui/sound.ts`, sem arquivo para baixar.
 
+## Testes, luz, figurinhas, relógio e resumo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quem chega no meio do combate | Rolar tudo de novo volta para a rodada 1 | Entra pela iniciativa que tirar; a vez e a rodada não mudam. No empate, quem já estava joga antes |
+| Monstro caído na ordem | O mestre passa a vez de quem não joga | Pulado. Personagem a 0 PV continua, porque é na vez dele que rola contra a morte |
+| Teste pedido com a CD na tela | O jogador sabe a conta antes de rolar | A CD só existe para o mestre. No teste escondido, nem o número volta para quem rolou |
+| Resistência aplica o dano sozinha | O site não conhece Evasão nem resistência a frio | Os botões de tudo e de metade continuam ali; "Aplicar em todos" é um clique do mestre |
+| O mestre recarrega a página com a resistência pela metade | O dano se perde | O bilhete volta, montado a partir do diário |
+| Escuridão esconde o terreno | Seria uma segunda névoa, com outra regra | Revelar mostra o lugar; a luz mostra quem está nele. O chão no breu fica quase preto, mas desenhado |
+| Colega no breu some do mapa | On-line, a pessoa acha que caiu da mesa | Personagem de jogador nunca some |
+| O que vale para o diário e para "quem está à vista" | Cada um lê um diário diferente | Mapa e varal são de cada pessoa; o diário é do grupo: basta um enxergar |
+| Penumbra dá desvantagem em Percepção | O site já não aplica desvantagem sozinho | Só desenha. Quem decide é o mestre |
+| Tocha acaba depois de uma hora | Contar minuto dá trabalho e a mesa esquece | Acende e apaga; o tempo fica com o mestre, que pode usar um relógio |
+| Figurinha no meio da tela | Tampa o mapa em toda piada | Cola no papel da pessoa e some em 4 segundos. Quem não tem papel aparece num bilhete pequeno |
+| "Quero falar" como figurinha | Some antes de o mestre ver | A mão fica levantada, em fila, até o mestre passar a palavra |
+| Relógio secreto | A mesa percebe que algo avançou | Não manda nada aos jogadores, nem linha no diário |
+| Resumo escrito por IA | O briefing não quer narração automática | O diário conta fatos: falas do mestre, quem caiu, maior golpe, 20 e 1 naturais. O mestre corrige antes de alguém ler |
+
+Regras do SRD 5.1 usadas: tocha dá luz plena até 6 m e penumbra por mais 6 m; visão no escuro alcança 18 m, trata penumbra como luz e escuridão como penumbra; 20 e 1 naturais não decidem teste nem resistência.
+
+O que não vaza:
+
+- Antes de ver o primeiro canto escuro, o jogador não recebe sinal de que o mapa tem escuridão.
+- Tocha e parede debaixo da névoa não mudam o sombreado de quem joga.
+- Monstro que ninguém do grupo enxerga não chega ao aparelho de nenhum jogador, nem no mapa, nem no varal, nem no diário. Se só um colega o vê, os outros o conhecem apenas pelo diário.
+- A resistência dos monstros e o resumo ainda não revisado são só do mestre.
+
+Como foi feito: `shared/light.ts` calcula uma letra por quadrado para cada pessoa (claro, penumbra, só visão no escuro, breu), no servidor, e a visão já sai filtrada. `shared/trial.ts` guarda o pedido de teste e as resistências dos monstros; `shared/recap.ts` monta o resumo.
+
+## Gastos e descanso
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Usar o poder desconta sozinho | O site não sabe quando a pessoa usou ki ou que círculo gastou | A pessoa marca a bolinha. Vale o que está marcado |
+| Guardar o gasto junto da ficha | O formulário aberto antes do golpe apagaria o que foi gasto depois | Fica fora de `data`, como os testes contra a morte. O comando soma ou tira; não grava um número pronto |
+| Jogador descansa quando quiser | Cada um num horário, e ninguém sabe se a noite passou | O descanso é do mestre e vale para quem ele marcar. O jogador pode acertar as próprias bolinhas |
+| Dados de vida rolam sozinhos no descanso curto | Gastar é escolha de cada um | Cada jogador recebe um botão, um dado por clique. Também dá pela ficha, fora do combate |
+| Descansar no meio do combate | Um clique errado enche os PV de todos | Recusado até o combate encerrar |
+| Descanso longo no lugar do curto | Não tem como refazer a conta à mão | Desfazer devolve PV, temporários e gastos, mesmo que alguém já tenha levado dano depois |
+| Quem rolou mal o dado de vida | Desfaria até sair um número bom | Só o mestre desfaz, e o dado volta junto |
+| Quem está a 0 PV | Pela regra, descanso longo pede 1 PV | Vem desmarcado, e o mestre pode incluir. Quem morreu não descansa |
+| Recuperação arcana e natural | O site escolheria os espaços pela pessoa | O papel diz quanto pode; a pessoa devolve as bolinhas e marca o uso |
+
+Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso longo voltam os PV, todos os espaços e metade dos dados de vida, no mínimo um. No curto voltam a magia de pacto, ki, surto de ação, retomar o fôlego, canalizar divindade, forma selvagem, sopro do draconato e, a partir do nível 5, a inspiração do bardo.
+
+`shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
+
 ## Fichas: classes, importador e folheto
 
 | Dúvida | Risco | Ficou |

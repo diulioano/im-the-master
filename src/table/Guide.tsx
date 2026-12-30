@@ -1,4 +1,5 @@
 /** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
+import { Dices, Smile, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CharacterSummary } from "../../shared/character";
 import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
@@ -13,6 +14,8 @@ const Mail = () => <span className="whitespace-nowrap">e-mail</span>;
 const doll = (of: CharacterSummary) => <Cutout of={of} h={84} maxW={78} />;
 const look = (id: string) => <Cutout look={id} h={78} maxW={78} />;
 const icon = (name: string) => <InkIcon name={name} size={58} />;
+/** O mesmo desenho do botão, para a pessoa achar na tela. */
+const button = (Icon: LucideIcon) => <Icon size={50} strokeWidth={2} className="text-pen" aria-hidden />;
 
 const STEPS: Record<Side, Step[]> = {
   jogador: [
@@ -58,9 +61,27 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Marque o que gastou",
+      art: icon("magia"),
+      text: (
+        <>
+          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
+        </>
+      ),
+    },
+    {
       title: "Fique de olho no varal",
       art: icon("raio"),
       text: "No combate, os papéis pendurados no alto são a ordem de quem joga. Quando chega em você, a tela avisa.",
+    },
+    {
+      title: "Reaja sem interromper",
+      art: button(Smile),
+      text: (
+        <>
+          O botão da carinha cola uma figurinha no seu papel, para todos verem. <On>Quero falar</On> levanta a mão até o mestre passar a palavra.
+        </>
+      ),
     },
     {
       title: "Fale só com o mestre",
@@ -128,11 +149,38 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Peça um teste",
+      art: button(Dices),
+      text: (
+        <>
+          Os dados, no alto, abrem <On>Pedir teste</On>. Escolha a perícia e quem rola: cada jogador recebe um botão, e os números chegam juntos para você.
+        </>
+      ),
+    },
+    {
+      title: "Apague a luz",
+      art: icon("luz"),
+      text: (
+        <>
+          Em <On>Luz</On>, um clique escurece a sala. Tocha e fogueira iluminam em volta, e quem tem visão no escuro enxerga mais longe que os outros.
+        </>
+      ),
+    },
+    {
+      title: "Deixe o grupo descansar",
+      art: look("tenda"),
+      text: (
+        <>
+          Sem nada selecionado, o caderno tem <On>Descanso</On>, curto e longo. Os poderes e espaços de magia voltam na ficha de cada um.
+        </>
+      ),
+    },
+    {
       title: "Errou? Volte",
       art: icon("mover"),
       text: (
         <>
-          Pintura, sala revelada, dano e cura se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
         </>
       ),
     },
@@ -140,7 +188,7 @@ const STEPS: Record<Side, Step[]> = {
 };
 
 const KEYS: { keys: string; does: string; gm?: true }[] = [
-  { keys: "M T A R P", does: "Mover, terreno, altura, revelar, peças", gm: true },
+  { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", gm: true },
   { keys: "V segurado", does: "Ver como os jogadores", gm: true },
   { keys: "N", does: "Passar a vez", gm: true },
   { keys: "C", does: "Ver de cima ou em pé" },

@@ -8,6 +8,7 @@ import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/s
 import type { TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { CloseX } from "./Notices";
+import { Await, Verdict } from "./Trial";
 import { useTable, type AttackAsk } from "./ctx";
 
 export type AttackRow = AttackAsk & { detail: string };
@@ -275,48 +276,80 @@ export function FollowUp({ ask, target, onDone }: { ask: AttackAsk; target: stri
 /* ---------- bilhete do mestre ---------- */
 
 /** `left`: quem ainda não levou. A lista é a de quando os dados caíram: andar depois não tira ninguém da explosão. */
-export type Note = { id: string; who: string; text: string; total: number; left: string[]; save: boolean; crit: boolean };
+export type Note = { id: string; who: string; text: string; total: number; left: string[]; area: boolean; save?: { ability: Ability; dc: number }; crit: boolean };
 
 export function DamageNotes({ notes, settle }: { notes: Note[]; settle: (id: string, tokenIds: string[]) => void }) {
-  const { view, run } = useTable();
-  const hurt = (n: Note, ids: string[], delta: number) => {
-    settle(n.id, ids);
-    if (delta) void run({ t: "pv", tokenIds: ids, delta: -delta, of: n.id, ...(n.crit ? { crit: true } : {}) });
+  const { view, run, runAll } = useTable();
+  /** Cada grupo leva um tanto; tudo volta num Desfazer só. */
+  const hurt = (n: Note, ...groups: [ids: string[], delta: number][]) => {
+    settle(n.id, groups.flatMap(([ids]) => ids));
+    void runAll(groups.flatMap(([ids, delta]) => (ids.length && delta ? [{ t: "pv" as const, tokenIds: ids, delta: -delta, of: n.id, ...(n.crit ? { crit: true } : {}) }] : [])));
   };
   return notes.slice(-3).map((n) => {
     const left = n.left.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []);
     if (!left.length) return null;
     const half = Math.floor(n.total / 2);
     const many = left.length > 1;
+    const trial = view.trial?.of === n.id ? view.trial : null;
+    const seatOf = (t: TokenView) => trial?.seats.find((s) => s.id === (t.charId ?? t.id));
+    const all = left.map((t) => t.id);
+    const saved = left.filter((t) => seatOf(t)?.ok).map((t) => t.id);
+    const rolled = left.every((t) => seatOf(t)?.total !== undefined);
+    const { save } = n;
     return (
       <Paper key={n.id} seed={n.total + 7} className="animate-drop-in pointer-events-auto max-w-[460px] px-4 py-2" role="status">
         <p className="flex items-center gap-2">
           <span className="min-w-0 flex-1">
             <strong className="text-pen">{n.who}</strong> {n.text}: <strong className="text-[1.15em]">{n.total}</strong>
           </span>
-          {many && (
-            <Btn small look="red" className="shrink-0" onClick={() => hurt(n, left.map((t) => t.id), n.total)}>
-              Tirar de todos
+          {trial && rolled && many ? (
+            <Btn small look="red" className="shrink-0" title="Quem falhou leva tudo; quem passou, metade" onClick={() => hurt(n, [all.filter((id) => !saved.includes(id)), n.total], [saved, half])}>
+              Aplicar em todos
             </Btn>
+          ) : (
+            many && !trial && (
+              <Btn small look={save ? "plain" : "red"} className="shrink-0" onClick={() => hurt(n, [all, n.total])}>
+                Tirar de todos
+              </Btn>
+            )
           )}
           <CloseX onClick={() => settle(n.id, n.left)} />
         </p>
+        {save && !trial && (
+          <p className="flex flex-wrap items-center gap-2 pt-1 pb-1.5">
+            <Btn small look="main" title="Cada jogador rola a sua num clique; os monstros rolam na hora" onClick={() => void run({ t: "teste.pedir", what: { kind: "resistencia", ability: save.ability }, ids: all, dc: save.dc, of: n.id })}>
+              Pedir resistência
+            </Btn>
+            <span className="text-sm text-graphite">
+              {ABILITY_NAME[save.ability]} CD {save.dc}
+            </span>
+          </p>
+        )}
+        {trial && (
+          <p className="text-sm text-graphite">
+            {trial.name} CD {trial.dc}
+          </p>
+        )}
         <ul className="max-h-44 overflow-y-auto">
-          {left.map((t) => (
-            <li key={t.id} className="flex items-center gap-1.5 py-0.5">
-              <span className="min-w-0 flex-1 truncate">
-                {t.name} <span className="text-sm text-graphite tabular-nums">{t.hp}/{t.maxHp}</span>
-              </span>
-              <Btn small look="red" onClick={() => hurt(n, [t.id], n.total)}>
-                Tirar {n.total}
-              </Btn>
-              {half > 0 && (
-                <Btn small title={n.save ? "Passou na resistência" : "Resistente a esse dano"} onClick={() => hurt(n, [t.id], half)}>
-                  Metade ({half})
+          {left.map((t) => {
+            const seat = seatOf(t);
+            return (
+              <li key={t.id} className="flex flex-wrap items-center justify-end gap-1.5 py-0.5">
+                <span className="min-w-24 flex-1 truncate">
+                  {t.name} <span className="text-sm text-graphite tabular-nums">{t.hp}/{t.maxHp}</span>
+                </span>
+                {seat && (seat.total === undefined ? <Await seat={seat} /> : <Verdict seat={seat} />)}
+                <Btn small look={seat?.ok || (seat && seat.total === undefined) ? "plain" : "red"} onClick={() => hurt(n, [[t.id], n.total])}>
+                  Tirar {n.total}
                 </Btn>
-              )}
-            </li>
-          ))}
+                {half > 0 && (
+                  <Btn small look={seat?.ok ? "red" : "plain"} title={n.area ? "Passou na resistência" : "Resistente a esse dano"} onClick={() => hurt(n, [[t.id], half])}>
+                    Metade ({half})
+                  </Btn>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Paper>
     );

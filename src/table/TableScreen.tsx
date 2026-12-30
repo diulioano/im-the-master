@@ -4,6 +4,7 @@ import { PENCILS, derive } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
 import { cellsToCover, roomRevealed, type Room } from "../../shared/map";
+import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
 import type { LogView, SheetView, Signal, TokenView, View } from "../../shared/view";
@@ -13,19 +14,25 @@ import type { TableClient } from "../net/table";
 import { Btn, Paper } from "../ui/kit";
 import { useCalm } from "../ui/motion";
 import { play } from "../ui/sound";
+import { isLamp } from "../../shared/light";
 import { AimBanner, DamageNotes, FollowUp, type Aiming, type Note } from "./Attacks";
-import { Balloon, DoorBalloon } from "./Balloon";
+import { Balloon, PropBalloon } from "./Balloon";
+import { Clocks } from "./Clocks";
 import { Column, type Tab } from "./Column";
 import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Letters } from "./Letters";
 import { DoorOffer, FarSignal, HpUndo } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
+import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
+import { HandsUp, LooseStickers, useStickers } from "./Stickers";
 import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
-import { Varal } from "./Turn";
+import { AskRest, RestCalls } from "./Rest";
+import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
+import { Varal, hungPlayers } from "./Turn";
 import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
@@ -42,8 +49,9 @@ const TOOL_OF: Record<Exclude<Verb, "pecas">, Tool> = {
   terreno: { kind: "terreno", terrain: "p", brush: 1 },
   altura: { kind: "altura", height: 2, brush: 1 },
   revelar: { kind: "nevoa", mode: "sala", brush: 2 },
+  luz: { kind: "luz", mode: "sala", brush: 3 },
 };
-const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "terreno" ? "terreno" : t.kind === "altura" ? "altura" : t.kind === "peca" ? "pecas" : "revelar");
+const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "terreno" ? "terreno" : t.kind === "altura" ? "altura" : t.kind === "peca" ? "pecas" : t.kind === "luz" ? "luz" : "revelar");
 
 export function TableScreen(props: Props) {
   const snap = useSyncExternalStore(props.client.subscribe, props.client.snapshot);
@@ -98,6 +106,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [far, setFar] = useState<(Signal & { id: number }) | null>(null);
   const [pointing, setPointing] = useState(false);
   const [letterTo, setLetterTo] = useState("");
+  const [asking, setAsking] = useState<{ preset: string[] | null } | null>(null);
+  const [recapping, setRecapping] = useState(false);
+  const [askingRest, setAskingRest] = useState<Rest | null>(null);
+  const stickers = useStickers(client);
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
   const [tall, setTall] = useState(window.innerHeight);
@@ -137,9 +149,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const lastHp = useRef<LogView[]>([]);
   const run = useCallback(
     async (cmd: Command) => {
-      const hp = cmd.t === "pv" || cmd.t === "ficha.pv";
+      const hp = cmd.t === "pv" || cmd.t === "ficha.pv" || cmd.t === "descanso";
       // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
-      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "porta")) setColumn(false);
+      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
       const error = await client.send(cmd);
       if (error) say(error);
@@ -151,6 +163,24 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       return error === null;
     },
     [client, say, over],
+  );
+  const runAll = useCallback(
+    async (cmds: Command[]) => {
+      const all: LogView[] = [];
+      for (const cmd of cmds) {
+        lastHp.current = [];
+        const error = await client.send(cmd);
+        if (error) {
+          say(error);
+          break;
+        }
+        all.push(...lastHp.current);
+      }
+      if (!all.length) return;
+      setHarm(all);
+      setUndo((u) => [...u.slice(-29), [{ t: "pv.desfazer", ids: all.map((l) => l.id) }]]);
+    },
+    [client, say],
   );
   const undoHp = useCallback(
     (list: string[]) => {
@@ -271,18 +301,36 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       const from = view.tokens.find((t) => t.id === by)!;
       const hit = area ? bodiesIn(map, new Set(areaCells({ ...map, doors: closedDoors(map, view.tokens) }, area, from, area)), view.tokens) : view.tokens.filter((t) => t.id === at);
       const left = hit.filter((t) => t.hp !== undefined && t.kind !== "objeto" && !(t.down && t.kind === "monstro")).map((t) => t.id);
-      return left.length && l.roll!.total > 0 ? [{ id: l.id, who: l.who, text: l.text, total: l.roll!.total, left, save: area !== undefined, crit: l.fx!.crit === true }] : [];
+      return left.length && l.roll!.total > 0 ? [{ id: l.id, who: l.who, text: l.text, total: l.roll!.total, left, area: area !== undefined, ...(l.save ? { save: l.save } : {}), crit: l.fx!.crit === true }] : [];
     });
     if (fresh.length) setNotes((old) => [...old, ...fresh].slice(-6));
   }, [rolled, gm, view.map, view.tokens]);
   const settle = useCallback((id: string, done: string[]) => setNotes((old) => old.flatMap((n) => (n.id !== id ? [n] : n.left.every((t) => done.includes(t)) ? [] : [{ ...n, left: n.left.filter((t) => !done.includes(t)) }]))), []);
+  /** O dano daquele sopro já foi tirado ou dispensado: a resistência que ele pediu sai da mesa junto. */
+  const asked = useRef<string | null>(null);
+  const trialOf = gm ? view.trial?.of : undefined;
+  useEffect(() => {
+    if (!trialOf) return;
+    if (notes.some((n) => n.id === trialOf)) return void (asked.current = trialOf);
+    if (asked.current === trialOf) {
+      asked.current = null;
+      return void run({ t: "teste.encerrar" });
+    }
+    // Recarregou a página no meio: o bilhete volta do diário, sem quem já levou.
+    const line = log.find((l) => l.id === trialOf);
+    const owes = (t: TokenView) => view.trial!.seats.some((s) => s.id === (t.charId ?? t.id)) && !log.some((l) => l.of === trialOf && l.tokenId === t.id && !undone.has(l.id));
+    const left = view.tokens.filter((t) => t.hp !== undefined && owes(t)).map((t) => t.id);
+    if (line?.roll && left.length) setNotes((old) => [...old, { id: line.id, who: line.who, text: line.text, total: line.roll!.total, left, area: true, ...(line.save ? { save: line.save } : {}), crit: line.fx?.crit === true }]);
+  }, [trialOf, notes, run]);
   useEffect(
     () =>
       client.onLog((lines) => {
         board.current?.play(lines);
-        const hp = lines.filter((l) => l.delta && l.tokenId);
+        const hp = lines.filter((l) => (l.delta && l.tokenId) || l.kind === "descanso");
         if (hp.length) lastHp.current = hp;
-        if (lines.some((l) => l.note?.to === client.snapshot().view?.you.userId)) play("bilhete");
+        const now = client.snapshot().view;
+        if (lines.some((l) => l.note?.to === now?.you.userId)) play("bilhete");
+        if (!master && lines.some((l) => l.kind === "descanso" && now?.sheets.some((s) => s.ownerId === now.you.userId && s.data.name === l.who))) play("bilhete");
         const dice = lines.flatMap((l) => l.roll?.dice ?? []).length;
         if (dice && !document.hidden) {
           play("dados", { dice });
@@ -344,8 +392,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     } else if (tool.kind === "nevoa") {
       cmd = { t: "nevoa", mapId: map.id, cells, revealed: tool.mode === "revelar" };
       back.push(...before((c) => map.revealed[c]!, (g, c): Command => ({ t: "nevoa", mapId: map.id, cells: g, revealed: map.revealed[c] === "1" })));
-    } else return;
+    } else if (tool.kind === "luz") return darken(cells, tool.mode === "escuro");
+    else return;
     void run(cmd).then((ok) => ok && setUndo((u) => [...u.slice(-29), back]));
+  };
+  const darken = (cells: number[], dark: boolean) => {
+    const { map } = view;
+    const back = cells.filter((c) => (map?.dark?.[c] === "1") !== dark);
+    if (map && back.length) void run({ t: "luz", mapId: map.id, cells: back, dark }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "luz", mapId: map.id, cells: back, dark: !dark }]]));
   };
   const undoLast = () => {
     const last = undo.at(-1);
@@ -396,7 +450,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       void run({ t: "peca.por", mapId: view.map.id, x, y, what: placing.what });
       if (placing.what.kind === "personagem") setPlacing(null);
     },
-    room: toggleRoom,
+    room: (id) => {
+      const cells = view.map?.rooms.find((r) => r.id === id)?.cells ?? [];
+      if (tool.kind === "luz") darken(cells, !cells.every((c) => view.map?.dark?.[c] === "1"));
+      else toggleRoom(id);
+    },
     aim: (id) => {
       const t = view.tokens.find((q) => q.id === id);
       if (t) pick(t);
@@ -473,6 +531,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const shownMap = useRef<View["map"]>(null);
   useLayoutEffect(() => {
     board.current?.setFrame(gm ? "folha" : "visto");
+    board.current?.setShade(view.shade);
     board.current?.setScene(view.map, view.tokens, gm, live);
     const old = shownMap.current;
     shownMap.current = view.map;
@@ -480,7 +539,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     // Área nova à vista com gente escondida nela: pergunta, nunca mostra sozinho.
     const fresh = view.tokens.filter((t) => t.hidden && t.kind !== "objeto" && covers(view.map!, t, view.map!.revealed) && !covers(view.map!, t, old.revealed));
     if (fresh.length) setOffer(fresh.map((t) => t.id));
-  }, [view.map, view.tokens, gm]);
+  }, [view.map, view.tokens, view.shade, gm]);
   useEffect(() => board.current?.setTool(tool), [tool]);
   useEffect(() => board.current?.setAim(aim), [aim]);
   useEffect(() => board.current?.setPointing(pointing), [pointing]);
@@ -588,16 +647,37 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     };
   }, []);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, help };
+  const askTrial = (sheetIds?: string[]) => setAsking({ preset: sheetIds ?? null });
+  const askRest = setAskingRest;
+  const bell = useTrialBell();
+  const called = !master && view.trial !== null;
+  useEffect(() => bell(view.trial, called), [view.trial?.id, called]);
+  // Encerrou agora, nesta aba: o resumo abre pronto para revisar.
+  const hadRecap = useRef(view.recap !== null);
+  useEffect(() => {
+    if (gm && live && view.recap && !hadRecap.current) setRecapping(true);
+    if (gm) hadRecap.current = view.recap !== null;
+  }, [gm, live, view.recap]);
+
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
+  const showOffered = async (fight: boolean) => {
+    setOffer([]);
+    for (const t of offered) await run({ t: "peca.editar", tokenId: t.id, hidden: false });
+    const { order } = view.turn ?? { order: [] };
+    const late = offered.filter((t) => !order.some((e) => e.tokenId === t.id));
+    if (fight && late.length) await run({ t: "iniciativa.entrar", tokenIds: late.map((t) => t.id) });
+  };
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
-  const target = aiming || quiet ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
-  const doorway = gm && !aiming && selection.length === 1 && selection[0]!.kind === "objeto" && selection[0]!.look === "porta" ? selection[0] : undefined;
+  // Com dano por tirar, quem fala de vida é o bilhete, e os dois não cabem no mesmo canto.
+  const target = aiming || quiet || (gm && notes.length > 0) ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
+  const doorway = gm && !aiming && selection.length === 1 && selection[0]!.kind === "objeto" && (selection[0]!.look === "porta" || isLamp(selection[0]!.look)) ? selection[0] : undefined;
   const opened = view.tokens.find((t) => t.id === door && t.open);
   // Desfeito pelo diário, pelo Ctrl+Z ou por outra pessoa: o papel sai junto.
   const recent = harm.filter((l) => view.undo.includes(l.id));
   const undoSlip = recent.length > 0 && !aiming && <HpUndo key={recent[0]!.id} lines={recent} onDone={() => setHarm([])} />;
   const hidden = over && column;
+  const restCalls = !aiming && <RestCalls onSheet={() => (setColumn(true), setTab("um"))} />;
   useLayoutEffect(() => {
     if (balloon.current) balloon.current.dataset.token = (target ?? doorway)?.id ?? "";
     board.current?.redraw();
@@ -628,10 +708,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <div ref={areaRef} className={`pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 ${slim ? "p-2" : "p-3"}`} style={{ right }}>
           {banner}
           <div className={`relative z-20 flex items-start gap-4 ${stacked || low ? "" : "min-h-[134px]"}`}>
-            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} />
+            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} />
             {!stacked && varal}
             <div className={`pointer-events-auto flex shrink-0 items-start gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
-              {!(slim && !master) && <TableActions peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1180} />}
+              <TableActions peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1240} />
               {!column && !slim && (
                 <Btn small onClick={() => setColumn(true)} title="Abrir o caderno">
                   <BookOpen size={17} strokeWidth={2.5} /> {gm ? "Caderno" : "Ficha"}
@@ -644,10 +724,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && (
               <div className="flex h-full min-h-0 items-start">
-                <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} />
+                <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
               </div>
             )}
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+            <div className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2">
+              <LooseStickers hung={low && !view.turn ? new Set() : hungPlayers(view)} />
               {aiming && <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />}
               {follow && !aiming && <FollowUp ask={follow.ask} target={follow.target} onDone={() => setFollow(null)} />}
               {pointing && (
@@ -656,10 +737,15 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 </p>
               )}
               {!aiming && !peek && <DeathCall />}
+              {!aiming && !hidden && <TrialCall />}
+              {!hidden && restCalls}
+              {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
               {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
               {!hidden && undoSlip}
               {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
               {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
+              <HandsUp />
+              {!aiming && <LastTime />}
               <Letters />
               {dropped && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
@@ -680,17 +766,13 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                     {offered.length === 1 ? "Tem alguém escondido aqui: " : `Tem ${offered.length} escondidos aqui: `}
                     <strong>{offered.map((t) => t.name).join(", ")}</strong>
                   </span>
-                  <Btn
-                    small
-                    look="main"
-                    onClick={() => {
-                      setOffer([]);
-                      void (async () => {
-                        for (const t of offered) await run({ t: "peca.editar", tokenId: t.id, hidden: false });
-                      })();
-                    }}
-                  >
-                    {offered.length === 1 ? "Mostrar" : `Mostrar os ${offered.length}`}
+                  {view.turn && (
+                    <Btn small look="main" onClick={() => void showOffered(true)} title="Rola a iniciativa e entra na ordem. A rodada não muda.">
+                      Mostrar e pôr no combate
+                    </Btn>
+                  )}
+                  <Btn small look={view.turn ? "plain" : "main"} onClick={() => void showOffered(false)}>
+                    {view.turn ? "Só mostrar" : offered.length === 1 ? "Mostrar" : `Mostrar os ${offered.length}`}
                   </Btn>
                   <button type="button" className="link text-sm" onClick={() => setOffer([])}>
                     Deixar escondido
@@ -704,6 +786,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 <p className="mt-2">{gm ? "Crie o primeiro mapa em “Criar um mapa”, na etiqueta do alto." : "Quando o mestre abrir um, ele aparece aqui."}</p>
               </Paper>
             )}
+            <div className="pointer-events-none absolute top-0 right-0">
+              <Clocks slim={slim} />
+            </div>
             <div className="absolute right-0 bottom-1">
               <Camera board={() => board.current} flat={flat} setFlat={setFlat} slim={slim} />
             </div>
@@ -714,7 +799,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         </div>
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {target ? <Balloon ref={balloon} /> : doorway && <DoorBalloon ref={balloon} door={doorway} />}
+          {target ? <Balloon ref={balloon} /> : doorway && <PropBalloon ref={balloon} prop={doorway} />}
         </div>
 
         {over && column && <div aria-hidden className="absolute inset-0 z-[29] bg-desk-dark/80" onClick={() => setColumn(false)} />}
@@ -724,7 +809,16 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           </aside>
         )}
 
-        {hidden && undoSlip && <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4">{undoSlip}</div>}
+        {hidden && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4">
+            <TrialCall />
+            {restCalls}
+            {undoSlip}
+          </div>
+        )}
+        <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} onClose={() => setAsking(null)} />
+        <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
+        <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />
 
         {toast && (

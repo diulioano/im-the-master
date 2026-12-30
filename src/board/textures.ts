@@ -153,6 +153,16 @@ export const vellum = (): HTMLCanvasElement =>
     }
   });
 
+const GLOOM = { "1": { fill: "rgb(24 34 92 / 0.2)", line: "rgb(24 34 92 / 0.3)", gap: 20 }, "2": { fill: "rgb(38 46 88 / 0.5)", line: "rgb(16 22 62 / 0.45)", gap: 14 }, "3": { fill: "rgb(13 17 44 / 0.9)", line: "rgb(74 88 148 / 0.34)", gap: 17 } };
+/** Escuro a lápis, em camadas: penumbra é um risco leve, breu é a folha quase toda preenchida. */
+export const gloom = (level: "1" | "2" | "3", v: number): HTMLCanvasElement =>
+  memo(`gloom${level}${v % 3}`, (ctx) => {
+    const { fill, line: color, gap } = GLOOM[level];
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, TEX, TEX);
+    for (let i = -TEX; i < TEX; i += gap) ink(ctx, line(i, TEX + 4, i + TEX + 8, -4), { color, width: 5, seed: hash(level, v % 3, i), amp: 1.6 });
+  });
+
 /** Rabisco na beira do desconhecido: o desenho continua, só não foi feito ainda. */
 export const scribble = (v: number): HTMLCanvasElement =>
   memo(`scribble${v % 3}`, (ctx) => {

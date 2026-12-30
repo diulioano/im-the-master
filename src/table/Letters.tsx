@@ -7,7 +7,7 @@ import { useTable } from "./ctx";
 export const letterTitle = (line: LogView, you: string): string => (line.note!.from === you ? `Bilhete para ${line.note!.name}` : `Bilhete de ${line.who}`);
 
 /** Até quando esta pessoa já leu, neste aparelho. Bilhete mandado entre uma sessão e outra espera por ela. */
-function useRead(key: string): [number, (at: number) => void] {
+export function useRead(key: string): [number, (at: number) => void] {
   const [at, setAt] = useState(() => {
     try {
       return Number(localStorage.getItem(key)) || 0;
