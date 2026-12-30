@@ -27,6 +27,7 @@ import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
 import { HandsUp, LooseStickers, useStickers } from "./Stickers";
+import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { Varal, hungPlayers } from "./Turn";
@@ -92,8 +93,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [tab, setTab] = useState<Tab>("um");
   const [reading, setReading] = useState<string | null>(null);
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
-  const [maker, setMaker] = useState<{ sheet?: FullSheet } | null>(null);
+  const [maker, setMaker] = useState<{ sheet?: FullSheet; bring?: boolean } | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const help = useCallback(() => setGuide(true), []);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
   const [harm, setHarm] = useState<LogView[]>([]);
@@ -612,6 +615,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (k === "+" || k === "=") board.current?.zoomBy(1.2);
     else if (k === "-") board.current?.zoomBy(1 / 1.2);
     else if (k === "o") (board.current?.signalHover() || setPointing(true));
+    else if (k === "?") help();
     else if (k === "j") (setColumn(true), setTab("diario"));
     else if (k === "d") (e.preventDefault(), document.getElementById("formula")?.focus());
     else if (gm) {
@@ -649,7 +653,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, runAll };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, runAll, help };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -793,7 +797,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {over && column && <div aria-hidden className="absolute inset-0 z-[29] bg-desk-dark/80" onClick={() => setColumn(false)} />}
         {column && (
           <aside className={`absolute z-30 ${over ? "inset-x-2 top-3 bottom-3" : "top-3 right-3 bottom-3"}`} style={over ? {} : { width: w }} aria-label="Caderno">
-            <Column tab={tab} setTab={setTab} open={reading} setOpen={setReading} onMake={() => setMaker({})} onEdit={(sheet) => setMaker({ sheet })} place={place} onClose={() => setColumn(false)} />
+            <Column tab={tab} setTab={setTab} open={reading} setOpen={setReading} onMake={(bring = false) => setMaker({ bring })} onEdit={(sheet) => setMaker({ sheet })} place={place} onClose={() => setColumn(false)} />
           </aside>
         )}
 
@@ -814,7 +818,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             </Paper>
           </div>
         )}
-        <SheetMaker key={maker?.sheet?.id ?? (maker ? "nova" : "nada")} open={maker !== null} onClose={() => setMaker(null)} sheet={maker?.sheet} startColor={PENCILS.find((p) => !used.has(p)) ?? PENCILS[5]} />
+        <SheetMaker key={maker?.sheet?.id ?? (maker ? "nova" : "nada")} open={maker !== null} onClose={() => setMaker(null)} sheet={maker?.sheet} bring={maker?.bring} startColor={PENCILS.find((p) => !used.has(p)) ?? PENCILS[5]} />
+        <GuideNote open={guide} onClose={() => setGuide(false)} start={master ? "mestre" : "jogador"} />
         {inviting && invite?.(() => setInviting(false))}
       </main>
     </Ctx.Provider>

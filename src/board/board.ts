@@ -825,6 +825,8 @@ export class Board {
   }
   private resize(): void {
     const r = this.canvas.getBoundingClientRect();
+    // Saindo da tela o canvas encolhe a zero antes de ser desmontado.
+    if (!r.width || !r.height) return;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     [this.width, this.height] = [r.width, r.height];
     this.canvas.width = Math.round(r.width * this.dpr);

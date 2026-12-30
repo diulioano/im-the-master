@@ -65,6 +65,8 @@ export type TableCtx = {
   setLetterTo: (userId: string) => void;
   /** Vários comandos de vida que voltam num Desfazer só. */
   runAll: (cmds: Command[]) => Promise<void>;
+  /** Abre o folheto de como usar a mesa. */
+  help: () => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

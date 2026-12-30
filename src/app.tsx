@@ -4,10 +4,11 @@ import { api, ApiError } from "./net/api";
 import { Btn, Paper } from "./ui/kit";
 import { AskName, Enter, Login } from "./pages/Login";
 import { Invite } from "./pages/Invite";
+import { Practice, Start } from "./pages/Start";
 import { Tables } from "./pages/Tables";
 import { TableRoute } from "./pages/TableRoute";
 
-/* ---------- rotas: cinco endereços, sem biblioteca ---------- */
+/* ---------- rotas: sete endereços, sem biblioteca ---------- */
 
 export function go(path: string, replace = false): void {
   if (path !== location.pathname) history[replace ? "replaceState" : "pushState"](null, "", path);
@@ -72,7 +73,10 @@ export function App() {
 
   let page: ReactNode;
   const [, first, second] = path.split("/");
-  if (problem)
+  // O folheto e o treino não dependem do servidor.
+  if (first === "comecar") page = <Start />;
+  else if (first === "treino") page = <Practice />;
+  else if (problem)
     page = (
       <Notice title="A mesa não abriu">
         <p>{problem}</p>
