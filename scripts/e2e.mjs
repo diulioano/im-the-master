@@ -261,8 +261,9 @@ assert.equal((await p.send({ t: "descanso", rest: "longo", sheetIds: [own().id] 
 await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });
 await settle();
 assert.deepEqual([own().spent, own().data.hp], [undefined, full]);
-const slept = g.log.findLast((e) => e.kind === "descanso");
-await g.send({ t: "pv.desfazer", ids: [slept.id] });
+const slept = g.log.findLast((e) => e.kind === "descanso")?.id;
+assert.ok(slept, "o descanso entra no diário");
+await g.send({ t: "pv.desfazer", ids: [slept] });
 await settle();
 assert.deepEqual([own().spent, own().data.hp], [{ vida: 1 }, full - 1], "desfazer o descanso devolve o gasto");
 await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });

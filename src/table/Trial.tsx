@@ -1,5 +1,5 @@
 /** Pedir teste: o mestre escolhe, cada jogador rola num clique, e os números chegam juntos. */
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { signed } from "../../shared/dice";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS } from "../../shared/srd";
 import { sheetMod, type TrialWhat } from "../../shared/trial";
@@ -58,6 +58,7 @@ function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void
   const [who, setWho] = useState<string[]>(() => preset ?? people.map((s) => s.id));
   const [dc, setDc] = useState("");
   const [secret, setSecret] = useState(false);
+  const hint = useId();
   const same = (w: TrialWhat) => JSON.stringify(w) === JSON.stringify(what);
   const chip = (w: TrialWhat, name: string) => (
     <button key={name} type="button" aria-pressed={same(w)} onClick={() => setWhat(w)} className={`min-h-8 rounded-[3px] border-[1.4px] px-2 text-sm ${same(w) ? "border-pen bg-marker font-semibold text-pen" : "border-grid hover:border-pen-soft"}`}>
@@ -89,13 +90,15 @@ function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void
           <span className="label">CD</span>
           <input className="field field-sm tabular-nums" inputMode="numeric" maxLength={2} placeholder="opcional" value={dc} onChange={(e) => setDc(e.target.value)} />
         </label>
-        <label className="flex min-w-0 flex-1 basis-52 cursor-pointer items-start gap-2 pb-1">
-          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-pen" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
-          <span className="leading-tight">
-            <span className="label block leading-tight">Só eu vejo os números</span>
-            <span className="text-sm text-graphite">Quem rolou não sabe se foi bem.</span>
-          </span>
-        </label>
+        <div className="min-w-0 flex-1 basis-52 pb-1 leading-tight">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="size-5 shrink-0 accent-pen" aria-describedby={hint} checked={secret} onChange={(e) => setSecret(e.target.checked)} />
+            <span className="label leading-tight">Só eu vejo os números</span>
+          </label>
+          <p id={hint} className="pl-7 text-sm text-graphite">
+            Quem rolou não sabe se foi bem.
+          </p>
+        </div>
       </div>
       <p className="-mt-2 text-sm text-graphite">A CD nunca aparece para os jogadores.</p>
       {/* No celular a lista não cabe inteira: o botão fica sempre à mão. */}
