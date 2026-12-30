@@ -124,10 +124,12 @@ type TrayProps = {
   sheetName: string;
   pointing: boolean;
   setPointing: (on: boolean) => void;
+  /** Sem largura de sobra, o bilhete da vez ocupa o lugar da linha do diário. */
+  busy: boolean;
 };
 
 /** A tampa da caixa, com os dados dentro, e a tira com o que acabou de acontecer. */
-export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing, setPointing }: TrayProps) {
+export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing, setPointing, busy }: TrayProps) {
   const { log } = useTable();
   const wide = span >= 900;
   const [more, setMore] = useState(false);
@@ -143,8 +145,8 @@ export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing,
 
   if (slim)
     return (
-      <div className="mx-auto flex w-full max-w-[600px] flex-col gap-1.5">
-        {!low && ticker}
+      <div className={`mx-auto flex w-full flex-col gap-1.5 ${low ? "max-w-[min(600px,calc(100%-104px))]" : "max-w-[600px]"}`}>
+        {!low && !busy && ticker}
         {more && (
           <div className="tray animate-drop-in pointer-events-auto">
             <div className="tray-felt flex flex-col gap-2 p-2">
@@ -164,16 +166,16 @@ export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing,
           </div>
         )}
         <nav className="tray pointer-events-auto !p-[5px]" aria-label="Dados e caderno">
-          <div className="tray-felt grid h-[58px] grid-cols-[1fr_1fr_72px_1fr_1fr] items-center">
-            <Dock label={sheetName} icon={<BookOpen size={21} strokeWidth={2.2} />} onClick={onSheet} />
-            <Dock label="Dados" on={more} icon={<Dices size={21} strokeWidth={2.2} />} onClick={() => setMore(!more)} />
+          <div className={`tray-felt grid grid-cols-[1fr_1fr_72px_1fr_1fr] items-center ${low ? "h-[44px]" : "h-[58px]"}`}>
+            <Dock flat={low} label={sheetName} icon={<BookOpen size={21} strokeWidth={2.2} />} onClick={onSheet} />
+            <Dock flat={low} label="Dados" on={more} icon={<Dices size={21} strokeWidth={2.2} />} onClick={() => setMore(!more)} />
             <span className="grid place-items-center">
-              <span className="-mt-7">
-                <D20 size={70} />
+              <span className={low ? "-mt-3" : "-mt-7"}>
+                <D20 size={low ? 54 : 70} />
               </span>
             </span>
-            <Dock label="Diário" icon={<ScrollText size={21} strokeWidth={2.2} />} onClick={onLog} />
-            <Dock label="Olha aqui" on={pointing} icon={<Pointer size={21} strokeWidth={2.2} />} onClick={() => setPointing(!pointing)} />
+            <Dock flat={low} label="Diário" icon={<ScrollText size={21} strokeWidth={2.2} />} onClick={onLog} />
+            <Dock flat={low} label="Olha aqui" on={pointing} icon={<Pointer size={21} strokeWidth={2.2} />} onClick={() => setPointing(!pointing)} />
           </div>
         </nav>
       </div>
@@ -181,7 +183,7 @@ export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing,
 
   return (
     <div className="relative flex w-full items-end justify-center gap-3">
-      {ticker}
+      {(wide || !busy) && ticker}
       <div className="tray pointer-events-auto w-full max-w-[676px] shrink-0">
         <div className="tray-felt flex h-[64px] items-center gap-0.5 px-1.5">
           {[4, 6, 8].map((s) => (
@@ -204,9 +206,10 @@ export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing,
   );
 }
 
-function Dock({ label, icon, onClick, on }: { label: string; icon: ReactNode; onClick: () => void; on?: boolean }) {
+/** `flat`: deitado, o nome vai ao lado do desenho, para a tampa ficar baixa. */
+function Dock({ label, icon, onClick, on, flat }: { label: string; icon: ReactNode; onClick: () => void; on?: boolean; flat: boolean }) {
   return (
-    <button type="button" onClick={onClick} {...(on === undefined ? {} : { "aria-pressed": on })} className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 font-hand text-[0.78rem] leading-none font-semibold ${on ? "text-marker" : "text-white"}`}>
+    <button type="button" onClick={onClick} {...(on === undefined ? {} : { "aria-pressed": on })} className={`flex h-full min-w-0 items-center justify-center font-hand text-[0.78rem] leading-none font-semibold ${flat ? "gap-1.5" : "flex-col gap-0.5"} ${on ? "text-marker" : "text-white"}`}>
       {icon}
       <span className="max-w-full truncate">{label}</span>
     </button>
@@ -218,8 +221,8 @@ function Dock({ label, icon, onClick, on }: { label: string; icon: ReactNode; on
 type Throw = { key: number; line: LogView; dice: { sides: number; value: number; kept: boolean }[]; more: number; slot: number };
 const SHOWN = 7;
 
-/** Todo mundo vê os dados de todo mundo. Nunca fica na frente de um clique. */
-export function DiceFall() {
+/** Todo mundo vê os dados de todo mundo. Nunca fica na frente de um clique. `low`: deitado, em pé um sobre o outro iriam parar atrás do varal. */
+export function DiceFall({ low }: { low: boolean }) {
   const { client } = useTable();
   const [throws, setThrows] = useState<Throw[]>([]);
   const n = useRef(0);
@@ -238,10 +241,10 @@ export function DiceFall() {
     [client],
   );
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 overflow-hidden" aria-hidden>
+    <div className="pointer-events-none absolute inset-x-0 bottom-[var(--hand,0px)] z-10 h-56 overflow-hidden" aria-hidden>
       {throws.map((t) => (
-        <div key={t.key} className="absolute bottom-3 flex -translate-x-1/2 flex-col items-center" style={{ left: `${window.innerWidth < 860 ? 50 : [50, 27, 73][t.slot]}%` }}>
-          <div className="mb-1" style={{ animation: "land .2s .62s ease-out both" }}>
+        <div key={t.key} className={`absolute bottom-3 flex w-max -translate-x-1/2 items-center ${low ? "gap-2" : "flex-col"}`} style={{ left: `${window.innerWidth < 860 ? 50 : [50, 27, 73][t.slot]}%` }}>
+          <div className={low ? "" : "mb-1"} style={{ animation: "land .2s .62s ease-out both" }}>
             <Paper seed={t.key} className={`flex w-max items-center gap-3 px-4 py-1 ${throws.length > 1 && window.innerWidth >= 860 ? "max-w-[232px]" : "max-w-[min(440px,calc(100vw-1.5rem))]"}`}>
               <span className="font-hand text-[0.95rem] leading-tight font-semibold text-pen">
                 {t.line.who}

@@ -1,22 +1,102 @@
 /** A ficha: tudo que dá para rolar é um botão, e o resto o site calcula. */
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Shield } from "lucide-react";
 import { derive, type Character } from "../../shared/character";
 import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
 import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
+import { SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
+import { isCalm } from "../ui/motion";
 import { Attacks, SpellForm } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { Resources } from "./Rest";
+import { sheetRows } from "./hand";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
 
-const Title = ({ children }: { children: ReactNode }) => <h3 className="mt-6 mb-1.5 text-[1.45rem] text-pen">{children}</h3>;
+/** `part`: o nome curto na fita do alto. */
+const Title = ({ part, children }: { part: string; children: ReactNode }) => (
+  <h3 data-part={part} className="mt-6 mb-1.5 scroll-mt-[84px] text-[1.45rem] text-pen">
+    {children}
+  </h3>
+);
+
+/**
+ * A ficha é comprida. Quando o retrato sai de vista, uma fita no alto continua dizendo quem é
+ * e quanta vida tem, e leva a cada parte. Não ocupa lugar na folha: nada desce quando ela entra.
+ */
+function Ribbon({ c, maxHp }: { c: Character; maxHp: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [parts, setParts] = useState<string[]>([]);
+  /** null = o retrato ainda está na tela. */
+  const [at, setAt] = useState<string | null>(null);
+  /** A última parte pedida: perto do fim a folha para antes, e a marca precisa ficar no que a pessoa tocou. */
+  const asked = useRef("");
+  const page = () => box.current?.closest<HTMLElement>("[role=tabpanel]");
+  const heads = () => [...(box.current?.parentElement?.querySelectorAll<HTMLElement>("[data-part]") ?? [])];
+  useEffect(() => {
+    const el = page();
+    if (!el) return;
+    const look = () => {
+      const { top } = el.getBoundingClientRect();
+      const face = box.current?.parentElement?.querySelector("header")?.getBoundingClientRect();
+      if (!face || face.bottom > top + 24) return setAt(null);
+      const all = heads();
+      const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+      const now = end ? (all.find((h) => h.dataset.part === asked.current) ?? all.at(-1)) : all.findLast((h) => h.getBoundingClientRect().top <= top + 100);
+      setParts((old) => (all.length === old.length ? old : all.map((h) => h.dataset.part!)));
+      setAt(now?.dataset.part ?? "");
+    };
+    const forget = () => void (asked.current = "");
+    look();
+    el.addEventListener("scroll", look, { passive: true });
+    el.addEventListener("wheel", forget, { passive: true });
+    el.addEventListener("touchstart", forget, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", look);
+      el.removeEventListener("wheel", forget);
+      el.removeEventListener("touchstart", forget);
+    };
+  }, []);
+  const go = (part: string) => {
+    asked.current = part;
+    setAt(part);
+    heads()
+      .find((h) => h.dataset.part === part)
+      ?.scrollIntoView({ block: "start", behavior: isCalm() ? "auto" : "smooth" });
+  };
+  return (
+    <div ref={box} className="sticky top-0 z-20 -mx-4 h-0">
+      {at !== null && (
+        <div className="ribbon animate-drop-in">
+          <button type="button" className="roll flex w-full items-center gap-2 px-3 pt-1.5 pb-1 text-left" title="Voltar ao começo da ficha" onClick={() => page()?.scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" })}>
+            <Cutout of={c} h={30} maxW={30} down={c.hp === 0} />
+            <span className="min-w-0 flex-1 truncate font-title text-xl leading-none text-pen">{c.name}</span>
+            <span className="w-20 shrink-0">
+              <HpBar hp={c.hp} maxHp={maxHp} temp={c.tempHp} h={11} />
+            </span>
+            <strong className="shrink-0 text-pen tabular-nums">
+              {c.hp}/{maxHp}
+              {c.tempHp > 0 && ` +${c.tempHp}`}
+            </strong>
+          </button>
+          <nav aria-label="Partes da ficha" className="no-bar flex justify-between overflow-x-auto px-2 pb-1">
+            {parts.map((p) => (
+              <button key={p} type="button" aria-current={p === at || undefined} className={`min-h-7 shrink-0 rounded-[3px] px-1 font-hand text-[0.84rem] font-semibold text-pen pointer-coarse:min-h-9 ${p === at ? "marked" : "roll"}`} onClick={() => go(p)}>
+                {p}
+              </button>
+            ))}
+          </nav>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Barra riscada a lápis. `bare`: sem moldura, para dentro de um papel que já tem uma. */
 export function HpBar({ hp, maxHp, temp = 0, h = 14, bare }: { hp: number; maxHp: number; temp?: number; h?: number; bare?: boolean }) {
@@ -102,6 +182,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
 
   return (
     <article className="px-4 pt-4 pb-8">
+      <Ribbon c={c} maxHp={d.maxHp} />
       <header className="flex items-end gap-3.5">
         <span className="portrait shrink-0" style={{ "--hue": c.color } as CSSProperties}>
           <Cutout of={c} h={118} maxW={98} down={c.hp === 0} label={`Recorte de ${c.name}`} />
@@ -172,11 +253,11 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         })}
       </div>
 
-      <Title>Ataques</Title>
+      <Title part="Ataques">Ataques</Title>
       <Attacks
         disabled={!canRoll}
         tokenId={tokenId}
-        rows={d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }))}
+        rows={sheetRows(d, tokenId)}
       />
       {d.spell && (
         <>
@@ -191,15 +272,17 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       )}
       <Resources sheet={sheet} canUse={canRoll} onRoll={canRoll ? go : undefined} />
 
-      <Title>Perícias</Title>
+      <Title part="Perícias">Perícias</Title>
       <div className="columns-2 gap-x-4">
         {SKILL_IDS.map((s) => (
-          <Check key={s} on={d.skills[s].proficient} twice={d.skills[s].expert} label={SKILLS[s].name} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
+          <Check key={s} on={d.skills[s].proficient} twice={d.skills[s].expert} label={SKILLS[s].name} about={SKILL_RULES[s].text} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
         ))}
       </div>
       <p className="mt-1 text-sm text-graphite">Bolinha cheia: tem proficiência ({signed(d.proficiency)}).{c.expertise?.length ? " Com anel: em dobro." : ""}</p>
 
-      <Title>Talentos de {race.name.toLowerCase()} e {cls.name.toLowerCase()}</Title>
+      <Title part="Talentos">
+        Talentos de {race.name.toLowerCase()} e {cls.name.toLowerCase()}
+      </Title>
       <ul className="space-y-1.5">
         {[...race.traits, ...featuresOf(c)].map((f, i) => (
           <li key={i} className="leading-snug">
@@ -209,7 +292,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       </ul>
       {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 
-      <Title>Mochila e anotações</Title>
+      <Title part="Mochila">Mochila e anotações</Title>
       <p>
         {armorOf(c.armor).name}
         {c.shield && ", escudo"}
@@ -255,11 +338,11 @@ function download(c: Character) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function Check({ on, twice, label, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; mod: number; onClick: () => void; disabled: boolean }) {
+function Check({ on, twice, label, about, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; about: string; mod: number; onClick: () => void; disabled: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}`}>
+    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}. ${about}`}>
       <i aria-hidden className={`size-2.5 shrink-0 rounded-full border-[1.6px] border-pen ${on ? "bg-pen" : ""} ${twice ? "outline-[1.6px] outline-offset-[1.6px] outline-pen" : ""}`} />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 leading-[1.15] hyphens-auto">{label}</span>
       <span className="font-semibold tabular-nums">{signed(mod)}</span>
     </button>
   );

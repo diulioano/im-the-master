@@ -31,7 +31,9 @@ export function Resources({ sheet, canUse, onRoll }: { sheet: FullSheet; canUse:
   const numbers = countersOf(c).filter((n) => !counted.has(n.id));
   return (
     <>
-      <h3 className="mt-6 mb-1.5 text-[1.45rem] text-pen">Recursos</h3>
+      <h3 data-part="Recursos" className="mt-6 mb-1.5 scroll-mt-[84px] text-[1.45rem] text-pen">
+        Recursos
+      </h3>
       {slots.length > 0 && (
         <section aria-label="Espaços de magia">
           <p className="flex items-baseline justify-between gap-2">
@@ -263,7 +265,7 @@ function RestCall({ sheet, onDone, onSheet }: { sheet: FullSheet; onDone: () => 
   const arcane = arcaneLeft(sheet.data, sheet.spent);
   if (die.why && !die.busy && !arcane) return null;
   return (
-    <Paper seed={33} graph className="animate-drop-in pointer-events-auto w-[min(400px,100%)] px-5 py-3" role="status">
+    <Paper data-called="Descanso curto" seed={33} graph className="animate-drop-in pointer-events-auto w-[min(400px,100%)] px-5 py-3" role="status">
       <p className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
           <span className="block font-title text-[1.7rem] leading-tight text-pen">Descanso curto</span>

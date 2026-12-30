@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { UserDTO } from "../shared/auth";
 import { api, ApiError } from "./net/api";
 import { Btn, Paper } from "./ui/kit";
+import { Waiting } from "./ui/Waiting";
 import { AskName, Enter, Login } from "./pages/Login";
 import { Invite } from "./pages/Invite";
 import { Practice, Start } from "./pages/Start";
@@ -86,7 +87,7 @@ export function App() {
       </Notice>
     );
   else if (first === "entrar") page = <Enter />;
-  else if (user === undefined) page = <div className="desk h-full" aria-busy="true" />;
+  else if (user === undefined) page = <Waiting slow="Está demorando. Confira a internet.">Arrumando a mesa…</Waiting>;
   else if (first === "convite" && second) page = <Invite code={second} />;
   else if (!user) page = <Login {...(first === "mesa" && second ? { next: path } : {})} />;
   else if (!user.name) page = <AskName />;

@@ -101,6 +101,117 @@ describe("combate em andamento", () => {
   });
 });
 
+describe("a vez de cada um", () => {
+  const playing = () => state.turn!.order[state.turn!.at]!.tokenId;
+  const cell = (x: number, y: number) => cellOf({ w: W }, x, y);
+  let foe: string;
+  /** Lia, goblin, Téo. */
+  const fight = () => {
+    foe = put(9, 4, { kind: "monstro", monster: "goblin" });
+    dice = [20, 10, 2];
+    act(GM, { t: "iniciativa.rolar", tokenIds: [lia, foe, teo] });
+    expect(playing()).toBe(lia);
+  };
+
+  it("quem joga passa a própria vez, e só ela", () => {
+    fight();
+    expect(refuse(TEO, { t: "iniciativa.proximo", from: lia })).toMatch(/Ainda não/);
+    expect(refuse(TEO, { t: "iniciativa.proximo" })).toMatch(/Ainda não/);
+    act(LIA, { t: "iniciativa.proximo", from: lia });
+    expect(playing()).toBe(foe);
+    expect(refuse(LIA, { t: "iniciativa.proximo" })).toMatch(/Ainda não/);
+  });
+  it("mestre e jogador clicando juntos passam uma vez só", () => {
+    fight();
+    act(LIA, { t: "iniciativa.proximo", from: lia });
+    act(GM, { t: "iniciativa.proximo", from: lia });
+    act(LIA, { t: "iniciativa.proximo", from: lia });
+    expect(playing()).toBe(foe);
+    act(GM, { t: "iniciativa.encerrar" });
+    act(GM, { t: "iniciativa.proximo", from: foe });
+    expect(refuse(LIA, { t: "iniciativa.proximo" })).toMatch(/Ninguém rolou/);
+  });
+  it("o mestre volta uma vez passada sem querer, até a primeira", () => {
+    fight();
+    act(GM, { t: "pv", tokenIds: [foe], delta: -50 });
+    for (let i = 0; i < 2; i++) act(GM, { t: "iniciativa.proximo" });
+    expect(state.turn).toMatchObject({ at: 0, round: 2 });
+    act(GM, { t: "iniciativa.anterior" });
+    expect(state.turn).toMatchObject({ at: 2, round: 1 });
+    act(GM, { t: "iniciativa.anterior" });
+    // O goblin caiu: voltar também pula quem não joga.
+    expect(state.turn).toMatchObject({ at: 0, round: 1 });
+    expect(refuse(GM, { t: "iniciativa.anterior" })).toMatch(/começou/);
+  });
+  it("os passos se somam na vez, pelo caminho andado, e zeram quando ela passa", () => {
+    fight();
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 1, y: 2 });
+    expect(state.turn!.walk).toEqual({ x: 1, y: 4, meters: 3 });
+    const via = [cell(2, 1), cell(3, 2), cell(3, 3)];
+    const [line] = act(LIA, { t: "peca.mover", tokenId: lia, x: 3, y: 3, via });
+    expect(line!.text).toBe("andou 4,5 m.");
+    expect(state.turn!.walk).toEqual({ x: 1, y: 4, meters: 7.5 });
+    // Fora da vez, ninguém gasta o passo de quem joga.
+    act(TEO, { t: "peca.mover", tokenId: teo, x: 2, y: 5 });
+    expect(state.turn!.walk!.meters).toBe(7.5);
+    act(GM, { t: "iniciativa.entrar", tokenIds: [put(20, 4, { kind: "monstro", monster: "orc" })] });
+    expect(state.turn!.walk!.meters).toBe(7.5);
+    act(LIA, { t: "iniciativa.proximo" });
+    expect(state.turn).not.toHaveProperty("walk");
+  });
+  it("caminho com buraco, ou que não chega, vale a linha reta", () => {
+    fight();
+    for (const via of [[], [cell(4, 4)], [cell(2, 3)], [cell(2, 3), cell(3, 4), cell(5, 4)], [3599]]) {
+      const [line] = act(LIA, { t: "peca.mover", tokenId: lia, x: 4, y: 4, via });
+      expect(line!.text).toBe("andou 4,5 m.");
+      act(LIA, { t: "peca.mover", tokenId: lia, x: 1, y: 4 });
+    }
+  });
+  it("voltar devolve a peça e o passo; o mestre pode por ela, o vizinho não", () => {
+    fight();
+    expect(refuse(LIA, { t: "peca.voltar", tokenId: lia })).toMatch(/Não tem passo/);
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 5, y: 4 });
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 5, y: 6 });
+    expect(refuse(TEO, { t: "peca.voltar", tokenId: lia })).toMatch(/Não tem passo/);
+    expect(refuse(LIA, { t: "peca.voltar", tokenId: teo })).toMatch(/Não tem passo/);
+    const [line] = act(LIA, { t: "peca.voltar", tokenId: lia });
+    expect([line!.kind, line!.audience]).toEqual(["movimento", "todos"]);
+    expect(state.tokens[lia]).toMatchObject({ x: 1, y: 4 });
+    expect(state.turn).not.toHaveProperty("walk");
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 5, y: 4 });
+    act(GM, { t: "mesa.editar", locked: true });
+    expect(refuse(LIA, { t: "peca.voltar", tokenId: lia })).toMatch(/travou/);
+    act(GM, { t: "peca.voltar", tokenId: lia });
+    expect(state.tokens[lia]).toMatchObject({ x: 1, y: 4 });
+  });
+  it("os passos só chegam a quem move a peça", () => {
+    fight();
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 5, y: 4 });
+    expect([LIA, GM, TEO].map((who) => viewFor(state, who)!.turn!.walk?.meters)).toEqual([6, 6, undefined]);
+    act(LIA, { t: "iniciativa.proximo" });
+    act(GM, { t: "peca.mover", tokenId: foe, x: 12, y: 4 });
+    expect([LIA, GM, TEO].map((who) => viewFor(state, who)!.turn!.walk?.meters)).toEqual([undefined, 4.5, undefined]);
+    expect(viewFor(state, GM, { asPlayer: true })!.turn).not.toHaveProperty("walk");
+  });
+  it("monstro escondido que volta não conta nada à mesa", () => {
+    fight();
+    act(GM, { t: "peca.editar", tokenId: foe, hidden: true });
+    act(LIA, { t: "iniciativa.proximo" });
+    act(GM, { t: "peca.mover", tokenId: foe, x: 12, y: 4 });
+    const [line] = act(GM, { t: "peca.voltar", tokenId: foe });
+    expect(logFor(line!, false)).toBeNull();
+  });
+  it("quem jogava saiu do mapa: a vez seguinte começa sem passo gasto", () => {
+    fight();
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 5, y: 4 });
+    act(GM, { t: "peca.tirar", tokenIds: [teo] });
+    expect(state.turn!.walk!.meters).toBe(6);
+    act(GM, { t: "peca.tirar", tokenIds: [lia] });
+    expect(playing()).toBe(foe);
+    expect(state.turn).not.toHaveProperty("walk");
+  });
+});
+
 describe("pedir teste", () => {
   const ask = (o: Partial<Extract<Command, { t: "teste.pedir" }>> = {}) => act(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id, sheetOf(TEO).id], ...o });
 

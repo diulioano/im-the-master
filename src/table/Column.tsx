@@ -4,12 +4,14 @@ import { Dices, Eye, EyeOff, Swords, Trash2, X } from "lucide-react";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
-import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
+import { PROPS, PROP_IDS, classOf, monsterOf, raceOf } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
+import { ActiveConditions, Conditions, Effects } from "./Conditions";
 import { deathText } from "./Death";
+import { monsterRows } from "./hand";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { Plan } from "./Plan";
@@ -44,7 +46,15 @@ export function Column({ tab, setTab, open, setOpen, onMake, onEdit, place, onCl
         <div role="tablist" aria-label="Caderno" className="relative z-10 flex min-w-0 flex-1 gap-1">
           {tabs.map(([id, name]) => (
             <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="fichario" className="tab" style={{ "--tab": HUE[id] } as CSSProperties} onClick={() => setTab(id)}>
-              {name}
+              {/* Em telefone estreito, o nome inteiro empurraria o X de fechar para fora. */}
+              {name.startsWith("Minha ") ? (
+                <>
+                  <span className="max-[380px]:hidden">Minha ficha</span>
+                  <span className="min-[381px]:hidden">Ficha</span>
+                </>
+              ) : (
+                name
+              )}
             </button>
           ))}
         </div>
@@ -82,7 +92,17 @@ function Mine({ onMake, onEdit }: { onMake: (bring?: boolean) => void; onEdit: (
   const { view, help } = useTable();
   const mine = view.sheets.find((s): s is FullSheet => s.full && s.ownerId === view.you.userId);
   const token = mine && view.tokens.find((t) => t.charId === mine.id);
-  if (mine) return <Sheet sheet={mine} onEdit={() => onEdit(mine)} extra={token && <Torch t={token} />} />;
+  const extra = token && (
+    <>
+      {token.conditions.length > 0 && (
+        <div className="mt-3">
+          <Effects bold list={token.conditions} />
+        </div>
+      )}
+      <Torch t={token} />
+    </>
+  );
+  if (mine) return <Sheet sheet={mine} onEdit={() => onEdit(mine)} extra={extra} />;
   return (
     <div className="flex flex-col items-start gap-4 p-6">
       <div className="flex w-full items-end justify-center gap-1 border-[2px] border-dashed border-pen-soft bg-paper-2 px-2 pt-6">
@@ -445,10 +465,7 @@ function Piece({ t }: { t: TokenView }) {
       {m && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
-          <Attacks
-            tokenId={t.id}
-            rows={m.attacks.map(({ dmg, type, ...k }) => ({ ...k, tokenId: t.id, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }) }))}
-          />
+          <Attacks tokenId={t.id} rows={monsterRows(t.monster!, t.id)} />
           {m.note && <p className="mt-2">{m.note}</p>}
         </>
       )}
@@ -512,55 +529,6 @@ function Many({ tokens }: { tokens: TokenView[] }) {
       )}
       <PieceActions tokens={tokens} />
     </div>
-  );
-}
-
-/** Na ficha, só as condições que valem agora; a lista inteira abre a pedido. */
-function ActiveConditions({ token }: { token: TokenView }) {
-  const [more, setMore] = useState(false);
-  if (more)
-    return (
-      <div className="mt-4">
-        <Conditions tokens={[token]} />
-        <button type="button" className="link mt-1.5 text-sm" onClick={() => setMore(false)}>
-          Fechar condições
-        </button>
-      </div>
-    );
-  return (
-    <p className="mt-3 flex flex-wrap items-center gap-1.5">
-      {token.conditions.map((c) => (
-        <span key={c} className="rounded-[3px] border-[1.4px] border-pen bg-marker px-2 text-sm font-semibold text-pen">
-          {CONDITIONS[c]}
-        </span>
-      ))}
-      <button type="button" className="link text-sm" aria-expanded={false} onClick={() => setMore(true)}>
-        {token.conditions.length ? "Mudar condições" : "Pôr uma condição"}
-      </button>
-    </p>
-  );
-}
-
-export function Conditions({ tokens }: { tokens: TokenView[] }) {
-  const { run } = useTable();
-  const able = tokens.filter((t) => t.kind !== "objeto");
-  const all = (c: ConditionId) => able.length > 0 && able.every((t) => t.conditions.includes(c));
-  const toggle = async (c: ConditionId) => {
-    const on = !all(c);
-    for (const t of able) if (t.conditions.includes(c) !== on) await run({ t: "peca.editar", tokenId: t.id, conditions: on ? [...t.conditions, c] : t.conditions.filter((x) => x !== c) });
-  };
-  if (!able.length) return null;
-  return (
-    <fieldset>
-      <legend className="label mb-1.5">Condições</legend>
-      <div className="flex flex-wrap gap-1">
-        {CONDITION_IDS.map((c) => (
-          <button key={c} type="button" aria-pressed={all(c)} onClick={() => void toggle(c)} className={`min-h-7 rounded-[3px] border-[1.4px] px-2 text-sm ${all(c) ? "border-pen bg-marker font-semibold text-pen" : "border-grid hover:border-pen-soft"}`}>
-            {CONDITIONS[c]}
-          </button>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

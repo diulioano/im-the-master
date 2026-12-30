@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Search, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
+import type { TokenView } from "../../shared/view";
 import type { Board } from "../board/board";
-import { Btn, Dialog, Field, Paper } from "../ui/kit";
+import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
+import { NOTICE, setNotice, useNotice } from "../ui/notice";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
@@ -50,12 +52,15 @@ type Props = {
   lookAt: (mapId: string | null) => void;
   /** Entre uma sessão e outra: rever o resumo que vai abrir a próxima. */
   onRecap?: (() => void) | undefined;
+  /** No celular do mestre a busca não cabe no alto: mora aqui. */
+  onFind?: (() => void) | undefined;
 };
 
-export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
+export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
+  const notice = useNotice();
   const [making, setMaking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
@@ -86,6 +91,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
             {(close) => (
               <div className="flex flex-col gap-4">
                 {table.campaign && <p className="font-hand font-semibold text-pen">{table.campaign}</p>}
+                {onFind && (
+                  <Btn className="self-start" onClick={() => (close(), onFind())}>
+                    <Search size={17} strokeWidth={2.8} /> Achar peça ou regra
+                  </Btn>
+                )}
                 {gm && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Btn small look={live ? "plain" : "main"} onClick={() => void run({ t: live ? "sessao.encerrar" : "sessao.abrir" }).then(close)}>
@@ -138,6 +148,12 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap }: Props) {
                   </label>
                   {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                {NOTICE && (
+                  <label className="-mt-2 flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-pen" checked={notice} onChange={(e) => void setNotice(e.target.checked).then((ok) => ok || say("O navegador bloqueou os avisos. Libere no cadeado, ao lado do endereço."))} />
+                    {NOTICE === "vibra" ? "Vibrar quando me chamarem" : "Avisar também fora desta aba"}
+                  </label>
+                )}
                 <button type="button" className="link w-fit" onClick={() => (close(), help())}>
                   Como usar a mesa
                 </button>
@@ -295,11 +311,16 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
 }
 
 /** O que é da mesa, não da câmera: espiar como jogador e apontar um lugar. */
-type ActionsProps = { peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
-export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
+type ActionsProps = { onFind: (() => void) | undefined; peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
+export function TableActions({ onFind, peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
   const { gm, askTrial, help } = useTable();
   return (
     <>
+      {onFind && (
+        <Btn small icon={!roomy} onClick={onFind} title="Achar peça, perícia, monstro, sala ou regra (Ctrl K)">
+          <Search size={17} strokeWidth={2.8} /> <span className={roomy ? "" : "sr-only"}>Achar</span>
+        </Btn>
+      )}
       {gm && (
         <Btn small onClick={() => askTrial()} title="Escolher um teste e quem rola. Cada jogador recebe um botão." aria-label="Pedir teste">
           <Dices size={17} strokeWidth={2.4} /> <span className={roomy ? "" : "sr-only"}>Teste</span>
@@ -327,7 +348,7 @@ export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy
 }
 
 /** A câmera numa tira só, no canto do mapa. */
-export function Camera({ board, flat, setFlat, slim }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean }) {
+export function Camera({ board, flat, setFlat, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
   const item = (label: string, title: string, icon: ReactNode, onClick: () => void) => (
     <button key={label} type="button" className="strip-btn" aria-label={label} title={title} onClick={onClick}>
       {icon}
@@ -340,7 +361,8 @@ export function Camera({ board, flat, setFlat, slim }: { board: () => Board | nu
       {item("Girar para a direita", "Girar (E)", <RotateCw size={18} strokeWidth={2.5} />, () => board()?.rotate(1))}
       {!slim && item("Aproximar", "Aproximar (+)", <Plus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1.25))}
       {!slim && item("Afastar", "Afastar (−)", <Minus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1 / 1.25))}
-      {item("Enquadrar o mapa", "Enquadrar o mapa (F)", <Maximize size={18} strokeWidth={2.5} />, () => board()?.fit())}
+      {item("Enquadrar o mapa", "Enquadrar o mapa (F)", <Maximize size={18} strokeWidth={2.5} />, () => board()?.whole())}
+      {seek && item(`Ir até ${seek.name}`, `Ir até ${seek.name} (G)`, seek.doll ? <Cutout of={seek.doll} h={slim ? 34 : 30} maxW={slim ? 34 : 30} /> : <Cutout look={seek.look} h={slim ? 32 : 28} maxW={slim ? 34 : 30} />, () => board()?.focus(seek.id))}
     </div>
   );
 }

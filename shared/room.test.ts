@@ -445,7 +445,7 @@ describe("olha aqui", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -454,8 +454,8 @@ describe("permissões", () => {
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
       { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] },
-      { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
-      { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
+      { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
+      { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
       { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },
       { t: "morte.rolar", sheetId: "x" }, { t: "morte.marcar", sheetId: "x", ok: 0, fail: 0 }, { t: "bilhete", to: GM, text: "x" },
       { t: "luz", mapId: m, cells: [1], dark: true }, { t: "tocha", tokenId: pcOf(TEO).id, lit: true }, { t: "iniciativa.entrar", tokenIds: [t] },
@@ -517,6 +517,8 @@ describe("transmissão e gravação", () => {
       [GM, { t: "pv", tokenIds: [foe("Lobo").id], delta: -20 }],
       [GM, { t: "iniciativa.rolar", tokenIds: [...foes, pcOf(LIA).id, pcOf(TEO).id] }],
       [GM, { t: "iniciativa.proximo" }],
+      [LIA, { t: "peca.mover", tokenId: pcOf(LIA).id, x: 9, y: 9 }],
+      [GM, { t: "iniciativa.anterior" }],
       [GM, { t: "peca.tirar", tokenIds: [foes[0]!] }],
       [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],

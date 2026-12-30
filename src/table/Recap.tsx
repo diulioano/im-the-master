@@ -37,7 +37,7 @@ export function LastTime() {
   const line = log.findLast((l) => l.kind === "resumo" && l.session === live);
   if (!line || line.at <= read) return null;
   return (
-    <Paper seed={48} graph className="animate-drop-in pointer-events-auto mt-2 w-[min(460px,100%)] px-6 pt-5 pb-4" role="status">
+    <Paper data-called={line.who} seed={48} graph className="animate-drop-in pointer-events-auto mt-2 w-[min(460px,100%)] px-6 pt-5 pb-4" role="status">
       <Tape className="-top-3 left-1/2 -translate-x-1/2 rotate-1" />
       <h2 className="text-[1.7rem] text-pen">{line.who}</h2>
       <p className="mt-1.5 max-h-[38vh] overflow-y-auto leading-relaxed whitespace-pre-wrap">{line.text}</p>

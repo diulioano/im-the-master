@@ -12,7 +12,7 @@ export const deathText = (d: Death): string => {
 };
 
 /** Um clique, uma rolagem: o segundo clique do susto não pode custar uma falha. */
-function useDeathRoll(sheetId: string): [busy: boolean, roll: () => Promise<boolean>] {
+export function useDeathRoll(sheetId: string): [busy: boolean, roll: () => Promise<boolean>] {
   const { run, advantage, setAdvantage } = useTable();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -113,7 +113,7 @@ function Call({ sheet, moment, mine }: { sheet: SheetView; moment: string | null
   const [done, setDone] = useState<string | null>(null);
   if (moment !== null && done === moment) return null;
   return (
-    <Paper seed={67} className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 py-2.5" role="status">
+    <Paper data-called={`${sheet.data.name} no chão`} seed={67} className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 py-2.5" role="status">
       <span>
         <strong className="text-red">{mine ? `${sheet.data.name} está no chão.` : `Vez de ${sheet.data.name}, no chão.`}</strong> {words(sheet.death!.ok, "sucesso", "sucessos")}, {words(sheet.death!.fail, "falha", "falhas")}.
       </span>

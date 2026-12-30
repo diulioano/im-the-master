@@ -22,6 +22,8 @@ export type AttackAsk = {
   area?: Area;
   save?: { ability: Ability; dc: number };
 };
+/** Como aparece na lista: com o tipo de dano e o que mais couber. */
+export type AttackRow = AttackAsk & { detail: string };
 export type TableCtx = {
   client: TableClient;
   view: View;
@@ -46,6 +48,8 @@ export type TableCtx = {
   /** `null` = a pessoa escolheu rolar sem alvo; `undefined` = ainda não escolheu. */
   targetOf: (tokenId: string) => TokenView | null | undefined;
   dropTarget: (tokenId: string) => void;
+  /** Passa a vez de quem está jogando nesta tela. */
+  passTurn: () => void;
   farHurts: boolean;
   setFarHurts: (on: boolean) => void;
   /** Linhas do diário que alguém desfez. */

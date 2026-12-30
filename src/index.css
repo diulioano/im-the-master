@@ -104,6 +104,66 @@
     background-size: 22px 22px;
   }
 
+  /* ---------- monte de avisos ---------- */
+  /* A folga em volta é da fita e da sombra dos papéis, que a rolagem cortaria. */
+  .pile {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+    min-height: 0;
+    margin: -14px -8px -10px;
+    padding: 14px 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .pile::-webkit-scrollbar {
+    display: none;
+  }
+  .pile > * {
+    flex: none;
+  }
+  /* Vários destes papéis são `flex`, e utilitário ganha de componente. */
+  .pile > [data-under] {
+    display: none !important;
+  }
+  /* Os que esperam: as beiradas das folhas de baixo, com o nome escrito. */
+  .under {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: min(94%, 420px);
+    min-height: 38px;
+    margin-top: -12px;
+    padding: 12px 12px 5px;
+    font-family: var(--font-hand);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-pen);
+    background: var(--color-paper-2);
+    border-radius: 0 0 4px 3px;
+    box-shadow:
+      0 0 0 1.4px var(--color-pen-soft),
+      3px 4px 0 -0.5px var(--color-paper),
+      3px 4px 0 1px var(--color-pen-soft),
+      2px 9px 9px rgb(40 20 8 / 0.34);
+  }
+  @media (hover: hover) {
+    .under:hover {
+      background: var(--color-paper);
+    }
+  }
+  @media (pointer: coarse) {
+    .under {
+      min-height: 46px;
+    }
+  }
+
   .tape {
     position: absolute;
     width: 92px;
@@ -148,9 +208,12 @@
     inset: 1.8px 1.8px 2.4px;
     background: var(--face);
   }
-  .btn:hover:not(:disabled) {
-    transform: translateY(-1px) rotate(-0.5deg);
-    --face: #eaf0ff;
+  /* No toque o "passar por cima" não solta: o botão ficaria aceso depois de apertado. */
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px) rotate(-0.5deg);
+      --face: #eaf0ff;
+    }
   }
   .btn:active:not(:disabled) {
     transform: translateY(1px);
@@ -163,15 +226,19 @@
   .btn-main {
     --face: var(--color-marker);
   }
-  .btn-main:hover:not(:disabled) {
-    --face: #ffe96f;
+  @media (hover: hover) {
+    .btn-main:hover:not(:disabled) {
+      --face: #ffe96f;
+    }
   }
   .btn-red {
     color: var(--color-red);
     --line: var(--color-red);
   }
-  .btn-red:hover:not(:disabled) {
-    --face: #fff0ef;
+  @media (hover: hover) {
+    .btn-red:hover:not(:disabled) {
+      --face: #fff0ef;
+    }
   }
   /* Vermelho tira, verde devolve: os dois únicos botões pintados inteiros. */
   .btn-hurt,
@@ -181,14 +248,18 @@
   .btn-hurt {
     --face: var(--color-red);
   }
-  .btn-hurt:hover:not(:disabled) {
-    --face: #dc333c;
+  @media (hover: hover) {
+    .btn-hurt:hover:not(:disabled) {
+      --face: #dc333c;
+    }
   }
   .btn-heal {
     --face: var(--color-ok);
   }
-  .btn-heal:hover:not(:disabled) {
-    --face: #39914b;
+  @media (hover: hover) {
+    .btn-heal:hover:not(:disabled) {
+      --face: #39914b;
+    }
   }
   .btn[aria-pressed="true"],
   .btn[aria-checked="true"] {
@@ -215,8 +286,10 @@
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
   }
-  .link:hover {
-    background: linear-gradient(transparent 55%, var(--color-marker) 55%);
+  @media (hover: hover) {
+    .link:hover {
+      background: linear-gradient(transparent 55%, var(--color-marker) 55%);
+    }
   }
 
   /* Campo: linha de caderno, preenchida a caneta. */
@@ -298,13 +371,22 @@
     background-size: 38px 26px;
   }
 
+  /* Tira de papel no alto da ficha, enquanto a folha rola por baixo. */
+  .ribbon {
+    background: var(--color-paper);
+    border-bottom: 2px solid var(--color-red);
+    border-radius: 0 9px 0 0;
+    box-shadow: 0 5px 7px -2px rgb(40 20 8 / 0.28);
+  }
+
   /* Divisória de caderno: cada assunto tem a sua cor, e a aberta continua na folha. */
   .tab {
     position: relative;
     isolation: isolate;
-    padding: 0.42rem 0.95rem 0.5rem;
+    padding: 0.42rem 0.8rem 0.5rem;
     font-family: var(--font-hand);
     font-weight: 700;
+    white-space: nowrap;
     color: var(--color-pen);
   }
   .tab::before {
@@ -318,8 +400,10 @@
     border-radius: 9px 9px 0 0;
     transition: inset 0.14s ease-out;
   }
-  .tab:hover::before {
-    inset: 0;
+  @media (hover: hover) {
+    .tab:hover::before {
+      inset: 0;
+    }
   }
   .tab[aria-selected="true"]::before {
     inset: -3px 0 -2px;
@@ -351,7 +435,7 @@
     align-items: flex-start;
     justify-content: safe center;
     gap: 7px;
-    padding: 0 10px 12px;
+    padding: 0 10px 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -510,9 +594,64 @@
       width: 2.25rem;
     }
   }
-  .strip-btn:hover,
+  @media (hover: hover) {
+    .strip-btn:hover {
+      background: var(--color-marker);
+    }
+  }
   .strip-btn[aria-pressed="true"] {
     background: var(--color-marker);
+  }
+
+  /* ---------- bilhete da vez ---------- */
+  /* Quadradinho de caderno: cada um é um quadrado do mapa. */
+  .pace {
+    width: 13px;
+    height: 13px;
+    margin-right: -1.5px;
+    border: 1.5px solid var(--color-pen);
+    background: var(--color-marker);
+  }
+  .pace[data-tight] {
+    width: 9px;
+  }
+  .pace[data-used] {
+    background:
+      linear-gradient(45deg, transparent 44%, var(--color-pen-soft) 44% 56%, transparent 56%),
+      linear-gradient(-45deg, transparent 44%, var(--color-pen-soft) 44% 56%, transparent 56%),
+      var(--color-paper);
+  }
+  .pace[data-over] {
+    position: relative;
+    border-color: var(--color-red);
+    background:
+      linear-gradient(45deg, transparent 42%, var(--color-red) 42% 58%, transparent 58%),
+      linear-gradient(-45deg, transparent 42%, var(--color-red) 42% 58%, transparent 58%),
+      var(--color-paper);
+  }
+  /* Percevejo: prende o bilhete na borda da tampa. */
+  .tray-pin {
+    position: absolute;
+    bottom: -4px;
+    z-index: 1;
+    width: 13px;
+    height: 13px;
+    border: 1.6px solid var(--color-pen);
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, #ff8a86 0 22%, var(--color-red) 24%);
+    box-shadow: 0 2px 2px rgb(40 20 8 / 0.4);
+  }
+  /* Fileira que rola de lado, sem barra. */
+  .no-bar {
+    scrollbar-width: none;
+  }
+  .no-bar::-webkit-scrollbar {
+    display: none;
+  }
+  /* A ponta some aos poucos, para se ver que tem mais. O respiro no fim deixa o último botão inteiro. */
+  .no-bar[data-fade] {
+    padding-right: 22px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
   }
 
   /* ---------- caixa de jogo: cada mesa na prateleira ---------- */
@@ -558,8 +697,10 @@
     border-radius: 3px;
     transition: background-color 0.1s;
   }
-  .roll:hover:not(:disabled) {
-    background-color: rgb(255 225 74 / 0.75);
+  @media (hover: hover) {
+    .roll:hover:not(:disabled) {
+      background-color: rgb(255 225 74 / 0.75);
+    }
   }
 
   .shake {
@@ -627,6 +768,32 @@
   100% {
     opacity: 0;
     transform: translateY(8px) rotate(4deg);
+  }
+}
+/* Espera curta não pisca na tela: o dado só aparece se a resposta demorar. */
+.waiting {
+  animation: appear 0.3s ease-out 0.35s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Sem animação, uma que não tem fim ficaria pulando de quadro em quadro: aqui ela nem começa. */
+:root:not([data-calm]) .tumble {
+  animation: tumble 0.7s infinite;
+}
+@keyframes tumble {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  45% {
+    transform: translateY(-26px) rotate(38deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  82% {
+    transform: translateY(0) rotate(-7deg);
   }
 }
 @utility animate-drop-in {
