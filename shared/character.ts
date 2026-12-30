@@ -52,6 +52,8 @@ export const CharacterSchema = z.object({
   armor: z.enum(ARMOR_IDS),
   shield: z.boolean(),
   weapons: z.array(z.enum(WEAPON_IDS)).max(6),
+  /** Magias escolhidas, pelo id da base (shared/spells.gen.json). As da subclasse do SRD não entram aqui. */
+  spells: z.array(z.string().regex(/^[a-z0-9-]+$/).max(60)).max(100).optional(),
   hp: z.number().int().min(0).max(999),
   tempHp: z.number().int().min(0).max(999),
   gold: z.number().int().min(0).max(999_999),

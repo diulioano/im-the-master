@@ -1,0 +1,14 @@
+{
+ "02f090b511": "Você só pode usar uma arma com a propriedade munição para fazer um ataque à distância se tiver munição para disparar com ela. Cada vez que ataca com a arma, você gasta uma unidade de munição. Sacar a munição de uma aljava, estojo ou outro recipiente faz parte do ataque (você precisa de uma mão livre para carregar uma arma de uma mão).",
+ "b195cf65ba": "Ao final da batalha, você pode recuperar metade da munição gasta levando um minuto para vasculhar o campo de batalha. Se você usar uma arma com a propriedade munição para fazer um ataque corpo a corpo, trate a arma como uma arma improvisada (veja \"Armas improvisadas\" mais adiante nesta seção). Uma funda precisa estar carregada para causar algum dano quando usada dessa forma.",
+ "7dfba97a91": "Ao fazer um ataque com uma arma com acuidade, você usa à sua escolha o modificador de Força ou de Destreza nas jogadas de ataque e de dano. Você deve usar o mesmo modificador em ambas as jogadas.",
+ "8e0d37685f": "Criaturas Pequenas têm desvantagem nas jogadas de ataque com armas pesadas. O tamanho e o volume de uma arma pesada a tornam grande demais para uma criatura Pequena usar com eficiência.",
+ "fede75ed9b": "Uma arma leve é pequena e fácil de manusear, o que a torna ideal para lutar com duas armas.",
+ "6a0e969be1": "Por causa do tempo necessário para recarregar esta arma, você só pode disparar uma unidade de munição com ela quando usa uma ação, ação bônus ou reação para dispará-la, independentemente do número de ataques que normalmente possa fazer.",
+ "fd14f38878": "Esta arma acrescenta 1,5 m ao seu alcance quando você ataca com ela, assim como ao determinar seu alcance para ataques de oportunidade com ela.",
+ "14637e1a54": "Uma arma com a propriedade especial tem regras incomuns que governam seu uso, explicadas na descrição da arma (veja \"Armas especiais\" mais adiante nesta seção).",
+ "9e9bfa9145": "Se uma arma tiver a propriedade arremesso, você pode arremessá-la para fazer um ataque à distância. Se a arma for uma arma corpo a corpo, você usa na jogada de ataque e na jogada de dano o mesmo modificador de atributo que usaria em um ataque corpo a corpo com ela. Por exemplo, se arremessar uma machadinha, você usa sua Força, mas, se arremessar uma adaga, pode usar sua Força ou sua Destreza, já que a adaga tem a propriedade acuidade.",
+ "438fc69793": "Esta arma requer as duas mãos quando você ataca com ela.",
+ "82d82122c5": "Esta arma pode ser usada com uma ou duas mãos. Um valor de dano entre parênteses aparece junto à propriedade: é o dano quando a arma é usada com as duas mãos para fazer um ataque corpo a corpo.",
+ "57b172242d": "Os monges ganham vários benefícios enquanto estão desarmados ou empunhando apenas armas de monge, desde que não estejam usando armadura nem empunhando escudo."
+}

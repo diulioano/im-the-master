@@ -12,12 +12,23 @@ A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, p
 
 - **Montar:** raça e classe pela figura, do nível 1 ao 20. O site calcula PV, CA, perícias, ataques, espaços de magia e os recursos da classe. PV rolados e CA de item mágico podem ser acertados à mão.
 - **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
+- **Magias:** quem conjura escolhe na ficha, lê o texto, rola ataque, dano e cura, e marca o espaço gasto. Passar da conta avisa, mas não trava.
 - **Baixar:** a ficha vira um arquivo que entra em outra mesa.
 
 Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:
 
 ```bash
 node scripts/classes.mjs
+```
+
+## Base do SRD em português
+
+Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A ficha lê as magias (`shared/spells.gen.json`, a versão enxuta que o mesmo script grava); o resto da base ainda não aparece na tela.
+
+A tradução é nossa e não foi revisada por uma pessoa; fica em `scripts/srd-pt/`. Para corrigir um trecho, edite lá e gere de novo:
+
+```bash
+node scripts/srd.mjs
 ```
 
 ## Ver sem instalar nada
