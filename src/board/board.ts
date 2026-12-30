@@ -6,7 +6,7 @@ import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isShot
 import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
 import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
-import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, metersBetween, type Terrain } from "../../shared/map";
+import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
 import type { Area } from "../../shared/srd";
 import type { LogView, MapView, Signal, TokenView } from "../../shared/view";
@@ -19,7 +19,7 @@ import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose
 import { isCalm } from "../ui/motion";
 import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
-import { TEX, blast, danger, gloom, scribble, sideTexture, topTexture, vellum } from "./textures";
+import { TEX, animSideTexture, animTexture, blast, danger, gloom, scribble, sideTexture, terrainFrame, topTexture, vellum } from "./textures";
 
 export type Tool =
   | { kind: "mover" }
@@ -184,6 +184,8 @@ export class Board {
   private rings: AimScene["rings"] | null = null;
   /** Mesa, folha e terreno prontos enquanto a câmera e o mapa não mudam. */
   private ground: { canvas: HTMLCanvasElement; key: string; map: MapView; shade: Shade | null } | null = null;
+  /** Quadrados de terreno animado, já na ordem de pintura. */
+  private animIndex: { map: MapView; orderKey: string; cells: number[] } | null = null;
   private shade: Shade | null = null;
 
   private marks = new Set<number>();
@@ -192,6 +194,7 @@ export class Board {
   private drag: Drag | null = null;
   private space = false;
   private raf = 0;
+  private tick = 0;
   private boil = 0;
   private readonly boilTimer: number;
   private calm = isCalm();
@@ -214,10 +217,11 @@ export class Board {
     this.observer.observe(canvas);
     this.listen();
     this.boilTimer = window.setInterval(() => {
-      if (this.calm || (!this.turnToken && !this.selected.size)) return;
-      this.boil = (this.boil + 1) % 3;
+      if (this.calm || document.hidden || (!this.turnToken && !this.selected.size && !this.animIndex?.cells.length)) return;
+      this.tick = (this.tick + 1) % 60;
+      this.boil = this.tick % 3;
       this.redraw();
-    }, 260);
+    }, 240);
     void document.fonts.ready.then(() => this.redraw());
   }
 
@@ -463,7 +467,7 @@ export class Board {
       const to = aim.live ? this.aimPoint : null;
       if (!to) {
         // Sem direção ainda, mostra até onde chega. O círculo nasce onde a pessoa quiser.
-        if (aim.area.shape !== "circulo") for (const c of cellsWithin(map, from, aim.area.size)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && map.terrain[c] !== "r") scene.cells.set(c, "rgb(255 225 74 / 0.42)");
+        if (aim.area.shape !== "circulo") for (const c of cellsWithin(map, from, aim.area.size)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && !isWall(map.terrain[c]!)) scene.cells.set(c, "rgb(255 225 74 / 0.42)");
         return scene;
       }
       const key = `${from.x},${from.y},${to.x},${to.y},${aim.area.shape},${aim.area.size},${[...this.doors].join()}`;
@@ -475,7 +479,7 @@ export class Board {
     }
     const near = Math.max(aim.reach ?? 0, aim.range?.[0] ?? 0);
     const painted = near <= FILL_UP_TO ? near : (aim.reach ?? 0);
-    if (painted) for (const c of cellsWithin(map, from, painted)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && map.terrain[c] !== "r") scene.cells.set(c, "rgb(255 225 74 / 0.42)");
+    if (painted) for (const c of cellsWithin(map, from, painted)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && !isWall(map.terrain[c]!)) scene.cells.set(c, "rgb(255 225 74 / 0.42)");
     const own = Array.from({ length: from.size ** 2 }, (_, i) => (from.y + Math.floor(i / from.size)) * map.w + from.x + (i % from.size));
     for (const [i, m] of [aim.range?.[0], aim.range?.[1]].entries()) if (m) scene.edges.push({ line: this.outline(map, new Set([...own, ...cellsWithin(map, from, m)])), far: i === 1 });
     for (const t of this.tokens) {
@@ -1143,14 +1147,19 @@ export class Board {
     this.rects = [];
     this.tags = [];
     const map = this.map;
-    if (!map) this.paintBackdrop(b, null);
-    else {
+    if (!map) {
+      this.animIndex = null;
+      this.paintBackdrop(b, null);
+    } else {
       const key = `${map.id}|${map.w}|${map.h}|${b.sin.toFixed(3)}|${b.cos.toFixed(3)}`;
       if (key !== this.orderKey) {
         this.order = paintOrder(b, map);
         this.orderKey = key;
         this.rank = [];
         this.order.forEach((c, i) => (this.rank[c] = i));
+      }
+      if (this.animIndex?.map !== map || this.animIndex.orderKey !== this.orderKey) {
+        this.animIndex = { map, orderKey: this.orderKey, cells: this.order.filter((c) => isAnimatedTerrain(map.terrain[c]!)) };
       }
       for (const [c, at] of this.reveals) if (now - at > 760) this.reveals.delete(c);
       for (const [id, h] of this.hops) if (now - h.at > h.ms) this.hops.delete(id);
@@ -1182,7 +1191,8 @@ export class Board {
       const dragging = this.drag?.kind === "token" || this.tool.kind === "peca";
       const still = !this.camMove && this.drag?.kind !== "pan" && !this.reveals.size && this.tool.kind !== "altura" && (!marks.size || dragging);
       if (still) {
-        this.paintGround(b, map, () => this.order.forEach((c) => this.paintCell(b, map, c, now, facing, behind, undefined)));
+        this.paintGround(b, map, () => this.order.forEach((c) => this.paintCell(b, map, c, now, facing, behind, undefined, false)));
+        if (this.animIndex.cells.length) this.paintAnimated(b, map, now, facing, behind, flat);
         for (const [c, color] of [...onGround, ...marks]) if (c < map.terrain.length) this.paintMark(b, c % map.w, Math.floor(c / map.w), this.groundAt(map, c), color);
         if (reach) this.paintReach(b, map, reach);
         for (const s of all) {
@@ -1250,6 +1260,65 @@ export class Board {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.ground.canvas, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /**
+   * Atualiza só os quadrados vivos por cima do chão em cache, preservando o
+   * recorte 3D de paredes e degraus que estejam na frente deles.
+   */
+  private paintAnimated(b: Basis, map: MapView, now: number, facing: boolean[], behind: boolean[], flat: boolean): void {
+    const { ctx } = this;
+    const cells = this.animIndex?.cells ?? [];
+    const far = b.size * 1.6;
+    const paint = (c: number) => this.paintCell(b, map, c, now, facing, behind, undefined, true);
+    for (const c of cells) {
+      const [x, y] = [c % map.w, Math.floor(c / map.w)];
+      const [sx, sy] = project(b, x + 0.5, y + 0.5);
+      if (sx < -far || sy < -far || sx > this.width + far || sy > this.height + far + b.up * 2) continue;
+      if (flat) {
+        paint(c);
+        continue;
+      }
+      const h = this.groundAt(map, c);
+      let minH = h;
+      for (let i = 0; i < 4; i++) {
+        if (!facing[i]) continue;
+        const [nx, ny] = [x + DIRS[i]![0], y + DIRS[i]![1]];
+        const low = nx < 0 || ny < 0 || nx >= map.w || ny >= map.h ? 0 : this.groundAt(map, ny * map.w + nx);
+        if (low < minH) minH = low;
+      }
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const z of minH < h ? [h, minH] : [h])
+        for (const [cx, cy] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as const) {
+          const [px, py] = project(b, cx, cy, z);
+          if (px < x0) x0 = px;
+          if (py < y0) y0 = py;
+          if (px > x1) x1 = px;
+          if (py > y1) y1 = py;
+        }
+      const pad = 4;
+      const box = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+      const front: number[] = [];
+      for (let ny = Math.max(0, y - 5); ny <= Math.min(map.h - 1, y + 5); ny++)
+        for (let nx = Math.max(0, x - 5); nx <= Math.min(map.w - 1, x + 5); nx++) {
+          const n = ny * map.w + nx;
+          if (this.rank[n]! <= this.rank[c]!) continue;
+          const nh = this.groundAt(map, n);
+          if (nh <= minH && (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1)) continue;
+          const [px, py] = project(b, nx + 0.5, ny + 0.5, nh);
+          if (px + b.size * 0.85 < box.x || px - b.size * 0.85 > box.x + box.w || py - b.size * 0.7 > box.y + box.h || py + b.size * 0.7 + nh * LEVEL * b.up < box.y) continue;
+          front.push(n);
+        }
+      paint(c);
+      if (front.length) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.clip();
+        front.sort((p, q) => this.rank[p]! - this.rank[q]!).forEach(paint);
+        ctx.restore();
+      }
+    }
   }
 
   /** Repinta, só dentro da silhueta da peça, o relevo que fica entre ela e quem olha. */
@@ -1461,7 +1530,7 @@ export class Board {
     return out;
   }
 
-  private paintCell(b: Basis, map: MapView, c: number, now: number, facing: boolean[], behind: boolean[], mark: string | undefined): void {
+  private paintCell(b: Basis, map: MapView, c: number, now: number, facing: boolean[], behind: boolean[], mark: string | undefined, withAnim = true): void {
     const { ctx, dpr } = this;
     const x = c % map.w;
     const y = Math.floor(c / map.w);
@@ -1490,6 +1559,7 @@ export class Board {
 
     const level = this.shade?.[c];
     const dark = level === "1" || level === "2" || level === "3" ? gloom(level, hash(c)) : null;
+    const frame = withAnim && isAnimatedTerrain(t) ? (this.calm ? 0 : terrainFrame(t, x, y, this.tick)) : -1;
     ctx.save();
     if (p < 1) ctx.globalAlpha = clamp((p - 0.15) / 0.4);
     /** O mestre precisa ler o mapa: para ele o escuro é só um aviso. */
@@ -1499,6 +1569,7 @@ export class Board {
       paint();
       ctx.globalAlpha = alpha;
     };
+    const sideFlow = frame >= 0 && isFlowingSide(t) ? animSideTexture(t, frame) : null;
     for (let i = 0; i < 4; i++) {
       if (!facing[i]) continue;
       const [dx, dy] = DIRS[i]!;
@@ -1514,6 +1585,7 @@ export class Board {
         const part = Math.min(1, tall - done);
         ctx.setTransform((dpr * (r[0] - l[0])) / TEX, (dpr * (r[1] - l[1])) / TEX, 0, (dpr * b.up) / TEX, dpr * l[0], dpr * (l[1] + done * b.up));
         ctx.drawImage(tex, 0, 0, TEX, part * TEX, -0.6, -0.6, TEX + 1.2, part * TEX + 1.2);
+        if (sideFlow) ctx.drawImage(sideFlow, 0, 0, TEX, part * TEX, -0.6, -0.6, TEX + 1.2, part * TEX + 1.2);
         if (dark) shadow(() => ctx.drawImage(dark, 0, 0, TEX, part * TEX, -0.6, -0.6, TEX + 1.2, part * TEX + 1.2));
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1526,6 +1598,7 @@ export class Board {
       }
     }
     this.paintTexture(b, topTexture(t, x, y), x, y, h);
+    if (frame >= 0) this.paintTexture(b, animTexture(t, frame), x, y, h);
     if (dark) shadow(() => this.paintTexture(b, dark, x, y, h));
     if (this.gm && map.revealed[c] !== "1") this.paintTexture(b, vellum(), x, y, h);
     ctx.restore();

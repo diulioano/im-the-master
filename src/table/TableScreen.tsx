@@ -3,7 +3,7 @@ import { BookOpen } from "lucide-react";
 import { PENCILS } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
-import { cellsToCover, roomRevealed, type Room } from "../../shared/map";
+import { cellsToCover, isHazard, isWall, roomRevealed, type Room } from "../../shared/map";
 import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
@@ -680,7 +680,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const party = tokens.filter((t) => t.kind === "personagem");
     const [cx, cy] = party.length ? [party[0]!.x, party[0]!.y] : [map.w / 2, map.h / 2];
     const busy = new Set(tokens.map((t) => t.y * map.w + t.x));
-    const spots = [...map.terrain].flatMap((t, c) => (t === "." || t === "r" || busy.has(c) ? [] : [c]));
+    const spots = [...map.terrain].flatMap((t, c) => (t === "." || isWall(t) || isHazard(t) || busy.has(c) ? [] : [c]));
     const near = (c: number) => Math.hypot((c % map.w) - cx, Math.floor(c / map.w) - cy) + (map.revealed[c] === "1" ? 0 : 1000);
     const best = spots.sort((a, b) => near(a) - near(b))[0];
     if (best === undefined) return say("Não achei um quadrado livre. Use a ferramenta Peças.");
@@ -905,7 +905,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           <div data-area className="relative flex min-h-0 flex-1 items-start gap-3" style={{ "--hand": `${lift}px` } as CSSProperties}>
             {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && !(quick && placing) && (
-              <div className="flex h-full min-h-0 items-start">
+              <div className="relative z-20 flex h-full min-h-0 items-start">
                 <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
               </div>
             )}
@@ -1000,7 +1000,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             </div>
           </div>
 
-          <DiceTray busy={aiming !== null || hand !== null || follow !== null} span={span} slim={slim} low={low} onLog={() => (setColumn(true), setTab("diario"))} onSheet={() => (setColumn(true), setTab("um"))} sheetName={gm ? "Caderno" : "Ficha"} pointing={pointing} setPointing={setPointing} />
+          <DiceTray busy={aiming !== null || hand !== null || follow !== null || (gm && !noMap && verb !== "mover" && !(quick && placing))} span={span} slim={slim} low={low} onLog={() => (setColumn(true), setTab("diario"))} onSheet={() => (setColumn(true), setTab("um"))} sheetName={gm ? "Caderno" : "Ficha"} pointing={pointing} setPointing={setPointing} />
         </div>
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">

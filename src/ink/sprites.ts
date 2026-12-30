@@ -241,11 +241,438 @@ const villager = (skin: string, cloth: string, extra: Shape[]): Sprite => ({ w: 
   f(p("M34 68 Q22 78 24 94 L32 94 Q33 84 40 82 Z"), cloth), f(p("M66 68 Q78 78 76 94 L68 94 Q67 84 60 82 Z"), cloth), f(el(28, 96, 5), skin), f(el(72, 96, 5), skin),
   f(p("M34 66 Q50 58 66 66 L70 114 Q50 121 30 114 Z"), cloth), f(el(50, 44, 19, 18), skin), ...eyes(50, 45, 15), s(p("M44 53 Q50 57 56 53"), 2), ...extra,
 ], 5, -1) });
+
+type FolkGeom = { hy: number; top: number; hem: number; half: number; foot: number; R: number; lx: number; ly: number; rx: number; ry: number };
+type FolkLayers = { back?: Shape[]; body?: Shape[]; front?: Shape[]; hat?: Shape[] };
+type FolkOpts = {
+  skin: string;
+  cloth: string;
+  hair?: string;
+  robe?: boolean;
+  pants?: string;
+  beard?: boolean;
+  braids?: boolean;
+  longHair?: boolean;
+  curly?: boolean;
+  mustache?: boolean;
+  noHair?: boolean;
+  horn?: string;
+  extra?: (g: FolkGeom) => FolkLayers;
+};
+
+/** Base de NPC para qualquer raça do SRD: mantém a silhueta e traços de `doll`, com roupas e objetos do ofício. */
+function folk(race: CharacterSummary["race"], o: FolkOpts): Sprite {
+  const pose = POSES[race];
+  const { head: hy, top, hem, half, foot } = pose;
+  const R = 20;
+  const [lx, ly] = [50 - half - 12, top + 27];
+  const [rx, ry] = [50 + half + 12, top + 25];
+  const back: Shape[] = [];
+  const body: Shape[] = [];
+  const front: Shape[] = [];
+  const hat: Shape[] = [];
+  const { skin, cloth } = o;
+  const hair = o.hair ?? HAIRS[0]!;
+  const horn = o.horn ?? K.black;
+
+  if (race === "tiefling") back.push(s(p(`M${50 + half - 4} ${hem - 8} C84 ${hem} 92 ${hem - 14} 88 ${hem - 26}`), 3.6), f(poly(88, hem - 26, 82, hem - 30, 90, hem - 38, 95, hem - 28), skin, { ink: 1.8 }));
+  if (race === "draconato") back.push(f(p(`M${50 + half - 8} ${hem - 20} C88 ${hem - 6} 96 ${hem + 12} 90 ${foot} C84 ${foot - 6} 74 ${foot - 8} ${50 + half - 14} ${hem} Z`), skin));
+
+  const boot = race === "halfling" ? skin : K.dark;
+  const legColor = o.robe ? cloth : (o.pants ?? K.black);
+  body.push(
+    f(poly(37, hem - 4, 47, hem - 4, 46, foot - 5, 37, foot - 5), legColor),
+    f(poly(53, hem - 4, 63, hem - 4, 63, foot - 5, 54, foot - 5), legColor),
+    f(p(`M34 ${foot - 1} C33 ${foot - 9} 40 ${foot - 11} 46 ${foot - 9} L47 ${foot - 1} Z`), boot),
+    f(p(`M66 ${foot - 1} C67 ${foot - 9} 60 ${foot - 11} 54 ${foot - 9} L53 ${foot - 1} Z`), boot),
+  );
+  const arm = (x: number, hx: number, hyy: number): Shape[] => [
+    f(p(`M${x} ${top + 4} Q${hx} ${top + 6} ${hx - 5} ${hyy} L${hx + 5} ${hyy + 2} Q${hx + (x < 50 ? 8 : -8)} ${top + 22} ${x + (x < 50 ? 5 : -5)} ${top + 18} Z`), cloth),
+    f(el(hx, hyy + 2, 5.5), skin, { ink: 2.2 }),
+  ];
+  body.push(...arm(50 - half + 3, lx, ly), ...arm(50 + half - 3, rx, ry));
+  const flare = o.robe ? 9 : 3;
+  const bottom = o.robe ? foot - 8 : hem;
+  body.push(
+    f(p(`M${50 - half} ${top + 2} Q50 ${top - 5} ${50 + half} ${top + 2} L${50 + half + flare} ${bottom} Q50 ${bottom + 5} ${50 - half - flare} ${bottom} Z`), cloth),
+    s(line(50 - half + 1, hem - 20, 50 + half - 1, hem - 20), 3),
+  );
+
+  const pointy = race === "elfo" ? 20 : race === "meioelfo" ? 12 : race === "gnomo" ? 15 : race === "tiefling" ? 12 : race === "meioorc" ? 11 : 0;
+  if (pointy) for (const d of [-1, 1]) back.push(f(poly(50 + d * (R - 3), hy - 3, 50 + d * (R + pointy), hy - 10, 50 + d * (R - 2), hy + 7), skin));
+  else if (race !== "draconato") for (const d of [-1, 1]) back.push(f(el(50 + d * R, hy + 1, 5, 6), skin));
+
+  if (race === "draconato") {
+    for (const d of [-1, 1]) {
+      back.push(
+        f(p(`M${50 + d * 9} ${hy - 14} C${50 + d * 14} ${hy - 26} ${50 + d * 22} ${hy - 30} ${50 + d * 30} ${hy - 30} C${50 + d * 24} ${hy - 24} ${50 + d * 21} ${hy - 18} ${50 + d * 18} ${hy - 9} Z`), horn),
+        f(poly(50 + d * 18, hy - 2, 50 + d * 30, hy - 6, 50 + d * 24, hy + 1, 50 + d * 30, hy + 7, 50 + d * 18, hy + 9), skin),
+      );
+    }
+    front.push(
+      f(el(50, hy, R + 1, R - 1), skin),
+      f(p(`M34 ${hy + 4} C34 ${hy - 6} 66 ${hy - 6} 66 ${hy + 4} C68 ${hy + 18} 58 ${hy + 24} 50 ${hy + 24} C42 ${hy + 24} 32 ${hy + 18} 34 ${hy + 4} Z`), skin, { angle: 0.7 }),
+      dot(45, hy + 7, 1.6), dot(55, hy + 7, 1.6), s(p(`M38 ${hy + 14} Q50 ${hy + 21} 62 ${hy + 14}`), 2),
+      f(poly(41, hy + 16, 45, hy + 17, 43, hy + 22), K.bone, { ink: 1.4 }),
+      f(poly(59, hy + 16, 55, hy + 17, 57, hy + 22), K.bone, { ink: 1.4 }),
+      ...eyes(50, hy - 5, 20),
+    );
+  } else {
+    front.push(f(el(50, hy, R, R - 1), skin), ...eyes(50, hy + 2, 15), s(p(`M44 ${hy + 10} Q50 ${hy + 14} 56 ${hy + 10}`), 2));
+    if (race === "gnomo") front.push(f(el(50, hy + 6, 5, 4), skin, { ink: 2 }));
+    else front.push(s(p(`M50 ${hy + 3} Q53 ${hy + 7} 49 ${hy + 7}`), 1.6));
+    const hairTop = `M${50 - R - 1} ${hy + 2} C${50 - R - 3} ${hy - 22} ${50 + R + 3} ${hy - 22} ${50 + R + 1} ${hy + 2} C${50 + 12} ${hy - 10} ${50 + 2} ${hy - 6} ${50 - 4} ${hy - 11} C${50 - 8} ${hy - 6} ${50 - 14} ${hy - 6} ${50 - R - 1} ${hy + 2} Z`;
+    if (!o.noHair) front.push(f(p(hairTop), hair, { gap: 2.6 }));
+    if (o.longHair || race === "elfo") back.push(f(p(`M30 ${hy - 6} C24 ${hy + 20} 28 ${top + 14} 34 ${top + 16} L66 ${top + 16} C72 ${top + 14} 76 ${hy + 20} 70 ${hy - 6} Z`), hair, { angle: 1.5 }));
+    if (o.beard) {
+      front.push(
+        f(p(`M31 ${hy + 4} C30 ${hy + 30} 42 ${hy + 40} 50 ${hy + 44} C58 ${hy + 40} 70 ${hy + 30} 69 ${hy + 4} C62 ${hy + 12} 56 ${hy + 9} 50 ${hy + 9} C44 ${hy + 9} 38 ${hy + 12} 31 ${hy + 4} Z`), hair, { angle: 1.4, gap: 2.6 }),
+        s(line(44, hy + 16, 56, hy + 16), 2), s(p(`M42 ${hy + 24} Q46 ${hy + 32} 50 ${hy + 34}`), 1.6), s(p(`M58 ${hy + 24} Q54 ${hy + 32} 50 ${hy + 34}`), 1.6),
+      );
+    }
+    if (o.braids) {
+      for (const d of [-1, 1]) {
+        front.push(
+          f(p(`M${50 + d * 17} ${hy + 4} C${50 + d * 24} ${hy + 18} ${50 + d * 24} ${hy + 34} ${50 + d * 18} ${hy + 40} C${50 + d * 13} ${hy + 34} ${50 + d * 13} ${hy + 18} ${50 + d * 15} ${hy + 4} Z`), hair, { gap: 2.4 }),
+          s(line(50 + d * 14, hy + 26, 50 + d * 22, hy + 26), 3, K.gold),
+        );
+      }
+    }
+    if (o.curly || race === "halfling") for (let i = 0; i < 6; i++) front.push(f(el(32 + i * 7.2, hy - 14 - Math.sin((i / 5) * Math.PI) * 6, 6), hair, { ink: 1.8 }));
+    if (o.mustache) front.push(f(p(`M42 ${hy + 9} C34 ${hy + 8} 32 ${hy + 16} 28 ${hy + 14} C32 ${hy + 22} 44 ${hy + 18} 50 ${hy + 11} C56 ${hy + 18} 68 ${hy + 22} 72 ${hy + 14} C68 ${hy + 16} 66 ${hy + 8} 58 ${hy + 9} Z`), hair, { ink: 2 }));
+    if (race === "meioorc") front.push(f(poly(42, hy + 13, 46, hy + 13, 43, hy + 5), K.bone, { ink: 1.6 }), f(poly(58, hy + 13, 54, hy + 13, 57, hy + 5), K.bone, { ink: 1.6 }));
+    if (race === "tiefling") for (const d of [-1, 1]) hat.push(f(p(`M${50 + d * 8} ${hy - 15} C${50 + d * 14} ${hy - 32} ${50 + d * 29} ${hy - 32} ${50 + d * 29} ${hy - 16} C${50 + d * 23} ${hy - 24} ${50 + d * 18} ${hy - 20} ${50 + d * 17} ${hy - 10} Z`), horn));
+  }
+
+  const add = o.extra?.({ hy, top, hem, half, foot, R, lx, ly, rx, ry });
+  if (add?.back) back.push(...add.back);
+  if (add?.body) body.push(...add.body);
+  if (add?.front) front.push(...add.front);
+  if (add?.hat) hat.push(...add.hat);
+
+  const shapes = move([...back, ...body, ...front, ...hat], 50 * (1 - pose.k) + 10, 0, pose.k);
+  return { w: 120, h: 126 * pose.k + 2, shapes };
+}
+
+const lantern = (x: number, y: number): Shape[] => [
+  s(line(x, y, x, y + 6), 2.4),
+  f(poly(x - 7, y + 6, x + 7, y + 6, x + 9, y + 21, x - 9, y + 21), K.gold, { tint: 0.75 }),
+  f(el(x, y + 14, 3.6, 5), K.fire, { ink: 0, tint: 0.9 }),
+  s(line(x - 9, y + 6, x + 9, y + 6), 3, K.dark),
+  s(line(x - 10, y + 21, x + 10, y + 21), 3, K.dark),
+];
+
+const scroll = (x: number, y: number): Shape[] => [
+  f(poly(x - 5, y - 16, x + 10, y - 12, x + 6, y + 8, x - 9, y + 4), K.bone, { ink: 2 }),
+  s(line(x - 4, y - 8, x + 5, y - 6), 1.4),
+  s(line(x - 5, y - 2, x + 4, y), 1.4),
+  f(el(x + 2, y + 3, 3.5), K.red, { ink: 1.5 }),
+];
+
 const NPC_ART: Record<string, () => Sprite> = {
   aldeao: () => villager(SKINS[1]!, "#7fa3c9", [f(p("M22 36 Q50 26 78 36 Q50 42 22 36 Z"), K.gold), f(p("M35 34 C36 18 64 18 65 34 Q50 38 35 34 Z"), K.gold), ...staff(76, 92, 40), s(line(70, 40, 70, 28), 2.4), s(line(76, 42, 76, 26), 2.4), s(line(82, 40, 82, 28), 2.4), s(line(70, 40, 82, 40), 2.4)]),
   taverneira: () => villager(SKINS[2]!, "#c65b5b", [f(p("M40 76 L60 76 L64 112 Q50 116 36 112 Z"), K.snow), f(p("M30 46 C28 20 72 20 70 46 C64 34 58 36 50 32 C42 36 36 34 30 46 Z"), HAIRS[0]!), f(el(50, 21, 9), HAIRS[0]!), f(p("M64 82 L82 82 L80 100 L66 100 Z"), K.wood), f(p("M62 82 C62 74 84 74 84 82 Z"), K.snow), s(p("M82 86 Q90 90 81 96"), 2.6)]),
   guarda: () => villager(SKINS[0]!, "#8a97b5", [f(p("M38 68 L62 68 L64 112 Q50 116 36 112 Z"), "#3f6fb0"), f(p("M29 42 C26 16 74 16 71 42 L64 36 Q50 30 36 36 Z"), K.steel), s(line(26, 40, 74, 40), 3), ...staff(76, 92, 22), f(poly(70, 24, 76, 4, 82, 24), K.steel), ...shield(27, 92, "#3f6fb0")]),
   anciao: () => villager(SKINS[4]!, "#8f7bb5", [f(p("M27 60 C22 16 78 16 73 60 C68 44 64 32 50 32 C36 32 32 44 27 60 Z"), "#6f5d96"), f(p("M36 40 C38 32 46 34 50 32 C54 34 62 32 64 40 Q50 34 36 40 Z"), K.snow), s(line(38, 50, 42, 51), 1.4), s(line(58, 51, 62, 50), 1.4), ...staff(76, 92, 54), f(p("M76 54 C68 52 68 42 76 42 C84 42 84 50 80 52"), K.wood)]),
+  mercador: () => folk("humano", {
+    skin: SKINS[3]!, cloth: "#d49a48", hair: HAIRS[1]!, pants: K.dark,
+    extra: ({ hy, top, hem, half, lx, ly, rx, ry }) => ({
+      back: [f(p(`M${50 - half - 8} ${top - 6} C${50 - half - 14} ${top + 18} ${50 + half + 14} ${top + 18} ${50 + half + 8} ${top - 6} Z`), K.dark)],
+      body: [f(p(`M40 ${top + 2} L60 ${top + 2} L62 ${hem - 4} Q50 ${hem} 38 ${hem - 4} Z`), "#8a3c3c"), f(el(50, top + 12, 4.5), K.gold, { ink: 1.8 })],
+      front: [
+        // Bolsa de moedas gorda na esquerda e cajado de viagem na direita.
+        f(p(`M${lx - 9} ${ly + 10} C${lx - 13} ${ly + 24} ${lx + 11} ${ly + 24} ${lx + 9} ${ly + 10} L${lx + 4} ${ly + 2} L${lx - 4} ${ly + 2} Z`), K.gold),
+        s(line(lx - 5, ly + 4, lx + 5, ly + 4), 2.2, K.dark),
+        ...staff(rx + 2, ry, ry - 34),
+      ],
+      hat: [f(p(`M27 ${hy - 10} C26 ${hy - 28} 74 ${hy - 28} 73 ${hy - 10} Q50 ${hy - 4} 27 ${hy - 10} Z`), "#8a3c3c"), f(p(`M64 ${hy - 16} C74 ${hy - 32} 84 ${hy - 30} 86 ${hy - 22} C78 ${hy - 22} 72 ${hy - 16} 66 ${hy - 12} Z`), K.gold)],
+    }),
+  }),
+  nobre: () => folk("humano", {
+    skin: SKINS[0]!, cloth: "#9e384b", hair: HAIRS[3]!, robe: true,
+    extra: ({ hy, top, hem, half, lx, ly, rx, ry }) => ({
+      back: [f(p(`M${50 - half} ${top} C${50 - half - 14} ${top + 32} ${50 - half - 12} ${hem + 8} ${50 - half - 6} ${hem + 14} L${50 + half + 6} ${hem + 14} C${50 + half + 12} ${hem + 8} ${50 + half + 14} ${top + 32} ${50 + half} ${top} Z`), "#6b2333")],
+      body: [
+        f(p(`M34 ${top + 2} Q50 ${top + 14} 66 ${top + 2} L62 ${top + 14} Q50 ${top + 22} 38 ${top + 14} Z`), K.snow, { ink: 2 }),
+        s(line(50, top + 16, 50, hem + 10), 3.4, K.gold),
+      ],
+      front: [
+        ...scroll(rx + 2, ry - 4),
+        f(poly(lx - 4, ly - 10, lx + 4, ly - 10, lx + 2, ly + 4, lx - 2, ly + 4), K.gold, { ink: 2 }),
+        f(el(lx, ly - 13, 6, 4), K.gold, { ink: 2 }),
+      ],
+      hat: [f(poly(33, hy - 12, 37, hy - 26, 44, hy - 16, 50, hy - 29, 56, hy - 16, 63, hy - 26, 67, hy - 12), K.gold, { ink: 2 })],
+    }),
+  }),
+  ferreiro: () => folk("anao", {
+    skin: SKINS[4]!, cloth: "#6d7485", hair: HAIRS[4]!, beard: true, pants: K.dark,
+    extra: ({ top, hem, lx, ly, rx, ry }) => ({
+      body: [f(p(`M34 ${top + 4} L66 ${top + 4} L69 ${hem + 6} Q50 ${hem + 11} 31 ${hem + 6} Z`), K.dark, { angle: 1.4 }), s(line(38, top + 4, 38, top + 18), 2.4), s(line(62, top + 4, 62, top + 18), 2.4)],
+      front: [
+        // Martelo de forja na direita e ferradura incandescente na tenaz esquerda.
+        ...staff(rx + 2, ry - 12, ry - 26),
+        f(poly(rx - 9, ry - 36, rx + 13, ry - 36, rx + 13, ry - 21, rx - 9, ry - 21), K.steel),
+        s(line(lx, ly + 4, lx - 3, ly - 18), 2.6, K.black),
+        f(p(`M${lx - 10} ${ly - 16} C${lx - 12} ${ly - 30} ${lx + 6} ${ly - 30} ${lx + 4} ${ly - 16}`), K.fire, { ink: 2.2 }),
+      ],
+    }),
+  }),
+  mineira: () => folk("anao", {
+    skin: SKINS[1]!, cloth: "#7f6344", hair: HAIRS[0]!, braids: true, pants: K.black,
+    extra: ({ hy, R, lx, ly, rx, ry }) => ({
+      front: [
+        // Picareta apoiada no ombro direito e lampião aceso na esquerda.
+        ...staff(rx + 2, ry - 8, ry - 40),
+        f(p(`M${rx - 14} ${ry - 34} Q${rx + 2} ${ry - 48} ${rx + 18} ${ry - 32} Q${rx + 2} ${ry - 39} ${rx - 14} ${ry - 34} Z`), K.steel),
+        ...lantern(lx - 1, ly + 2),
+      ],
+      hat: [
+        f(p(`M${50 - R - 2} ${hy - 4} C${50 - R - 2} ${hy - 26} ${50 + R + 2} ${hy - 26} ${50 + R + 2} ${hy - 4} Q50 ${hy - 11} ${50 - R - 2} ${hy - 4} Z`), K.steel),
+        f(poly(46, hy - 22, 54, hy - 22, 54, hy - 12, 46, hy - 12), K.snow, { ink: 1.8 }),
+        f(p(`M50 ${hy - 22} C45 ${hy - 28} 50 ${hy - 34} 50 ${hy - 36} C53 ${hy - 31} 56 ${hy - 26} 50 ${hy - 22} Z`), K.fire, { ink: 1.6 }),
+      ],
+    }),
+  }),
+  sabio: () => folk("elfo", {
+    skin: SKINS[0]!, cloth: "#3b5699", hair: "#d8dee9", robe: true, longHair: true,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [f(poly(43, top + 1, 57, top + 1, 59, hem + 10, 41, hem + 10), K.gold, { tint: 0.72 }), s(line(50, top + 4, 50, hem + 8), 1.8, "#3b5699")],
+      front: [
+        // Livro aberto na esquerda e pena branca na direita.
+        f(poly(lx - 13, ly - 10, lx, ly - 6, lx, ly + 11, lx - 13, ly + 7), K.bone, { ink: 2 }),
+        f(poly(lx, ly - 6, lx + 13, ly - 10, lx + 13, ly + 7, lx, ly + 11), K.bone, { ink: 2 }),
+        s(line(lx, ly - 6, lx, ly + 11), 2),
+        f(p(`M${rx} ${ry + 4} C${rx - 4} ${ry - 14} ${rx + 8} ${ry - 26} ${rx + 14} ${ry - 32} C${rx + 12} ${ry - 16} ${rx + 6} ${ry - 6} ${rx} ${ry + 4} Z`), K.snow, { ink: 1.8 }),
+      ],
+      hat: [s(p(`M34 ${hy - 10} Q50 ${hy - 18} 66 ${hy - 10}`), 2.8, K.gold), f(el(50, hy - 14, 3.5), "#6fc3e6", { ink: 1.5 })],
+    }),
+  }),
+  batedora: () => folk("elfo", {
+    skin: SKINS[1]!, cloth: "#3e7d4f", hair: HAIRS[2]!, longHair: true, pants: K.dark,
+    extra: ({ top, half, lx, ly, rx, ry }) => ({
+      back: [
+        f(poly(65, top - 12, 74, top - 8, 63, top + 16, 55, top + 12), K.wood),
+        s(line(69, top - 12, 75, top - 24), 1.8), s(line(73, top - 8, 80, top - 20), 1.8),
+      ],
+      body: [
+        f(p(`M${50 - half - 2} ${top + 2} Q50 ${top + 14} ${50 + half + 2} ${top + 2} L${50 + half + 5} ${top + 18} Q50 ${top + 25} ${50 - half - 5} ${top + 18} Z`), "#2c5e3a"),
+        f(el(50, top + 12, 4), K.gold, { ink: 1.6 }),
+      ],
+      front: [
+        // Luneta de latão na direita e mapa enrolado na esquerda.
+        f(poly(rx - 3, ry - 4, rx + 13, ry - 20, rx + 18, ry - 15, rx + 2, ry + 1), K.gold, { ink: 2 }),
+        ...scroll(lx - 1, ly),
+      ],
+    }),
+  }),
+  cozinheiro: () => folk("halfling", {
+    skin: SKINS[4]!, cloth: "#e8d9b8", hair: HAIRS[0]!, curly: true, pants: "#6a7b99",
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(p(`M37 ${top + 8} L63 ${top + 8} L67 ${hem + 2} Q50 ${hem + 7} 33 ${hem + 2} Z`), K.snow),
+        s(line(44, top + 10, 44, hem + 2), 1.6, "#c65b5b"), s(line(56, top + 10, 56, hem + 2), 1.6, "#c65b5b"),
+      ],
+      front: [
+        // Frigideira fumegante na direita e colher de pau na esquerda.
+        s(line(rx - 2, ry + 2, rx + 10, ry - 6), 3.4, K.black),
+        f(el(rx + 15, ry - 10, 10, 6), K.black, { tint: 0.85 }),
+        s(p(`M${rx + 12} ${ry - 18} Q${rx + 8} ${ry - 26} ${rx + 14} ${ry - 32}`), 1.8, K.stone),
+        s(line(lx, ly + 4, lx - 4, ly - 18), 3, K.wood),
+        f(el(lx - 5, ly - 22, 5, 6), K.wood, { ink: 2 }),
+      ],
+      hat: [f(p(`M30 ${hy - 12} C22 ${hy - 30} 38 ${hy - 42} 50 ${hy - 38} C62 ${hy - 42} 78 ${hy - 30} 70 ${hy - 12} Q50 ${hy - 8} 30 ${hy - 12} Z`), K.snow)],
+    }),
+  }),
+  mensageira: () => folk("halfling", {
+    skin: SKINS[2]!, cloth: "#cf6846", hair: HAIRS[1]!, curly: true, pants: K.dark,
+    extra: ({ hy, top, hem, half, lx, ly, rx, ry }) => ({
+      body: [
+        s(line(50 - half + 2, top + 2, 50 + half - 2, hem - 6), 4.6, K.wood),
+        f(poly(50 + half - 8, hem - 14, 50 + half + 8, hem - 14, 50 + half + 6, hem + 2, 50 + half - 10, hem + 2), K.dark),
+      ],
+      front: [
+        // Carta selada erguida na direita e cornetinha de correio na esquerda.
+        f(poly(rx - 4, ry - 18, rx + 14, ry - 18, rx + 14, ry - 4, rx - 4, ry - 4), K.snow, { ink: 2 }),
+        s(line(rx - 4, ry - 18, rx + 5, ry - 10, rx + 14, ry - 18), 1.6),
+        f(el(rx + 5, ry - 10, 2.8), K.red, { ink: 1.2 }),
+        f(poly(lx + 4, ly - 2, lx - 12, ly - 10, lx - 12, ly + 4, lx + 4, ly + 1), K.gold, { ink: 2 }),
+      ],
+      hat: [f(p(`M29 ${hy - 10} C30 ${hy - 26} 70 ${hy - 26} 71 ${hy - 10} Q50 ${hy - 5} 29 ${hy - 10} Z`), "#3e7d4f"), f(p(`M62 ${hy - 16} C72 ${hy - 30} 82 ${hy - 28} 84 ${hy - 20} Z`), K.gold)],
+    }),
+  }),
+  capitao: () => folk("draconato", {
+    skin: "#c98a3e", cloth: K.steel, horn: K.dark, pants: "#783034",
+    extra: ({ top, hem, half, lx, ly, rx, ry }) => ({
+      back: [f(p(`M${50 - half} ${top + 2} C${50 - half - 14} ${top + 30} ${50 - half - 12} ${hem + 6} ${50 - half - 6} ${hem + 12} L${50 + half + 6} ${hem + 12} C${50 + half + 12} ${hem + 6} ${50 + half + 14} ${top + 30} ${50 + half} ${top + 2} Z`), "#9e3438")],
+      body: [
+        f(poly(40, top + 2, 60, top + 2, 62, hem, 38, hem), "#9e3438", { angle: 1.3 }),
+        f(el(50, top + 16, 6), K.gold, { ink: 1.8 }),
+        f(el(50 - half + 2, top + 6, 9, 6), K.gold, { ink: 2 }),
+        f(el(50 + half - 2, top + 6, 9, 6), K.gold, { ink: 2 }),
+      ],
+      front: [
+        // Alabarda de guarda real na direita e escudo brasão na esquerda.
+        ...staff(rx + 2, ry - 4, ry - 54),
+        f(poly(rx + 2, ry - 66, rx + 7, ry - 50, rx - 3, ry - 50), K.steel),
+        f(p(`M${rx + 2} ${ry - 50} C${rx + 14} ${ry - 54} ${rx + 18} ${ry - 38} ${rx + 12} ${ry - 28} Q${rx + 6} ${ry - 36} ${rx + 2} ${ry - 34} Z`), K.steel),
+        ...shield(lx, ly + 2, "#9e3438"),
+      ],
+    }),
+  }),
+  sacerdotisa: () => folk("draconato", {
+    skin: "#6ca6cf", cloth: K.snow, horn: K.ice, robe: true,
+    extra: ({ top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(poly(42, top + 2, 58, top + 2, 60, hem + 12, 40, hem + 12), K.gold, { tint: 0.72 }),
+        f(el(50, top + 16, 7), K.gold, { ink: 2 }),
+        s(line(50, top + 7, 50, top + 25), 1.6), s(line(41, top + 16, 59, top + 16), 1.6),
+      ],
+      front: [
+        // Incensário fumegante na direita e pergaminho sagrado na esquerda.
+        s(line(rx + 2, ry + 2, rx + 2, ry + 16), 2),
+        f(el(rx + 2, ry + 20, 7, 6), K.gold),
+        s(p(`M${rx + 2} ${ry + 12} Q${rx - 5} ${ry + 2} ${rx + 4} ${ry - 8}`), 1.8, K.stone),
+        ...scroll(lx - 1, ly),
+      ],
+    }),
+  }),
+  engenhoqueiro: () => folk("gnomo", {
+    skin: SKINS[0]!, cloth: "#5f8c8f", hair: "#cfd4de", mustache: true, pants: K.dark,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(p(`M36 ${top + 6} L64 ${top + 6} L66 ${hem} Q50 ${hem + 5} 34 ${hem} Z`), K.wood, { angle: 1.4 }),
+        s(line(40, hem - 14, 60, hem - 14), 2.4, K.gold),
+      ],
+      front: [
+        // Chave inglesa na direita e engrenagem dourada na esquerda.
+        s(line(rx + 1, ry + 4, rx + 1, ry - 22), 4.6, K.steel),
+        s(line(rx + 1, ry + 4, rx + 1, ry - 22), 1.8),
+        f(p(`M${rx - 7} ${ry - 32} C${rx - 9} ${ry - 20} ${rx + 11} ${ry - 20} ${rx + 9} ${ry - 32} L${rx + 4} ${ry - 24} L${rx - 2} ${ry - 24} Z`), K.steel),
+        f(el(lx - 2, ly - 4, 10), K.gold), f(el(lx - 2, ly - 4, 4), C.paper, { ink: 1.8 }),
+      ],
+      hat: [
+        // Óculos de latão apoiados na testa.
+        s(line(32, hy - 11, 68, hy - 11), 3.4, K.dark),
+        f(el(41, hy - 11, 7), K.gold), f(el(41, hy - 11, 4.2), K.ice, { ink: 1.5 }),
+        f(el(59, hy - 11, 7), K.gold), f(el(59, hy - 11, 4.2), K.ice, { ink: 1.5 }),
+      ],
+    }),
+  }),
+  alquimista: () => folk("gnomo", {
+    skin: SKINS[4]!, cloth: "#dfd8c5", hair: "#9b59a6", robe: true,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(el(43, hem - 14, 5, 4), "#67c74a", { ink: 0, tint: 0.7 }),
+        f(el(57, hem - 6, 4.5, 3.5), K.purple, { ink: 0, tint: 0.7 }),
+        s(line(50, top + 4, 50, hem + 8), 1.8),
+      ],
+      front: [
+        // Óculos redondos + frasco verde borbulhante e poção rosa.
+        s(el(42.5, hy + 2, 6), 1.8), s(el(57.5, hy + 2, 6), 1.8), s(line(48.5, hy + 2, 51.5, hy + 2), 1.6),
+        f(el(rx + 3, ry - 6, 8.5), "#67c74a"), f(poly(rx, ry - 18, rx + 6, ry - 18, rx + 6, ry - 12, rx, ry - 12), K.ice, { ink: 1.8 }),
+        f(el(rx + 3, ry - 23, 3), "#b5f279", { ink: 1.2 }),
+        f(el(lx - 2, ly - 4, 7), K.pink), f(poly(lx - 4, ly - 14, lx, ly - 14, lx, ly - 9, lx - 4, ly - 9), K.ice, { ink: 1.6 }),
+      ],
+    }),
+  }),
+  menestrel: () => folk("meioelfo", {
+    skin: SKINS[1]!, cloth: "#3b8c94", hair: HAIRS[2]!, pants: "#593b6b",
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [f(poly(43, top + 2, 57, top + 2, 55, hem - 10, 45, hem - 10), K.gold, { tint: 0.75 })],
+      front: [
+        // Alaúde atravessado na frente.
+        f(p(`M${rx - 26} ${ry + 12} C${rx - 39} ${ry + 8} ${rx - 39} ${ry - 8} ${rx - 24} ${ry - 8} C${rx - 16} ${ry - 8} ${rx - 14} ${ry - 4} ${rx - 10} ${ry - 6} C${rx - 6} ${ry + 6} ${rx - 14} ${ry + 15} ${rx - 26} ${ry + 12} Z`), K.wood),
+        f(el(rx - 25, ry + 1, 4.2), K.dark, { ink: 1.5 }),
+        s(line(rx - 12, ry - 2, rx + 12, ry - 20), 3.8),
+        s(p(`M${lx - 4} ${ly - 14} Q${lx} ${ly - 22} ${lx + 6} ${ly - 16}`), 2, K.purple),
+      ],
+      hat: [
+        f(p(`M25 ${hy - 9} C34 ${hy - 28} 68 ${hy - 28} 76 ${hy - 12} Q50 ${hy - 5} 25 ${hy - 9} Z`), "#593b6b"),
+        f(p(`M60 ${hy - 19} C70 ${hy - 36} 82 ${hy - 34} 86 ${hy - 26} C77 ${hy - 25} 71 ${hy - 18} 64 ${hy - 14} Z`), K.gold),
+      ],
+    }),
+  }),
+  diplomata: () => folk("meioelfo", {
+    skin: SKINS[2]!, cloth: "#2e7a64", hair: HAIRS[1]!, robe: true, longHair: true,
+    extra: ({ hy, top, hem, half, lx, ly, rx, ry }) => ({
+      back: [f(p(`M${50 - half} ${top + 2} C${50 - half - 12} ${top + 30} ${50 - half - 10} ${hem + 8} ${50 - half - 4} ${hem + 12} L${50 + half + 4} ${hem + 12} C${50 + half + 10} ${hem + 8} ${50 + half + 12} ${top + 30} ${50 + half} ${top + 2} Z`), "#1f5446")],
+      body: [f(el(50, top + 10, 5), K.gold, { ink: 1.8 }), s(line(38, top + 14, 62, top + 14), 2, K.gold)],
+      front: [
+        // Tratado selado na direita e leque dourado na esquerda.
+        ...scroll(rx + 2, ry - 4),
+        f(p(`M${lx} ${ly + 2} L${lx - 14} ${ly - 10} Q${lx - 2} ${ly - 20} ${lx + 10} ${ly - 10} Z`), K.gold, { ink: 1.8 }),
+        s(line(lx, ly + 2, lx - 6, ly - 13), 1.4), s(line(lx, ly + 2, lx + 2, ly - 13), 1.4),
+      ],
+      hat: [f(el(62, hy - 14, 5, 4), K.gold, { ink: 1.6 })],
+    }),
+  }),
+  estalajadeiro: () => folk("meioorc", {
+    skin: "#93b07a", cloth: "#b87a46", hair: HAIRS[1]!, pants: K.dark,
+    extra: ({ top, hem, lx, ly, rx, ry }) => ({
+      body: [f(p(`M34 ${top + 8} L66 ${top + 8} L69 ${hem + 4} Q50 ${hem + 10} 31 ${hem + 4} Z`), K.snow)],
+      front: [
+        // Barrilzinho no ombro direito e caneca espumando na esquerda.
+        f(p(`M${rx - 12} ${ry - 34} Q${rx + 2} ${ry - 40} ${rx + 14} ${ry - 34} C${rx + 19} ${ry - 22} ${rx + 19} ${ry - 10} ${rx + 14} ${ry - 2} Q${rx + 2} ${ry + 3} ${rx - 12} ${ry - 2} C${rx - 16} ${ry - 12} ${rx - 16} ${ry - 24} ${rx - 12} ${ry - 34} Z`), K.wood),
+        s(p(`M${rx - 14} ${ry - 24} Q${rx + 1} ${ry - 20} ${rx + 16} ${ry - 24}`), 2.4),
+        s(p(`M${rx - 14} ${ry - 10} Q${rx + 1} ${ry - 6} ${rx + 16} ${ry - 10}`), 2.4),
+        f(poly(lx - 8, ly - 10, lx + 8, ly - 10, lx + 6, ly + 6, lx - 6, ly + 6), K.wood, { ink: 2 }),
+        f(p(`M${lx - 9} ${ly - 10} C${lx - 9} ${ly - 17} ${lx + 9} ${ly - 17} ${lx + 9} ${ly - 10} Z`), K.snow, { ink: 1.8 }),
+      ],
+    }),
+  }),
+  capataz: () => folk("meioorc", {
+    skin: "#86a56b", cloth: "#6d4a2f", hair: HAIRS[0]!, pants: K.black,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(poly(43, hem - 25, 57, hem - 25, 57, hem - 17, 43, hem - 17), K.gold, { ink: 1.8 }),
+        s(line(36, top + 6, 46, hem - 20), 2.4, K.dark), s(line(64, top + 6, 54, hem - 20), 2.4, K.dark),
+      ],
+      front: [
+        // Trança lateral + malho de obra na direita e lampião na esquerda.
+        f(p(`M66 ${hy + 2} C73 ${hy + 16} 72 ${hy + 32} 66 ${hy + 38} C61 ${hy + 32} 62 ${hy + 16} 63 ${hy + 2} Z`), HAIRS[0]!, { gap: 2.4 }),
+        ...staff(rx + 1, ry - 6, ry - 26),
+        f(poly(rx - 9, ry - 38, rx + 11, ry - 38, rx + 11, ry - 22, rx - 9, ry - 22), K.wood),
+        ...lantern(lx - 1, ly + 2),
+      ],
+    }),
+  }),
+  cartomante: () => folk("tiefling", {
+    skin: "#c7748b", cloth: "#6c489c", hair: HAIRS[1]!, robe: true, horn: K.black,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(p(`M32 ${top + 4} Q50 ${top + 22} 68 ${top + 4} L65 ${top + 22} Q50 ${top + 32} 35 ${top + 22} Z`), "#945cc2"),
+        f(el(50, top + 20, 3.5), K.gold, { ink: 1.4 }),
+        s(line(42, hem - 8, 58, hem - 8), 2, K.gold),
+      ],
+      front: [
+        // Leque de três cartas de tarô na direita e bola de cristal luminosa na esquerda.
+        f(poly(rx - 8, ry - 18, rx + 2, ry - 20, rx + 4, ry - 2, rx - 6, ry), K.purple, { ink: 1.8 }),
+        f(poly(rx, ry - 22, rx + 10, ry - 20, rx + 8, ry - 2, rx - 2, ry - 4), K.gold, { ink: 1.8 }),
+        f(poly(rx + 8, ry - 18, rx + 18, ry - 14, rx + 12, ry + 2, rx + 2, ry - 2), K.purple, { ink: 1.8 }),
+        f(el(lx - 1, ly - 8, 10), "#a8d8f5"), f(el(lx - 4, ly - 11, 3.2), K.snow, { ink: 0, tint: 0.9 }),
+      ],
+      hat: [s(p(`M31 ${hy - 11} Q50 ${hy - 17} 69 ${hy - 11}`), 3, K.gold), f(el(50, hy - 14, 3.4), K.red, { ink: 1.4 })],
+    }),
+  }),
+  comerciante: () => folk("tiefling", {
+    skin: "#d2707a", cloth: "#286b7a", hair: HAIRS[1]!, pants: K.black, horn: K.black,
+    extra: ({ hy, top, hem, lx, ly, rx, ry }) => ({
+      body: [
+        f(poly(42, top + 2, 58, top + 2, 58, hem - 6, 42, hem - 6), K.gold, { tint: 0.72 }),
+        s(line(50, top + 4, 50, hem - 8), 2, "#286b7a"),
+      ],
+      front: [
+        // Argola dourada no chifre, balança de ouro na direita e caixinha de raridades na esquerda.
+        s(el(72, hy - 22, 4), 2.4, K.gold),
+        s(line(rx + 2, ry + 2, rx + 2, ry - 18), 2.6, K.gold),
+        s(line(rx - 9, ry - 16, rx + 13, ry - 16), 2.6, K.gold),
+        f(p(`M${rx - 13} ${ry - 8} Q${rx - 9} ${ry - 2} ${rx - 5} ${ry - 8} Z`), K.gold, { ink: 1.5 }),
+        f(p(`M${rx + 9} ${ry - 8} Q${rx + 13} ${ry - 2} ${rx + 17} ${ry - 8} Z`), K.gold, { ink: 1.5 }),
+        f(poly(lx - 10, ly - 10, lx + 8, ly - 10, lx + 8, ly + 4, lx - 10, ly + 4), K.wood, { ink: 2 }),
+        s(line(lx - 10, ly - 4, lx + 8, ly - 4), 2, K.gold),
+      ],
+    }),
+  }),
 };
 
 /* ---------- objetos ---------- */

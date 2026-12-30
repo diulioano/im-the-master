@@ -2,10 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
-import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "../../shared/srd";
+import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, monsterOf, raceOf } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
-import { topTexture } from "../board/textures";
+import { previewTexture } from "../board/textures";
 import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
 import { useTable } from "./ctx";
 
@@ -37,7 +37,7 @@ export function Tools({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: V
 }
 
 const Panel = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
-  <Paper seed={title.length + 100} className={`animate-drop-in pointer-events-auto flex max-h-full flex-col p-3.5 ${wide ? "w-[272px]" : "w-[232px]"}`}>
+  <Paper seed={title.length + 100} className={`animate-drop-in pointer-events-auto flex max-h-full flex-col p-3.5 ${wide ? "w-[310px]" : "w-[258px]"}`}>
     <div className="mb-2 flex items-center justify-between">
       <h2 className="text-2xl text-pen">{title}</h2>
       <button type="button" className="grid size-8 place-items-center text-pen hover:text-red" aria-label="Voltar a mover (Esc)" title="Voltar a mover (Esc)" onClick={onClose}>
@@ -117,15 +117,17 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
   if (verb === "terreno" && tool.kind === "terreno")
     return (
       <Panel title="Terreno" onClose={close}>
-        <div className="grid grid-cols-3 gap-1.5">
-          {TERRAIN_KEYS.map((t: Terrain) => (
-            <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ ...tool, terrain: t })} className={`flex flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
-              <span className="border border-pen-soft">
-                <Swatch size={42} source={() => topTexture(t, 1, 1)} />
-              </span>
-              <span className="text-center font-hand text-[0.78rem] leading-tight font-semibold text-pen">{t === "." ? "Apagar" : TERRAINS[t].name}</span>
-            </button>
-          ))}
+        <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            {TERRAIN_KEYS.map((t: Terrain) => (
+              <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ ...tool, terrain: t })} className={`flex min-w-0 flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+                <span className="border border-pen-soft">
+                  <Swatch size={42} source={() => previewTexture(t)} />
+                </span>
+                <span className="max-w-full break-words text-center font-hand text-[0.74rem] leading-tight font-semibold text-pen">{t === "." ? "Apagar" : TERRAINS[t].name}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />
         {undo}
@@ -201,11 +203,11 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
   const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const hit = (s: string) => norm(s).includes(norm(q.trim()));
   const same = (w: What) => JSON.stringify(placing?.what) === JSON.stringify(w);
-  const item = (key: string, name: string, note: string, what: What, art: ReactNode) => (
-    <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name })} className={`flex flex-col items-center justify-end border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+  const item = (key: string, label: string, note: string, what: What, art: ReactNode, placeName = label) => (
+    <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name: placeName })} className={`flex min-w-0 flex-col items-center justify-end overflow-hidden border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
       {art}
-      <span className="mt-1 text-center font-hand text-[0.8rem] leading-tight font-semibold text-pen">{name}</span>
-      {note && <span className="text-center text-[0.72rem] leading-tight text-graphite">{note}</span>}
+      <span className="mt-1 max-w-full break-words text-center font-hand text-[0.72rem] leading-tight font-semibold text-pen">{label}</span>
+      {note && <span className="max-w-full truncate text-center text-[0.7rem] leading-tight text-graphite">{note}</span>}
     </button>
   );
   const group = (title: string, items: ReactNode[]) =>
@@ -215,6 +217,7 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
         <div className="grid grid-cols-3 gap-1">{items}</div>
       </section>
     );
+  const roleOf = (name: string) => name.split(" ")[0] ?? name;
   return (
     <Panel title="Peças" onClose={onClose} wide>
       <input className="field field-sm" type="search" placeholder="Procurar" aria-label="Procurar peça" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -222,7 +225,7 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
       <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         {group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
         {group("Monstros", MONSTER_IDS.filter((m) => hit(MONSTERS[m].name)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} />)))}
-        {group("Gente", NPC_IDS.filter((n) => hit(NPCS[n])).map((n) => item(n, NPCS[n], "", { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} />)))}
+        {group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} />, NPCS[n])))}
         {group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} />)))}
       </div>
     </Panel>

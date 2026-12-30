@@ -7,7 +7,7 @@
  * ninguém. Terreno difícil fica com o mestre: o site não sabe o que atrapalha.
  */
 import type { Body, Field } from "./aim";
-import { FOG, METERS_PER_TILE, TERRAINS, cellOf, inside, xyOf } from "./map";
+import { FOG, METERS_PER_TILE, TERRAINS, cellOf, inside, isHazard, isWall, xyOf, type Terrain } from "./map";
 import { PROPS } from "./srd";
 
 export type Ground = Field & { revealed: string };
@@ -29,11 +29,14 @@ export function pathsFrom(m: Ground, who: Walker, all: readonly Walker[]): Paths
   const way = new Uint8Array(n);
   const high = (c: number): number => Number(m.height[c]);
   // Do morro ao lado daria para subir na parede. Só anda em cima dela quem já está lá.
-  const wall = (c: number): boolean => m.terrain[c] === "r" && high(c) >= TERRAINS.r.height;
+  const wall = (c: number): boolean => {
+    const t = m.terrain[c]!;
+    return isWall(t) && high(c) >= TERRAINS[t as Terrain].height;
+  };
   const climber = wall(cellOf(m, who.x, who.y));
   for (let c = 0; c < n; c++) {
-    // Ninguém entra na lava por causa de um clique. Quem quiser mesmo, arrasta a peça.
-    if (m.terrain[c] === FOG || m.terrain[c] === "." || m.terrain[c] === "l" || (hero && m.revealed[c] !== "1")) way[c] = SHUT;
+    // Ninguém entra em lava, ácido, chamas ou abismo por causa de um clique. Quem quiser mesmo, arrasta a peça.
+    if (m.terrain[c] === FOG || m.terrain[c] === "." || isHazard(m.terrain[c]!) || (hero && m.revealed[c] !== "1")) way[c] = SHUT;
     else if (wall(c) && !climber) way[c] = HARD;
   }
   const block = (b: Body, kind: number) => {

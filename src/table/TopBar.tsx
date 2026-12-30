@@ -256,7 +256,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "t", "p", "n", "s", "m", "a"];
+const FILLS: Terrain[] = [".", "g", "h", "t", "p", "d", "m", "c", "n", "s", "b", "a", "o", "u", "e", "j", "w"];
 
 function MapForm({ open, onClose, current }: { open: boolean; onClose: () => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run } = useTable();

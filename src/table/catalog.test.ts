@@ -81,6 +81,9 @@ describe("o que o mestre acha", () => {
     const put = all.flatMap((f) => (f.act?.do === "por" ? [f.act.what] : []));
     expect(put).toHaveLength(MONSTER_IDS.length + NPC_IDS.length + PROP_IDS.length);
     expect(first(GM, "urso")).toMatchObject({ name: "Urso-coruja", act: { do: "por", what: { kind: "monstro", monster: "urso" } } });
+    expect(first(GM, "tiefling")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
+    expect(first(GM, "draconato")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
+    expect(first(GM, "ferreiro")).toMatchObject({ name: "Ferreiro anão", act: { do: "por", what: { kind: "npc", npc: "ferreiro" } } });
   });
   it("sala, mapa e peça escondida", () => {
     expect(first(GM, "traidor")).toMatchObject({ act: { do: "sala", roomId: "r1" }, verb: "Cobrir" });

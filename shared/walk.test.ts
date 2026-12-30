@@ -68,6 +68,15 @@ describe("alcance a pé", () => {
     expect(stopsWithin(from({ ...m, doors: closedDoors(m, [door]) }, piece("a", 0, 0)), 30).size).toBe(1);
     expect(stopsWithin(from({ ...m, doors: closedDoors(m, [{ ...door, open: true }]) }, piece("a", 0, 0)), 30).size).toBe(4);
   });
+  it("tijolo bloqueia como parede, e ácido, chamas e abismo ninguém pisa num clique", () => {
+    const row = (terrain: string, height: string): Ground => ({ w: terrain.length, h: 1, terrain, height, revealed: "1".repeat(terrain.length) });
+    for (const [t, h] of [["k", "3"], ["v", "0"], ["f", "1"], ["x", "0"]] as const) {
+      const m = row(`p${t}p`, `1${h}1`);
+      expect(stopsWithin(from(m, piece("a", 0, 0)), 30).size, t).toBe(0);
+    }
+    const open = row("pdchbouejw", "1111001111");
+    expect(stopsWithin(from(open, piece("a", 0, 0)), 30).size).toBe(9);
+  });
 });
 
 describe("gente no caminho", () => {

@@ -439,15 +439,71 @@ export const monsterOf = (id: MonsterId): Monster => MONSTERS[id];
 /** Arco não bate de perto; o resto alcança 1,5 m se não disser outra coisa. */
 export const reachOf = (k: MonsterAttack): number => k.reach ?? (k.strike === "flecha" ? 0 : 1.5);
 
+/** Rótulo curto da raça para etiquetas e busca na gaveta de peças. */
+export const RACE_LABEL: Record<RaceId, string> = {
+  humano: "Humano",
+  anao: "Anão",
+  elfo: "Elfo",
+  halfling: "Halfling",
+  draconato: "Draconato",
+  gnomo: "Gnomo",
+  meioelfo: "Meio-elfo",
+  meioorc: "Meio-orc",
+  tiefling: "Tiefling",
+};
+
 /** NPCs e objetos que o mestre recorta para o mapa. */
 export const NPCS = {
   aldeao: "Aldeão",
   taverneira: "Taverneira",
   guarda: "Guarda",
   anciao: "Anciã",
+  mercador: "Mercador",
+  nobre: "Nobre",
+  ferreiro: "Ferreiro anão",
+  mineira: "Mineira anã",
+  sabio: "Sábio élfico",
+  batedora: "Batedora élfica",
+  cozinheiro: "Cozinheiro halfling",
+  mensageira: "Mensageira halfling",
+  capitao: "Capitão draconato",
+  sacerdotisa: "Sacerdotisa draconata",
+  engenhoqueiro: "Engenhoqueiro gnomo",
+  alquimista: "Alquimista gnoma",
+  menestrel: "Menestrel meio-elfo",
+  diplomata: "Diplomata meio-elfa",
+  estalajadeiro: "Estalajadeiro meio-orc",
+  capataz: "Capataz meio-orca",
+  cartomante: "Cartomante tiefling",
+  comerciante: "Comerciante tiefling",
 } as const;
 export type NpcId = keyof typeof NPCS;
 export const NPC_IDS = Object.keys(NPCS) as NpcId[];
+
+export const NPC_RACE: Record<NpcId, RaceId> = {
+  aldeao: "humano",
+  taverneira: "humano",
+  guarda: "humano",
+  anciao: "humano",
+  mercador: "humano",
+  nobre: "humano",
+  ferreiro: "anao",
+  mineira: "anao",
+  sabio: "elfo",
+  batedora: "elfo",
+  cozinheiro: "halfling",
+  mensageira: "halfling",
+  capitao: "draconato",
+  sacerdotisa: "draconato",
+  engenhoqueiro: "gnomo",
+  alquimista: "gnomo",
+  menestrel: "meioelfo",
+  diplomata: "meioelfo",
+  estalajadeiro: "meioorc",
+  capataz: "meioorc",
+  cartomante: "tiefling",
+  comerciante: "tiefling",
+};
 
 export const PROPS = {
   pinheiro: "Pinheiro",

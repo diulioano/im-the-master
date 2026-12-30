@@ -3,18 +3,48 @@
 export const TERRAINS = {
   ".": { id: "vazio", name: "Vazio", height: 0 },
   g: { id: "grama", name: "Grama", height: 1 },
+  h: { id: "mato", name: "Mato alto", height: 1 },
   t: { id: "terra", name: "Terra", height: 1 },
   p: { id: "piso", name: "Piso de pedra", height: 1 },
+  d: { id: "calcada", name: "Calçamento", height: 1 },
   r: { id: "parede", name: "Parede", height: 3 },
+  k: { id: "tijolo", name: "Tijolo", height: 3 },
   m: { id: "madeira", name: "Madeira", height: 1 },
+  c: { id: "tapete", name: "Tapete", height: 1 },
   a: { id: "agua", name: "Água", height: 0 },
+  o: { id: "correnteza", name: "Correnteza", height: 0 },
+  b: { id: "pantano", name: "Pântano", height: 0 },
   n: { id: "neve", name: "Neve", height: 1 },
   i: { id: "gelo", name: "Gelo", height: 0 },
   s: { id: "areia", name: "Areia", height: 1 },
   l: { id: "lava", name: "Lava", height: 0 },
+  f: { id: "fogo", name: "Chamas", height: 1 },
+  v: { id: "acido", name: "Ácido", height: 0 },
+  u: { id: "subterraneo", name: "Subterrâneo", height: 1 },
+  e: { id: "arcano", name: "Piso arcano", height: 1 },
+  j: { id: "cristal", name: "Cristal", height: 1 },
+  w: { id: "nuvem", name: "Nuvens", height: 1 },
+  x: { id: "abismo", name: "Abismo", height: 0 },
 } as const;
 export type Terrain = keyof typeof TERRAINS;
 export const TERRAIN_KEYS = Object.keys(TERRAINS) as Terrain[];
+
+/** Paredes inteiras: bloqueiam o passo, o alcance pintado e o posicionamento automático. */
+const WALLS = new Set<string>(["r", "k"]);
+export const isWall = (t: string): boolean => WALLS.has(t);
+
+/** Perigos que ninguém pisa por engano num clique (quem quiser mesmo, arrasta a peça). */
+const HAZARDS = new Set<string>(["l", "v", "f", "x"]);
+export const isHazard = (t: string): boolean => HAZARDS.has(t);
+
+/** Terrenos vivos que ganham traços animados no tabuleiro (respeitando o modo calmo). */
+export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x"];
+const ANIMATED = new Set<string>(ANIMATED_TERRAINS);
+export const isAnimatedTerrain = (t: string): t is Terrain => ANIMATED.has(t);
+
+/** Líquidos que escorrem como cachoeira ou cascata quando erguidos acima do vizinho. */
+const FLOWING = new Set<string>(["a", "o", "l", "v"]);
+export const isFlowingSide = (t: string): t is Terrain => FLOWING.has(t);
 
 export const MAX_SIDE = 60;
 export const MIN_SIDE = 6;
