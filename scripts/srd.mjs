@@ -126,6 +126,54 @@ for (const [source, target] of Object.entries(FILES)) {
   );
 }
 
+/** As magias no formato que a ficha usa: só o que ela mostra e rola. Ver shared/spells.ts. */
+function grimoire({ magias, subclasses }) {
+  const CLS = { barbarian: "barbaro", bard: "bardo", warlock: "bruxo", cleric: "clerigo", druid: "druida", sorcerer: "feiticeiro", fighter: "guerreiro", rogue: "ladino", wizard: "mago", monk: "monge", paladin: "paladino", ranger: "patrulheiro" };
+  const ABILITY = { str: "for", dex: "des", con: "con", int: "int", wis: "sab", cha: "car" };
+  const SHAPE = { sphere: "circulo", cylinder: "circulo", cube: "circulo", cone: "cone", line: "linha" };
+  // Vida e Devoção vêm sempre preparadas; o Ínfero só aumenta a lista do bruxo. Os círculos da Terra dependem do terreno.
+  const granted = (index) => {
+    const out = {};
+    for (const sub of subclasses.filter((x) => ["life", "devotion", "fiend"].includes(x.index))) {
+      const g = sub.spells.find((x) => x.spell.index === index);
+      if (g) out[CLS[sub.class.index]] = Number(g.prerequisites[0].index.split("-")[1]);
+    }
+    return out;
+  };
+  return magias
+    .map((s) => {
+      // Numa Coluna de chamas, "4d6 OR 5d6" é a escolha de qual metade sobe; a ficha usa a primeira.
+      const first = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [k, v.split(" OR ")[0]]));
+      const damage = (s.damage ?? []).filter((d) => d.damage_at_slot_level || d.damage_at_character_level);
+      const area = s.area_of_effect;
+      // O mapa mede o raio, e o cubo é dado pelo lado.
+      const size = area && (area.type === "cube" ? Math.max(1.5, area.size / 2) : area.size);
+      const gift = granted(s.index);
+      return {
+        id: s.index,
+        name: s.name,
+        en: s.name_en,
+        level: s.level,
+        school: s.school.name,
+        classes: s.classes.map((c) => CLS[c.index]),
+        ...(Object.keys(gift).length ? { granted: gift } : {}),
+        time: s.casting_time,
+        range: s.range,
+        duration: s.duration,
+        components: s.components.join(", ") + (s.material ? ` (${s.material.replace(/\.$/, "")})` : ""),
+        ...(s.concentration ? { concentration: true } : {}),
+        ...(s.ritual ? { ritual: true } : {}),
+        text: [...s.desc, ...(s.higher_level ?? [])],
+        ...(s.attack_type ? { attack: true } : {}),
+        ...(s.dc ? { save: ABILITY[s.dc.dc_type.index] } : {}),
+        ...(area && size <= 36 ? { area: { shape: SHAPE[area.type], size } } : {}),
+        ...(damage.length ? { damage: damage.map((d) => (d.damage_at_character_level ? { byLevel: first(d.damage_at_character_level) } : { bySlot: first(d.damage_at_slot_level) })) } : {}),
+        ...(s.heal_at_slot_level ? { heal: s.heal_at_slot_level } : {}),
+      };
+    })
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
+}
+
 const at = process.argv.indexOf("--faltam");
 if (at > 0) {
   await writeFile(process.argv[at + 1], JSON.stringify([...missing.values()]));
@@ -134,5 +182,6 @@ if (at > 0) {
   if (missing.size) throw new Error(`${missing.size} trechos sem tradução. Rode com --faltam para ver quais.`);
   await mkdir(new URL("public/srd/", root), { recursive: true });
   for (const [name, items] of Object.entries(built)) await writeFile(new URL(`public/srd/${name}.json`, root), `${JSON.stringify(items)}\n`);
-  console.log(`${Object.keys(built).length} arquivos em public/srd/`);
+  await writeFile(new URL("shared/spells.gen.json", root), `${JSON.stringify(grimoire(built))}\n`);
+  console.log(`${Object.keys(built).length} arquivos em public/srd/ e shared/spells.gen.json`);
 }

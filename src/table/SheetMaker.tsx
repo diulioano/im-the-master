@@ -65,10 +65,10 @@ function Maker({ onClose, sheet, from, startColor, onBring }: MakerProps) {
   /** Classe nova traz a distribuição, as perícias e o equipamento dela. Numa ficha trazida, só a classe muda. */
   const pickClass = (id: ClassId) => {
     if (id === c.cls) return;
-    if (from) return set({ cls: id, subclass: undefined });
+    if (from) return set({ cls: id, subclass: undefined, spells: undefined });
     const { base, freeBonus, skills, expertise, armor, shield, weapons } = draftCharacter("", c.race, id, c.color, c.level);
     setChosen(false);
-    set({ cls: id, base, freeBonus, skills, expertise, armor, shield, weapons, subclass: undefined, fixed: undefined });
+    set({ cls: id, base, freeBonus, skills, expertise, armor, shield, weapons, subclass: undefined, fixed: undefined, spells: undefined });
   };
   const pickLevel = (level: number) => {
     const next = { ...c, level };

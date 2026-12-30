@@ -95,7 +95,7 @@ const FarSwitch = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => 
 
 const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
 
-/** O site não tem lista de magias: quem conjura diz os dados e o que ela pega. */
+/** Para a magia que não está na ficha: quem conjura diz os dados e o que ela pega. */
 export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: number }) {
   const { attack } = useTable();
   const [open, setOpen] = useState(false);

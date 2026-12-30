@@ -9,11 +9,12 @@ import { formatMeters } from "../../shared/map";
 import { SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
-import { Btn, Cutout, InkIcon } from "../ui/kit";
+import { Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
-import { Attacks, SpellForm } from "./Attacks";
+import { Attacks } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { Resources } from "./Rest";
+import { Spells } from "./Spells";
 import { sheetRows } from "./hand";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
@@ -166,7 +167,7 @@ export function HpBlock({ hp, maxHp, temp = 0, onDelta }: { hp: number; maxHp: n
 }
 
 export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode; footer?: ReactNode }) {
-  const { view, run, roll, attack, gm, writeTo } = useTable();
+  const { view, run, roll, gm, writeTo } = useTable();
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
@@ -259,17 +260,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         tokenId={tokenId}
         rows={sheetRows(d, tokenId)}
       />
-      {d.spell && (
-        <>
-          <p className="mt-2 flex flex-wrap items-center gap-2">
-            Magia ({ABILITY_NAME[d.spell.ability]}): CD <strong>{d.spell.dc}</strong>
-            <Btn small disabled={!canRoll} onClick={() => attack({ ...(tokenId ? { tokenId } : {}), name: "magia", strike: "magia", hit: d.spell!.attack, damage: "" }, "golpe")}>
-              ataque {signed(d.spell.attack)}
-            </Btn>
-          </p>
-          {canRoll && <SpellForm tokenId={tokenId} dc={d.spell.dc} />}
-        </>
-      )}
+      <Spells sheet={sheet} canRoll={canRoll} mine={mine} tokenId={tokenId} />
       <Resources sheet={sheet} canUse={canRoll} onRoll={canRoll ? go : undefined} />
 
       <Title part="Perícias">Perícias</Title>
@@ -371,7 +362,7 @@ function Notes({ value, readOnly, onSave }: { value: string; readOnly: boolean; 
         className="block min-h-40 w-full resize-y border-[1.6px] border-pen bg-paper bg-[linear-gradient(transparent_calc(100%-1px),var(--color-grid)_1px)] bg-[size:100%_1.75rem] bg-local px-3 leading-7"
         maxLength={4000}
         readOnly={readOnly}
-        placeholder="Magias, itens, segredos, dívidas…"
+        placeholder="Itens, segredos, dívidas…"
         {...draft}
       />
     </label>

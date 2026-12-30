@@ -65,7 +65,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("magia"),
       text: (
         <>
-          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
+          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quem conjura escolhe, lê e rola em <On>Magias</On>. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
         </>
       ),
     },

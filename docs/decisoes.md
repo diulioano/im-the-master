@@ -205,6 +205,8 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 |---|---|---|
 | Consultar a dnd5eapi.co durante o jogo | Texto em inglês, e a ficha para de abrir se o serviço cair | `scripts/classes.mjs` lê a base dela uma vez e grava `shared/classes.gen.ts`. O texto em português é nosso, em `shared/classes.text.ts` |
 | Onde guardar o SRD inteiro traduzido | No D1, toda correção de texto viraria migração | Arquivos em `public/srd/`, gerados por `scripts/srd.mjs` de um commit fixo da base. Quem precisar de um assunto baixa só o arquivo dele |
+| Magias na ficha | 400 kB de texto para quem nunca conjura | `shared/spells.gen.json` só desce ao abrir a ficha de um conjurador. A ficha guarda os ids |
+| Lançar e gastar num clique só | Desistir da mira deixaria o espaço gasto | Rolar e "Gastar" são botões separados |
 | Subclasse fora do SRD | Não podemos trazer as regras | Guarda o nome, tira as características da subclasse do SRD e avisa para anotar |
 | Importar e salvar direto | Leitura errada vira ficha errada sem ninguém ver | Abre o montador preenchido, com a lista do que conferir. Nada é salvo antes |
 | PV e CA diferentes da conta do site | Recalcular apaga PV rolados e item mágico | Vale o número da ficha, em `fixed`, e a tela diz quanto a conta daria |
