@@ -294,7 +294,7 @@ function Join({ tokens, className = "" }: { tokens: TokenView[]; className?: str
 
 /** Nada selecionado: a planta, quem está em cada sala e o começo de um combate. */
 function Overview() {
-  const { view, run, setTool, tool, select, toggleRoom, askTrial } = useTable();
+  const { view, run, setTool, tool, select, toggleRoom, askTrial, askRest } = useTable();
   const { map } = view;
   const { present, ready, start } = useStart();
   const box = useRef<HTMLDivElement>(null);
@@ -387,6 +387,17 @@ function Overview() {
         <Dices size={17} strokeWidth={2.4} /> Pedir teste
       </Btn>
       <p className="mt-2 text-sm text-graphite">Cada jogador recebe um botão para rolar, e os números chegam juntos para você.</p>
+
+      <h2 className="mt-6 mb-1 text-[1.6rem] text-pen">Descanso</h2>
+      <div className="flex flex-wrap gap-2">
+        <Btn small onClick={() => askRest("curto")}>
+          Curto
+        </Btn>
+        <Btn small onClick={() => askRest("longo")}>
+          Longo
+        </Btn>
+      </div>
+      <p className="mt-2 text-sm text-graphite">Devolve espaços de magia e poderes a quem descansou. O longo também enche os PV.</p>
 
       <ClockShelf />
       <p className="mt-5 text-sm text-graphite">Clique numa peça para ver vida, ataques e condições. Com Shift, junte várias.</p>

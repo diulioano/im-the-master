@@ -127,6 +127,24 @@ O que não vaza:
 
 Como foi feito: `shared/light.ts` calcula uma letra por quadrado para cada pessoa (claro, penumbra, só visão no escuro, breu), no servidor, e a visão já sai filtrada. `shared/trial.ts` guarda o pedido de teste e as resistências dos monstros; `shared/recap.ts` monta o resumo.
 
+## Gastos e descanso
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Usar o poder desconta sozinho | O site não sabe quando a pessoa usou ki ou que círculo gastou | A pessoa marca a bolinha. Vale o que está marcado |
+| Guardar o gasto junto da ficha | O formulário aberto antes do golpe apagaria o que foi gasto depois | Fica fora de `data`, como os testes contra a morte. O comando soma ou tira; não grava um número pronto |
+| Jogador descansa quando quiser | Cada um num horário, e ninguém sabe se a noite passou | O descanso é do mestre e vale para quem ele marcar. O jogador pode acertar as próprias bolinhas |
+| Dados de vida rolam sozinhos no descanso curto | Gastar é escolha de cada um | Cada jogador recebe um botão, um dado por clique. Também dá pela ficha, fora do combate |
+| Descansar no meio do combate | Um clique errado enche os PV de todos | Recusado até o combate encerrar |
+| Descanso longo no lugar do curto | Não tem como refazer a conta à mão | Desfazer devolve PV, temporários e gastos, mesmo que alguém já tenha levado dano depois |
+| Quem rolou mal o dado de vida | Desfaria até sair um número bom | Só o mestre desfaz, e o dado volta junto |
+| Quem está a 0 PV | Pela regra, descanso longo pede 1 PV | Vem desmarcado, e o mestre pode incluir. Quem morreu não descansa |
+| Recuperação arcana e natural | O site escolheria os espaços pela pessoa | O papel diz quanto pode; a pessoa devolve as bolinhas e marca o uso |
+
+Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso longo voltam os PV, todos os espaços e metade dos dados de vida, no mínimo um. No curto voltam a magia de pacto, ki, surto de ação, retomar o fôlego, canalizar divindade, forma selvagem, sopro do draconato e, a partir do nível 5, a inspiração do bardo.
+
+`shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
+
 ## Fichas: classes, importador e folheto
 
 | Dúvida | Risco | Ficou |

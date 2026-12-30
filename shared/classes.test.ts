@@ -44,9 +44,9 @@ describe("tabelas das classes", () => {
   });
 
   test("contadores", () => {
-    expect(countersOf({ cls: "ladino", level: 5 })).toContainEqual({ label: "Ataque furtivo", value: "3d6" });
-    expect(countersOf({ cls: "barbaro", level: 20 })).toContainEqual({ label: "Fúrias por dia", value: "sem limite" });
-    expect(countersOf({ cls: "paladino", level: 4 })).toContainEqual({ label: "Cura pelas mãos", value: "20 PV por dia" });
+    expect(countersOf({ cls: "ladino", level: 5 })).toContainEqual({ id: "furtivo", label: "Ataque furtivo", value: "3d6" });
+    expect(countersOf({ cls: "barbaro", level: 20 })).toContainEqual({ id: "furias", label: "Fúrias por dia", value: "sem limite" });
+    expect(countersOf({ cls: "paladino", level: 4 })).toContainEqual({ id: "maos", label: "Cura pelas mãos", value: "20 PV por dia" });
   });
 
   test("subclasse de fora do SRD só tira o que era da subclasse", () => {

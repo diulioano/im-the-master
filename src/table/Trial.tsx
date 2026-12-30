@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { signed } from "../../shared/dice";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS } from "../../shared/srd";
 import { sheetMod, type TrialWhat } from "../../shared/trial";
-import type { TrialView } from "../../shared/view";
+import type { SheetView, TrialView } from "../../shared/view";
 import { Btn, Cutout, Dialog, Paper } from "../ui/kit";
 import { play } from "../ui/sound";
 import { CloseX } from "./Notices";
@@ -20,10 +20,40 @@ export function AskTrial({ open, onClose, preset }: { open: boolean; onClose: ()
   );
 }
 
-function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void }) {
-  const { view, run } = useTable();
+/** Fichas de quem joga, mais as que vieram marcadas. Sem ninguém à mesa, todas. */
+export function useSeated(preset: string[] | null = null): SheetView[] {
+  const { view } = useTable();
   const seated = view.sheets.filter((s) => view.table.members.some((m) => m.userId === s.ownerId && m.role === "jogador"));
-  const people = seated.length ? view.sheets.filter((s) => seated.includes(s) || preset?.includes(s.id)) : view.sheets;
+  return seated.length ? view.sheets.filter((s) => seated.includes(s) || preset?.includes(s.id)) : view.sheets;
+}
+
+export function Seats({ label, people, who, setWho, note }: { label: string; people: SheetView[]; who: string[]; setWho: (ids: string[]) => void; note?: (s: SheetView) => string }) {
+  return (
+    <fieldset>
+      <legend className="label mb-1.5">{label}</legend>
+      {people.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {people.map((s) => {
+            const on = who.includes(s.id);
+            return (
+              <button key={s.id} type="button" aria-pressed={on} onClick={() => setWho(on ? who.filter((id) => id !== s.id) : [...who, s.id])} className={`flex w-[76px] flex-col items-center border-[1.6px] px-1 pt-1.5 pb-1 ${on ? "border-pen bg-marker" : "border-grid opacity-70 hover:opacity-100"}`}>
+                <Cutout of={s.data} h={46} maxW={58} />
+                <span className="w-full truncate text-center text-sm font-semibold">{s.data.name}</span>
+                {note && <span className="text-xs tabular-nums">{note(s)}</span>}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-graphite">Ninguém tem personagem ainda.</p>
+      )}
+    </fieldset>
+  );
+}
+
+function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void }) {
+  const { run } = useTable();
+  const people = useSeated(preset);
   const [what, setWhat] = useState<TrialWhat>({ kind: "pericia", skill: "percepcao" });
   const [who, setWho] = useState<string[]>(() => preset ?? people.map((s) => s.id));
   const [dc, setDc] = useState("");
@@ -53,24 +83,7 @@ function Ask({ preset, onClose }: { preset: string[] | null; onClose: () => void
         <legend className="label mb-1.5">Só o atributo</legend>
         <div className="flex flex-wrap gap-1">{ABILITIES.map((a) => chip({ kind: "atributo", ability: a }, ABILITY_NAME[a]))}</div>
       </fieldset>
-      <fieldset>
-        <legend className="label mb-1.5">Quem rola</legend>
-        {people.length ? (
-          <div className="flex flex-wrap gap-1.5">
-            {people.map((s) => {
-              const on = who.includes(s.id);
-              return (
-                <button key={s.id} type="button" aria-pressed={on} onClick={() => setWho(on ? who.filter((id) => id !== s.id) : [...who, s.id])} className={`flex w-[76px] flex-col items-center border-[1.6px] px-1 pt-1.5 pb-1 ${on ? "border-pen bg-marker" : "border-grid opacity-70 hover:opacity-100"}`}>
-                  <Cutout of={s.data} h={46} maxW={58} />
-                  <span className="w-full truncate text-center text-sm font-semibold">{s.data.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-graphite">Ninguém tem personagem ainda.</p>
-        )}
-      </fieldset>
+      <Seats label="Quem rola" people={people} who={who} setWho={setWho} />
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
         <label className="w-24">
           <span className="label">CD</span>

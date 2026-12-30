@@ -83,14 +83,14 @@ const COUNTER: Record<string, (n: number) => [label: string, value: string]> = {
   aura: (n) => ["Aura", `${(n / 10) * 3} m`],
 };
 /** Os contadores da classe: fúrias, ki, dados de furtivo… */
-export function countersOf(c: Who): { label: string; value: string }[] {
+export function countersOf(c: Who): { id: string; label: string; value: string }[] {
   const out = Object.keys(CLASS_TABLES[c.cls].counters).flatMap((name) => {
     const n = counterOf(c.cls, name, c.level);
     const show = COUNTER[name];
     if (!n || !show) return [];
     const [label, value] = show(n);
-    return [{ label, value }];
+    return [{ id: name, label, value }];
   });
-  if (c.cls === "paladino") out.unshift({ label: "Cura pelas mãos", value: `${5 * c.level} PV por dia` });
+  if (c.cls === "paladino") out.unshift({ id: "maos", label: "Cura pelas mãos", value: `${5 * c.level} PV por dia` });
   return out;
 }

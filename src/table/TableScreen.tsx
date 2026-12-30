@@ -4,6 +4,7 @@ import { PENCILS, derive } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
 import { cellsToCover, roomRevealed, type Room } from "../../shared/map";
+import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
 import type { LogView, SheetView, Signal, TokenView, View } from "../../shared/view";
@@ -29,6 +30,7 @@ import { SheetMaker } from "./SheetMaker";
 import { HandsUp, LooseStickers, useStickers } from "./Stickers";
 import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
+import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { Varal, hungPlayers } from "./Turn";
 import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
@@ -106,6 +108,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [letterTo, setLetterTo] = useState("");
   const [asking, setAsking] = useState<{ preset: string[] | null } | null>(null);
   const [recapping, setRecapping] = useState(false);
+  const [askingRest, setAskingRest] = useState<Rest | null>(null);
   const stickers = useStickers(client);
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
@@ -146,9 +149,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const lastHp = useRef<LogView[]>([]);
   const run = useCallback(
     async (cmd: Command) => {
-      const hp = cmd.t === "pv" || cmd.t === "ficha.pv";
+      const hp = cmd.t === "pv" || cmd.t === "ficha.pv" || cmd.t === "descanso";
       // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
-      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "porta")) setColumn(false);
+      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
       const error = await client.send(cmd);
       if (error) say(error);
@@ -323,9 +326,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     () =>
       client.onLog((lines) => {
         board.current?.play(lines);
-        const hp = lines.filter((l) => l.delta && l.tokenId);
+        const hp = lines.filter((l) => (l.delta && l.tokenId) || l.kind === "descanso");
         if (hp.length) lastHp.current = hp;
-        if (lines.some((l) => l.note?.to === client.snapshot().view?.you.userId)) play("bilhete");
+        const now = client.snapshot().view;
+        if (lines.some((l) => l.note?.to === now?.you.userId)) play("bilhete");
+        if (!master && lines.some((l) => l.kind === "descanso" && now?.sheets.some((s) => s.ownerId === now.you.userId && s.data.name === l.who))) play("bilhete");
         const dice = lines.flatMap((l) => l.roll?.dice ?? []).length;
         if (dice && !document.hidden) {
           play("dados", { dice });
@@ -643,6 +648,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   }, []);
 
   const askTrial = (sheetIds?: string[]) => setAsking({ preset: sheetIds ?? null });
+  const askRest = setAskingRest;
   const bell = useTrialBell();
   const called = !master && view.trial !== null;
   useEffect(() => bell(view.trial, called), [view.trial?.id, called]);
@@ -653,7 +659,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, runAll, help };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -671,6 +677,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const recent = harm.filter((l) => view.undo.includes(l.id));
   const undoSlip = recent.length > 0 && !aiming && <HpUndo key={recent[0]!.id} lines={recent} onDone={() => setHarm([])} />;
   const hidden = over && column;
+  const restCalls = !aiming && <RestCalls onSheet={() => (setColumn(true), setTab("um"))} />;
   useLayoutEffect(() => {
     if (balloon.current) balloon.current.dataset.token = (target ?? doorway)?.id ?? "";
     board.current?.redraw();
@@ -731,6 +738,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               )}
               {!aiming && !peek && <DeathCall />}
               {!aiming && !hidden && <TrialCall />}
+              {!hidden && restCalls}
               {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
               {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
               {!hidden && undoSlip}
@@ -804,10 +812,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {hidden && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4">
             <TrialCall />
+            {restCalls}
             {undoSlip}
           </div>
         )}
         <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} onClose={() => setAsking(null)} />
+        <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />
 

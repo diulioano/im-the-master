@@ -10,6 +10,7 @@ import type { Death } from "./life";
 import { isLamp, isLit, shadeFor, type Shade } from "./light";
 import { FOG, cellOf, inside, type Room } from "./map";
 import type { Recap } from "./recap";
+import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterId } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
@@ -42,7 +43,7 @@ export type TokenView = {
   maxHp?: number;
 };
 export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
-export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character } | { full: false; data: CharacterSummary });
+export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
 export type TurnView = { round: number; order: { tokenId: string; init: number }[]; /** null = é a vez de alguém que você não vê. */ current: string | null };
 
 /** O mestre recebe todos; quem joga, só o que falta rolar com as próprias fichas. */
@@ -131,7 +132,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   const sheets = Object.values(state.sheets).map((s): SheetView => {
     const death = deathOf(s);
     const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa", ...(death ? { death } : {}) };
-    return gm || s.ownerId === userId || state.table.openSheets ? { ...head, full: true, data: s.data } : { ...head, full: false, data: summaryOf(s.data) };
+    return gm || s.ownerId === userId || state.table.openSheets ? { ...head, full: true, data: s.data, ...(s.spent ? { spent: s.spent } : {}) } : { ...head, full: false, data: summaryOf(s.data) };
   });
 
   let turn: TurnView | null = null;

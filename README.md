@@ -74,7 +74,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
 | ? | Abre o folheto de como usar a mesa |
-| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano ou cura |
+| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano, cura ou descanso |
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
@@ -103,6 +103,8 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Figurinhas e "Quero falar":** no botão da carinha. A figurinha cola por uns segundos no papel da pessoa, no varal. "Quero falar" levanta a mão até o mestre passar a palavra.
 - **Relógio de perigo:** no caderno do mestre, sem nada selecionado. Um círculo de 4, 6 ou 8 fatias, à vista de todos ou só do mestre, que avança um pedaço por clique.
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
+- **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
+- **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.

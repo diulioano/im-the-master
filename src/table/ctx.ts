@@ -1,6 +1,7 @@
 /** O que todas as partes da mesa compartilham. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Advantage } from "../../shared/dice";
+import type { Rest } from "../../shared/rest";
 import type { Command } from "../../shared/room";
 import type { Ability, Area, Strike } from "../../shared/srd";
 import type { LogView, StickerId, TokenView, View } from "../../shared/view";
@@ -62,6 +63,7 @@ export type TableCtx = {
   stickers: Readonly<Record<string, { id: StickerId; key: number }>>;
   /** Abre o pedido de teste; com fichas, já marcadas. */
   askTrial: (sheetIds?: string[]) => void;
+  askRest: (rest: Rest) => void;
   setLetterTo: (userId: string) => void;
   /** Vários comandos de vida que voltam num Desfazer só. */
   runAll: (cmds: Command[]) => Promise<void>;

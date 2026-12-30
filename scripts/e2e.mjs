@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, reforço no
- * combate, resumo, cair e voltar.
+ * combate, gastos e descanso, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -250,6 +250,23 @@ await settle();
 assert.deepEqual([g.view.turn.round, g.view.turn.current, g.view.turn.order.length], [round, playing, 3], "reforço entra sem mexer na rodada nem na vez");
 await g.send({ t: "iniciativa.encerrar" });
 console.log("ok  reforço no combate");
+
+const own = () => p.view.sheets.find((s) => s.ownerId === p.view.you.userId);
+const full = own().data.hp;
+await p.send({ t: "gasto", sheetId: own().id, pool: "vida", by: 1 });
+await g.send({ t: "ficha.pv", sheetId: own().id, delta: -1 });
+await settle();
+assert.deepEqual([own().spent, own().data.hp], [{ vida: 1 }, full - 1]);
+assert.equal((await p.send({ t: "descanso", rest: "longo", sheetIds: [own().id] })).t, "erro", "quem chama o descanso é o mestre");
+await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });
+await settle();
+assert.deepEqual([own().spent, own().data.hp], [undefined, full]);
+const slept = g.log.findLast((e) => e.kind === "descanso");
+await g.send({ t: "pv.desfazer", ids: [slept.id] });
+await settle();
+assert.deepEqual([own().spent, own().data.hp], [{ vida: 1 }, full - 1], "desfazer o descanso devolve o gasto");
+await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });
+console.log("ok  gastos e descanso");
 
 await g.send({ t: "sessao.abrir" });
 await g.send({ t: "narrar", text: "A ponte range." });

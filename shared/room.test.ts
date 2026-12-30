@@ -445,7 +445,7 @@ describe("olha aqui", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao"]);
+  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -461,6 +461,7 @@ describe("permissões", () => {
       { t: "luz", mapId: m, cells: [1], dark: true }, { t: "tocha", tokenId: pcOf(TEO).id, lit: true }, { t: "iniciativa.entrar", tokenIds: [t] },
       { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id] }, { t: "teste.rolar", sheetId: sheetOf(TEO).id }, { t: "teste.encerrar" },
       { t: "mao", up: true }, { t: "relogio.criar", name: "x", size: 4 }, { t: "relogio.editar", clockId: "x", filled: 1 }, { t: "relogio.apagar", clockId: "x" }, { t: "resumo.salvar", text: "x" },
+      { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
     ];
   };
 
@@ -534,6 +535,10 @@ describe("transmissão e gravação", () => {
       [LIA, { t: "mao", up: true }],
       [GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 6 }],
       [GM, { t: "iniciativa.entrar", tokenIds: [foe("Anciã").id] }],
+      [LIA, { t: "gasto", sheetId: sheetOf(LIA).id, pool: "e1", by: 2 }],
+      [GM, { t: "iniciativa.encerrar" }],
+      [LIA, { t: "vida.rolar", sheetId: sheetOf(LIA).id }],
+      [GM, { t: "descanso", rest: "longo", sheetIds: [sheetOf(LIA).id, sheetOf(TEO).id] }],
       [GM, { t: "sessao.encerrar" }],
       [GM, { t: "resumo.salvar", text: "O gelo cedeu." }],
       [GM, { t: "sessao.abrir" }],

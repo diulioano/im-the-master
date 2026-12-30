@@ -30,11 +30,13 @@ function Slip({ seed, ms, onDone, children }: { seed: number; ms?: number; onDon
 export function HpUndo({ lines, onDone }: { lines: LogView[]; onDone: () => void }) {
   const { undoHp } = useTable();
   const [one] = lines;
-  const n = Math.abs(one!.delta!);
+  const n = Math.abs(one!.delta ?? 0);
   return (
     <Slip seed={(n % 40) + 3} ms={10_000} onDone={onDone}>
       <span>
-        {lines.length === 1 ? (
+        {lines.length > 1 && one!.kind === "descanso" ? (
+          `${lines.length} personagens: ${one!.text.includes("longo") ? "descanso longo" : "descanso curto"}.`
+        ) : lines.length === 1 ? (
           <>
             <strong className="text-pen">{one!.who}</strong> {one!.text}
           </>
