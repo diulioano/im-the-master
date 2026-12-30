@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, Eye, Grid3x3, Lock, LockOpen, Maximize, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, Eye, Grid3x3, Lock, LockOpen, Maximize, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { Board } from "../board/board";
 import { Btn, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
+import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { useTable } from "./ctx";
 
 /** Botão que abre um papel embaixo. Fecha com Esc, com clique fora ou ao escolher. */
@@ -49,8 +50,9 @@ type Props = {
 };
 
 export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
-  const { view, gm, run, online, say } = useTable();
+  const { view, gm, run, online, say, writeTo } = useTable();
   const calm = useCalm();
+  const volume = useVolume();
   const [making, setMaking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
@@ -103,6 +105,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
                         {online.includes(m.userId) ? "" : " (fora agora)"}
                       </span>
                     </span>
+                    {gm && m.role === "jogador" && (
+                      <button type="button" className="link text-sm" onClick={() => (close(), writeTo(m.userId))}>
+                        Bilhete
+                      </button>
+                    )}
                     {gm && kick && m.role === "jogador" && (
                       <button type="button" className="link text-sm" onClick={() => void kick(m.userId).then((e) => say(e ?? `${m.name} saiu da mesa. A ficha ficou com você.`))}>
                         Tirar
@@ -115,6 +122,13 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
                 <input type="checkbox" className="size-4 accent-pen" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
                 Animações neste aparelho
               </label>
+              <div className="-mt-2 flex flex-wrap items-center gap-x-3">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-pen" checked={volume > 0} onChange={(e) => (setSound(e.target.checked), setTimeout(() => play("vez"), 120))} />
+                  Sons neste aparelho
+                </label>
+                {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
+              </div>
               <p className="text-xs leading-snug text-graphite">{SRD_ATTRIBUTION}</p>
             </div>
           )}
@@ -260,7 +274,8 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
 }
 
 /** Câmera: 2D ou perspectiva, girar e enquadrar. */
-export function ViewTools({ board, flat, setFlat, peek, setPeek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; peek: boolean; setPeek?: ((on: boolean) => void) | undefined }) {
+type ViewToolsProps = { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void };
+export function ViewTools({ board, flat, setFlat, peek, setPeek, pointing, setPointing }: ViewToolsProps) {
   return (
     <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
       {setPeek && (
@@ -268,11 +283,14 @@ export function ViewTools({ board, flat, setFlat, peek, setPeek }: { board: () =
           <Eye size={17} strokeWidth={2.5} /> <span className="max-[1180px]:sr-only">Ver como jogador</span>
         </Btn>
       )}
+      <Btn small aria-pressed={pointing} onClick={() => setPointing(!pointing)} title="Mostrar um lugar do mapa para todo mundo. Também dá para segurar o clique no lugar, ou apertar O.">
+        <Pointer size={17} strokeWidth={2.5} /> <span className="max-[1180px]:sr-only">Olha aqui</span>
+      </Btn>
       <Btn small onClick={() => setFlat(!flat)} title="Trocar a vista (C)">
         {flat ? <Box size={17} strokeWidth={2.4} /> : <Grid3x3 size={17} strokeWidth={2.4} />}
-        <span className="max-sm:sr-only">{flat ? "Ver em pé" : "Ver de cima"}</span>
+        <span className="max-[1180px]:sr-only">{flat ? "Ver em pé" : "Ver de cima"}</span>
       </Btn>
-      <Btn small icon onClick={() => board()?.rotate(-1)} title="Girar (Q)" aria-label="Girar para a esquerda">
+      <Btn small icon className="max-sm:hidden" onClick={() => board()?.rotate(-1)} title="Girar (Q)" aria-label="Girar para a esquerda">
         <RotateCcw size={17} strokeWidth={2.6} />
       </Btn>
       <Btn small icon onClick={() => board()?.rotate(1)} title="Girar (E)" aria-label="Girar para a direita">

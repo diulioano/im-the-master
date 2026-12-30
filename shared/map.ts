@@ -84,6 +84,12 @@ export const formatMeters = (m: number): string => `${String(m).replace(".", ","
 
 export const roomRevealed = (m: GameMap | { revealed: string }, r: Room): boolean => r.cells.every((c) => m.revealed[c] === "1");
 
+/** Salas ainda cobertas dos dois lados de uma porta: as que têm o quadrado dela ou um vizinho de lado. */
+export function roomsAtDoor(m: { w: number; h: number; revealed: string; rooms: Room[] }, x: number, y: number): Room[] {
+  const near = new Set([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([dx, dy]) => (inside(m, x + dx!, y + dy!) ? [cellOf(m, x + dx!, y + dy!)] : [])));
+  return m.rooms.filter((r) => !roomRevealed(m, r) && r.cells.some((c) => near.has(c)));
+}
+
 /** Cobrir uma sala não cobre a porta que ela divide com outra sala já revelada. */
 export function cellsToCover(m: { revealed: string; rooms: Room[] }, room: Room): number[] {
   const keep = new Set(m.rooms.filter((r) => r.id !== room.id && roomRevealed(m, r)).flatMap((r) => r.cells));

@@ -10,7 +10,7 @@ export function Hero({ side }: { side: number }) {
   useEffect(() => {
     const room = new LocalRoom();
     const table = new LocalTable(room, CAST[1]!.id);
-    const board = new Board(ref.current!, { select: nothing, move: nothing, stroke: nothing, place: nothing, room: nothing, frame: nothing, aim: nothing, aimArea: nothing });
+    const board = new Board(ref.current!, { select: nothing, move: nothing, stroke: nothing, place: nothing, room: nothing, frame: nothing, aim: nothing, aimArea: nothing, signal: nothing, cue: nothing });
     const wide = () => window.innerWidth >= 900;
     const frame = () => board.setInset(wide() ? { left: 24, right: side + 40, top: 30, bottom: 30 } : { left: 10, right: 10, top: 190, bottom: 420 });
     frame();

@@ -5,7 +5,9 @@ import { cellsToCover, roomRevealed } from "../../shared/map";
 import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, Paper } from "../ui/kit";
+import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
+import { deathText } from "./Death";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { HpBar, HpInput, Sheet, type FullSheet } from "./Sheet";
@@ -93,7 +95,7 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
   const body = (
     <>
       <span className="grid w-16 shrink-0 place-items-end justify-items-center">
-        <Cutout of={c} h={74} maxW={64} down={s.full && s.data.hp === 0} />
+        <Cutout of={c} h={74} maxW={64} down={s.death !== undefined} />
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className="block font-title text-2xl leading-tight text-pen">{c.name}</span>
@@ -104,6 +106,7 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
           {s.owner}
           {online ? "" : ", fora agora"}
         </span>
+        {s.death && <span className="block text-sm font-semibold text-red">{deathText(s.death)}</span>}
       </span>
     </>
   );
@@ -258,7 +261,7 @@ function Overview() {
 }
 
 function Piece({ t }: { t: TokenView }) {
-  const { run } = useTable();
+  const { run, setDoor } = useTable();
   const name = useDraft(t.name, (v) => (v.trim() ? run({ t: "peca.editar", tokenId: t.id, name: v }) : Promise.resolve(true)));
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
@@ -266,7 +269,7 @@ function Piece({ t }: { t: TokenView }) {
     <div className="px-5 pt-5 pb-8">
       <div className="flex items-end gap-4">
         <span className="grid min-w-24 shrink-0 place-items-center">
-          <Cutout look={t.look} h={118} maxW={130} down={t.down} />
+          <Cutout look={artOf(t)} h={118} maxW={130} down={t.down} />
         </span>
         <div className="min-w-0 flex-1">
           <input className="w-full border-b-[1.6px] border-dashed border-pen-soft bg-transparent font-title text-[2rem] leading-tight text-pen" aria-label="Nome da peça" maxLength={40} {...name} />
@@ -277,6 +280,14 @@ function Piece({ t }: { t: TokenView }) {
           )}
         </div>
       </div>
+      {t.kind === "objeto" && t.look === "porta" && (
+        <div className="mt-5">
+          <Btn look="main" onClick={() => setDoor(t, !t.open)}>
+            {t.open ? "Fechar a porta" : "Abrir a porta"}
+          </Btn>
+          <p className="mt-2 text-sm text-graphite">Fechada, ela segura a mira e as explosões como uma parede. Ao abrir, o site oferece revelar a sala do outro lado.</p>
+        </div>
+      )}
       {t.hp !== undefined && t.maxHp && (
         <section className="mt-5" aria-label="Pontos de vida">
           <div className="flex items-end justify-between gap-3">

@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { PENCILS, derive } from "../../shared/character";
-import { areaCells, bandOf, bodiesIn, isShot, metersApart, type Point } from "../../shared/aim";
+import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
-import { cellsToCover, roomRevealed } from "../../shared/map";
+import { cellsToCover, roomRevealed, type Room } from "../../shared/map";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
-import type { LogView, SheetView, TokenView, View } from "../../shared/view";
+import type { LogView, SheetView, Signal, TokenView, View } from "../../shared/view";
+import { DICE_MS } from "../board/fx";
 import { Board, naturalHeight, type Aim, type BoardEvents, type Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 import { Btn, Paper } from "../ui/kit";
 import { useCalm } from "../ui/motion";
+import { play } from "../ui/sound";
 import { AimBanner, DamageNotes, FollowUp, type Aiming, type Note } from "./Attacks";
-import { Balloon } from "./Balloon";
+import { Balloon, DoorBalloon } from "./Balloon";
 import { Column, type Tab } from "./Column";
+import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
+import { Letters } from "./Letters";
+import { DoorOffer, FarSignal, HpUndo } from "./Notices";
 import { Ruler, ToolPanel, VERBS, type Placing, type Verb } from "./Ruler";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
@@ -84,6 +89,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [inviting, setInviting] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
+  const [harm, setHarm] = useState<LogView[]>([]);
+  const [door, setDoorId] = useState<string | null>(null);
+  const [far, setFar] = useState<(Signal & { id: number }) | null>(null);
+  const [pointing, setPointing] = useState(false);
+  const [letterTo, setLetterTo] = useState("");
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
   const calm = useCalm();
@@ -118,14 +128,41 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const t = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(t);
   }, [toast]);
+  /** Linhas de vida da última mensagem: a resposta de um comando chega junto com o que ele escreveu no diário. */
+  const lastHp = useRef<LogView[]>([]);
   const run = useCallback(
     async (cmd: Command) => {
+      const hp = cmd.t === "pv" || cmd.t === "ficha.pv";
+      // No celular o fichário tapa o mapa, e é lá que o dado cai e a porta abre.
+      if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "porta")) setColumn(false);
+      if (hp) lastHp.current = [];
       const error = await client.send(cmd);
       if (error) say(error);
+      else if (hp && lastHp.current.length) {
+        const lines = lastHp.current;
+        setHarm(lines);
+        setUndo((u) => [...u.slice(-29), [{ t: "pv.desfazer", ids: lines.map((l) => l.id) }]]);
+      }
       return error === null;
     },
-    [client, say],
+    [client, say, over],
   );
+  const undoHp = useCallback(
+    (list: string[]) => {
+      const out = (id: string) => !list.includes(id);
+      // Senão o Ctrl+Z tentaria desfazer de novo.
+      setUndo((old) => old.filter((cmds) => !cmds.some((c) => c.t === "pv.desfazer" && !c.ids.some(out))));
+      void run({ t: "pv.desfazer", ids: list });
+    },
+    [run],
+  );
+  const undone = useMemo(() => new Set(log.flatMap((l) => l.undid ?? [])), [log]);
+  const writeTo = useCallback((userId: string) => {
+    setLetterTo(userId);
+    setColumn(true);
+    setTab("diario");
+    setTimeout(() => document.getElementById("recado")?.focus(), 60);
+  }, []);
 
   const selection = useMemo(() => ids.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []), [ids, view.tokens]);
   const select = useCallback((next: string[]) => setIds(next), []);
@@ -227,9 +264,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const fresh = ready.flatMap((l): Note[] => {
       const { by, at, area } = l.fx as Fx;
       const from = view.tokens.find((t) => t.id === by)!;
-      const hit = area ? bodiesIn(map, new Set(areaCells(map, area, from, area)), view.tokens) : view.tokens.filter((t) => t.id === at);
+      const hit = area ? bodiesIn(map, new Set(areaCells({ ...map, doors: closedDoors(map, view.tokens) }, area, from, area)), view.tokens) : view.tokens.filter((t) => t.id === at);
       const left = hit.filter((t) => t.hp !== undefined && t.kind !== "objeto" && !(t.down && t.kind === "monstro")).map((t) => t.id);
-      return left.length && l.roll!.total > 0 ? [{ id: l.id, who: l.who, text: l.text, total: l.roll!.total, left, save: area !== undefined }] : [];
+      return left.length && l.roll!.total > 0 ? [{ id: l.id, who: l.who, text: l.text, total: l.roll!.total, left, save: area !== undefined, crit: l.fx!.crit === true }] : [];
     });
     if (fresh.length) setNotes((old) => [...old, ...fresh].slice(-6));
   }, [rolled, gm, view.map, view.tokens]);
@@ -238,6 +275,16 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     () =>
       client.onLog((lines) => {
         board.current?.play(lines);
+        const hp = lines.filter((l) => l.delta && l.tokenId);
+        if (hp.length) lastHp.current = hp;
+        if (lines.some((l) => l.note?.to === client.snapshot().view?.you.userId)) play("bilhete");
+        const dice = lines.flatMap((l) => l.roll?.dice ?? []).length;
+        if (dice && !document.hidden) {
+          play("dados", { dice });
+          // O golpe toca o próprio 20; aqui é o resto dos d20.
+          const crit = lines.length <= 2 ? lines.find((l) => l.roll?.crit && !l.fx)?.roll?.crit : undefined;
+          if (crit) play(crit, { wait: DICE_MS });
+        }
         if (!master) return;
         const dealt = lines.filter((l) => l.roll && l.fx?.part === "dano" && (l.fx.at || l.fx.area));
         if (dealt.length) setRolled((old) => [...old, ...dealt].slice(-6));
@@ -245,6 +292,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         for (const l of lines) if (l.of && l.tokenId) settle(l.of, [l.tokenId]);
       }),
     [client, master, settle],
+  );
+  useEffect(
+    () =>
+      client.onSignal((s) => {
+        play("sinal");
+        if (board.current && !board.current.signal(s)) setFar({ ...s, id: Date.now() });
+      }),
+    [client],
   );
 
   /* ---------- ferramentas ---------- */
@@ -291,12 +346,29 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const last = undo.at(-1);
     if (!last) return;
     setUndo(undo.slice(0, -1));
+    // Recobriu a sala: a pergunta sobre quem estava escondido nela não vale mais.
+    setOffer([]);
     void (async () => {
       for (const cmd of last) if (!(await run(cmd))) break;
     })();
   };
 
+  const showRoom = (room: Room) => {
+    const { map } = view;
+    if (map) void run({ t: "nevoa", mapId: map.id, cells: room.cells, revealed: true }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: room.cells.filter((c) => map.revealed[c] !== "1"), revealed: false }]]));
+  };
+  const setDoor = (t: TokenView, open: boolean) => void run({ t: "porta", tokenId: t.id, open }).then((ok) => ok && setDoorId(open ? t.id : null));
+
   const events: BoardEvents = {
+    signal: (x, y) => {
+      setPointing(false);
+      client.signal(x, y);
+      const { map } = view;
+      if (!gm || !map) return;
+      if (!view.maps.some((m) => m.active && m.id === map.id)) say("Só você viu: a mesa está em outro mapa.");
+      else if (map.revealed[y * map.w + x] !== "1") say("Só você viu: esse lugar ainda está coberto.");
+    },
+    cue: (cue, o) => !document.hidden && play(cue, o),
     select: (next) => {
       select(next);
       const one = next.length === 1 ? view.tokens.find((t) => t.id === next[0]) : undefined;
@@ -357,6 +429,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       place: (...a) => h.current.place(...a),
       room: (a) => h.current.room(a),
       frame: () => h.current.frame(),
+      signal: (...a) => h.current.signal(...a),
+      cue: (...a) => h.current.cue(...a),
       aim: (a) => h.current.aim(a),
       aimArea: (...a) => h.current.aimArea(...a),
     });
@@ -392,6 +466,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   }, [view.map, view.tokens, gm]);
   useEffect(() => board.current?.setTool(tool), [tool]);
   useEffect(() => board.current?.setAim(aim), [aim]);
+  useEffect(() => board.current?.setPointing(pointing), [pointing]);
   useEffect(() => board.current?.setCalm(calm), [calm]);
   useEffect(() => board.current?.setMarks(lasso), [lasso]);
   useEffect(() => board.current?.setSelection(ids), [ids]);
@@ -423,6 +498,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     setIds([]);
     setUndo([]);
     setOffer([]);
+    setDoorId(null);
     look(peek, id);
   };
 
@@ -449,13 +525,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (document.querySelector("dialog[open]")) return;
     if (e.key === "Escape") {
       if (typing) return at!.blur();
+      if (pointing) return setPointing(false);
       if (aiming) return cancelAim();
       if (placing) return setPlacing(null);
       if (verb !== "mover") return setVerb("mover");
       return setIds([]);
     }
     if (typing) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && gm) return e.preventDefault(), undoLast();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !peek) return e.preventDefault(), undoLast();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "v" && master && !e.repeat) return setPeek(true);
@@ -466,6 +543,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (k === "c") setFlat(!flat);
     else if (k === "+" || k === "=") board.current?.zoomBy(1.2);
     else if (k === "-") board.current?.zoomBy(1 / 1.2);
+    else if (k === "o") (board.current?.signalHover() || setPointing(true));
     else if (k === "j") (setColumn(true), setTab("diario"));
     else if (k === "d") (e.preventDefault(), document.getElementById("formula")?.focus());
     else if (gm) {
@@ -492,12 +570,18 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     };
   }, []);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, writeTo, letterTo, setLetterTo };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
   const target = aiming || quiet ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
+  const doorway = gm && !aiming && selection.length === 1 && selection[0]!.kind === "objeto" && selection[0]!.look === "porta" ? selection[0] : undefined;
+  const opened = view.tokens.find((t) => t.id === door && t.open);
+  // Desfeito pelo diário, pelo Ctrl+Z ou por outra pessoa: o papel sai junto.
+  const recent = harm.filter((l) => view.undo.includes(l.id));
+  const undoSlip = recent.length > 0 && !aiming && <HpUndo key={recent[0]!.id} lines={recent} onDone={() => setHarm([])} />;
+  const hidden = over && column;
   useLayoutEffect(() => {
-    if (balloon.current) balloon.current.dataset.token = target?.id ?? "";
+    if (balloon.current) balloon.current.dataset.token = (target ?? doorway)?.id ?? "";
     board.current?.redraw();
   });
   const myTurn = !master && view.tokens.some((t) => t.mine && t.id === view.turn?.current);
@@ -511,10 +595,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 
         <div ref={areaRef} className="pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 p-3" style={{ right: over ? 0 : right - 12 }}>
           {banner}
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-x-4 gap-y-2 max-sm:flex-wrap">
             <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} />
-            <div className="flex items-start gap-1.5">
-              <ViewTools board={() => board.current} flat={flat} setFlat={setFlat} peek={peek} setPeek={master ? setPeek : undefined} />
+            <div className="ml-auto flex items-start gap-1.5">
+              <ViewTools board={() => board.current} flat={flat} setFlat={setFlat} peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} />
               {!column && (
                 <Btn small className="pointer-events-auto shrink-0" onClick={() => setColumn(true)} title="Abrir o fichário">
                   <PanelRightOpen size={17} strokeWidth={2.5} /> {gm ? "Fichário" : "Ficha"}
@@ -533,7 +617,17 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               <TurnStrip />
               {aiming && <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />}
               {follow && !aiming && <FollowUp ask={follow.ask} target={follow.target} onDone={() => setFollow(null)} />}
+              {pointing && (
+                <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
+                  Clique no lugar que você quer mostrar.
+                </p>
+              )}
+              {!aiming && !peek && <DeathCall />}
               {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
+              {!hidden && undoSlip}
+              {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
+              {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
+              <Letters />
               {dropped && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   A conexão caiu. Voltando para a mesa…
@@ -586,18 +680,19 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         </div>
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {target && <Balloon ref={balloon} />}
+          {target ? <Balloon ref={balloon} /> : doorway && <DoorBalloon ref={balloon} door={doorway} />}
         </div>
 
         {column && (
           <aside className={`absolute z-30 ${over ? "inset-x-2 top-14 bottom-2" : "top-3 right-3 bottom-3"}`} style={over ? {} : { width: w }} aria-label="Fichário">
             <Column tab={tab} setTab={setTab} onMake={() => setMaker({})} onEdit={(sheet) => setMaker({ sheet })} place={place} />
-            <button type="button" className="absolute top-0.5 right-1 grid size-8 place-items-center text-white/90 hover:text-marker" aria-label="Fechar o fichário" title="Fechar o fichário" onClick={() => setColumn(false)}>
+            <button type="button" className="absolute top-0.5 right-1 z-20 grid size-8 place-items-center text-white/90 hover:text-marker" aria-label="Fechar o fichário" title="Fechar o fichário" onClick={() => setColumn(false)}>
               <PanelRightClose size={20} strokeWidth={2.4} />
             </button>
           </aside>
         )}
 
+        {hidden && undoSlip && <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4">{undoSlip}</div>}
         <YourTurn on={myTurn} />
 
         {toast && (
@@ -618,6 +713,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 function YourTurn({ on }: { on: boolean }) {
   useEffect(() => {
     if (!on) return;
+    play("vez");
     const before = document.title;
     document.title = "É a sua vez!";
     return () => {

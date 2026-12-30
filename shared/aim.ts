@@ -7,7 +7,7 @@ import { FOG, METERS_PER_TILE, cellOf, formatMeters, inside } from "./map";
 import type { Area } from "./srd";
 
 export type Body = { x: number; y: number; size: number };
-export type Field = { w: number; h: number; terrain: string; height: string };
+export type Field = { w: number; h: number; terrain: string; height: string; /** Quadrados com porta fechada: tampam como parede. */ doors?: ReadonlySet<number> };
 export type Point = { x: number; y: number };
 /** `reach` 0 = só à distância. Sem `reach` nem `range`: magia, o site não sabe o alcance. */
 export type Reach = { reach?: number; range?: readonly [number, number] };
@@ -38,13 +38,17 @@ const heightAt = (m: Field, x: number, y: number): number => {
   return m.terrain[c] === FOG || m.terrain[c] === "." ? 0 : Number(m.height[c]);
 };
 
+/** Baú que é mímico só é objeto para quem não sabe: cada tela usa o que vê. */
+export const closedDoors = (m: { w: number }, tokens: readonly { x: number; y: number; kind: string; look: string; open?: boolean }[]): Set<number> => new Set(tokens.filter((t) => t.kind === "objeto" && t.look === "porta" && !t.open).map((t) => cellOf(m, t.x, t.y)));
+
 /** Dois níveis acima dos dois lados já tampa: é a altura de uma parede sobre o piso. */
 function blocked(m: Field, a: Point, b: Point, skip: (x: number, y: number) => boolean): boolean {
   const eye = Math.max(heightAt(m, a.x, a.y), heightAt(m, b.x, b.y));
   const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4);
   for (let i = 1; i < steps; i++) {
     const [x, y] = [a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps];
-    if (!skip(Math.floor(x), Math.floor(y)) && heightAt(m, x, y) - eye >= 2) return true;
+    const [cx, cy] = [Math.floor(x), Math.floor(y)];
+    if (!skip(cx, cy) && (heightAt(m, x, y) - eye >= 2 || m.doors?.has(cellOf(m, cx, cy)))) return true;
   }
   return false;
 }

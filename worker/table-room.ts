@@ -7,7 +7,7 @@ import { cryptoRng } from "../shared/dice";
 import { changedRows, hydrate, type Row } from "../shared/persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type LogEntry, type RoomState } from "../shared/room";
 import { withSampleMap } from "../shared/sample";
-import { logFor, patchBetween, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
+import { logFor, patchBetween, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
 import { randomId } from "./crypto";
 import type { Env } from "./env";
 
@@ -111,6 +111,15 @@ export class TableRoom extends DurableObject<Env> {
       ws.serializeAttachment({ ...seat, opts } satisfies Seat);
       return this.sendAll(ws);
     }
+    if (msg.t === "sinal") {
+      const at = { x: msg.x, y: msg.y };
+      if (!Number.isInteger(at.x) || !Number.isInteger(at.y) || !this.takeToken(seat.userId)) return;
+      for (const other of this.ctx.getWebSockets()) {
+        const signal = signalFor(state, at, seat, other.deserializeAttachment() as Seat);
+        if (signal) this.send(other, { t: "sinal", signal });
+      }
+      return;
+    }
     if (msg.t !== "cmd" || typeof msg.cmdId !== "string" || msg.cmdId.length > 64) return this.send(ws, { t: "erro", error: "Mensagem inválida." });
 
     const cmdId = msg.cmdId;
@@ -182,7 +191,7 @@ export class TableRoom extends DurableObject<Env> {
 
   private visibleLog(entries: LogEntry[], view: View, opts: ViewOptions): LogView[] {
     const gm = view.you.role === "mestre" && !opts.asPlayer;
-    return entries.map((e) => logFor(e, gm)).filter((e) => e !== null);
+    return entries.map((e) => logFor(e, gm, opts.asPlayer ? null : view.you.userId)).filter((e) => e !== null);
   }
 
   private sendAll(ws: WebSocket): void {

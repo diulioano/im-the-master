@@ -1,8 +1,23 @@
 import { forwardRef, useState } from "react";
-import { Paper } from "../ui/kit";
+import type { TokenView } from "../../shared/view";
+import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
 import { Conditions } from "./Column";
 import { HpBar, HpInput } from "./Sheet";
+
+/** Preso à porta: um clique na peça, outro no botão. */
+export const DoorBalloon = forwardRef<HTMLDivElement, { door: TokenView }>(function DoorBalloon({ door }, ref) {
+  const { setDoor } = useTable();
+  return (
+    <div ref={ref} className="pointer-events-auto absolute top-0 left-0 z-20 will-change-transform" style={{ visibility: "hidden" }}>
+      <Paper seed={93} className="px-3 py-2.5">
+        <Btn small look="main" onClick={() => setDoor(door, !door.open)}>
+          {door.open ? "Fechar a porta" : "Abrir a porta"}
+        </Btn>
+      </Paper>
+    </div>
+  );
+});
 
 /** Bilhete preso à peça: vida e condições sem tirar o olho do mapa. */
 export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {

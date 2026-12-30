@@ -1,6 +1,5 @@
 /** Atacar: a lista de armas, a faixa que pede o alvo e o bilhete que leva o dano à peça. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
 import { areaName, bandOf, metersApart, type Point } from "../../shared/aim";
 import { parseFormula, signed } from "../../shared/dice";
 import { formatMeters } from "../../shared/map";
@@ -8,6 +7,7 @@ import { isProp } from "../../shared/room";
 import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
 import { Btn, Cutout, Paper } from "../ui/kit";
+import { CloseX } from "./Notices";
 import { useTable, type AttackAsk } from "./ctx";
 
 export type AttackRow = AttackAsk & { detail: string };
@@ -271,22 +271,16 @@ export function FollowUp({ ask, target, onDone }: { ask: AttackAsk; target: stri
   );
 }
 
-const CloseX = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" aria-label="Dispensar" title="Dispensar" onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
-    <X size={17} strokeWidth={2.6} />
-  </button>
-);
-
 /* ---------- bilhete do mestre ---------- */
 
 /** `left`: quem ainda não levou. A lista é a de quando os dados caíram: andar depois não tira ninguém da explosão. */
-export type Note = { id: string; who: string; text: string; total: number; left: string[]; save: boolean };
+export type Note = { id: string; who: string; text: string; total: number; left: string[]; save: boolean; crit: boolean };
 
 export function DamageNotes({ notes, settle }: { notes: Note[]; settle: (id: string, tokenIds: string[]) => void }) {
   const { view, run } = useTable();
   const hurt = (n: Note, ids: string[], delta: number) => {
     settle(n.id, ids);
-    if (delta) void run({ t: "pv", tokenIds: ids, delta: -delta, of: n.id });
+    if (delta) void run({ t: "pv", tokenIds: ids, delta: -delta, of: n.id, ...(n.crit ? { crit: true } : {}) });
   };
   return notes.slice(-3).map((n) => {
     const left = n.left.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []);

@@ -6,8 +6,9 @@
  * o papel também está à vista; o que está desenhado nele, não.
  */
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
-import { FOG, type Room } from "./map";
-import { disguised, isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
+import type { Death } from "./life";
+import { FOG, cellOf, inside, type Room } from "./map";
+import { deathOf, disguised, isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterId } from "./srd";
 
 export type TokenView = {
@@ -24,6 +25,10 @@ export type TokenView = {
   doll?: CharacterSummary;
   charId?: string;
   mine?: boolean;
+  /** Personagem a 0 PV. Os testes são rolados à vista da mesa, então a contagem também é. */
+  death?: Death;
+  /** Porta aberta. */
+  open?: true;
   /** Só o mestre recebe. */
   hidden?: boolean;
   unseen?: boolean;
@@ -32,7 +37,7 @@ export type TokenView = {
   maxHp?: number;
 };
 export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[] };
-export type SheetView = { id: string; ownerId: string; owner: string } & ({ full: true; data: Character } | { full: false; data: CharacterSummary });
+export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character } | { full: false; data: CharacterSummary });
 export type TurnView = { round: number; order: { tokenId: string; init: number }[]; /** null = é a vez de alguém que você não vê. */ current: string | null };
 
 export type View = {
@@ -45,6 +50,8 @@ export type View = {
   tokens: TokenView[];
   sheets: SheetView[];
   turn: TurnView | null;
+  /** Linhas do diário que esta pessoa ainda pode desfazer. */
+  undo: string[];
 };
 
 export type ViewOptions = {
@@ -80,7 +87,11 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
       conditions: !gm && disguised(t) ? [] : [...t.conditions],
       down: (gm || !disguised(t)) && (sheet ? sheet.data.hp === 0 : t.hp === 0),
     };
+    // Mímico com cara de porta nunca abre: o campo só existe na porta de verdade.
+    if (t.open && t.kind === "objeto" && t.look === "porta") view.open = true;
     if (sheet) {
+      const death = deathOf(sheet);
+      if (death) view.death = death;
       view.doll = summaryOf(sheet.data);
       view.charId = sheet.id;
       view.mine = sheet.ownerId === userId;
@@ -100,7 +111,8 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   }
 
   const sheets = Object.values(state.sheets).map((s): SheetView => {
-    const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa" };
+    const death = deathOf(s);
+    const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa", ...(death ? { death } : {}) };
     return gm || s.ownerId === userId || state.table.openSheets ? { ...head, full: true, data: s.data } : { ...head, full: false, data: summaryOf(s.data) };
   });
 
@@ -148,6 +160,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     tokens,
     sheets,
     turn,
+    undo: opts.asPlayer ? [] : state.recent.filter((c) => gm || c.by === userId).map((c) => c.id),
   };
 }
 
@@ -159,14 +172,39 @@ function mask(layer: string, revealed: string, cover: string): string {
 
 export type LogView = Omit<LogEntry, "gm" | "audience"> & { secret?: boolean };
 
-/** Campo a campo, como a visão: o que for novo no diário só chega ao jogador se for escrito aqui. */
-export function logFor(entry: LogEntry, gm: boolean): LogView | null {
-  if (!gm && entry.audience === "mestre") return null;
-  const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx } = entry;
-  const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}) };
+/**
+ * Campo a campo, como a visão: o que for novo no diário só chega ao jogador se for escrito aqui.
+ * `userId` só abre bilhete. Quem espia como jogador passa `null`: bilhete dos outros não se mostra na tela.
+ */
+export function logFor(entry: LogEntry, gm: boolean, userId: string | null = null): LogView | null {
+  const { note } = entry;
+  const party = note !== undefined && userId !== null && (note.from === userId || note.to === userId);
+  if (entry.audience !== "todos" && !(entry.audience === "mestre" && gm) && !(entry.audience === "bilhete" && party)) return null;
+  const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx, undid } = entry;
+  const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}), ...(undid ? { undid } : {}), ...(note && party ? { note } : {}) };
   if (!gm) return open;
   const { gm: own, hint, of } = entry;
   return { ...open, ...(own ?? {}), ...(hint ? { hint } : {}), ...(of ? { of } : {}), ...(entry.audience === "mestre" || own ? { secret: true } : {}) };
+}
+
+/* ---------- "olha aqui" ---------- */
+
+/** Um sinal no mapa: aparece, some e não fica gravado em lugar nenhum. */
+export type Signal = { x: number; y: number; who: string; color: string | null };
+
+export function signalFor(state: RoomState, at: { x: number; y: number }, from: { userId: string; opts: ViewOptions }, to: { userId: string; opts: ViewOptions }): Signal | null {
+  const [me, you] = [state.members[from.userId], state.members[to.userId]];
+  if (!me || !you) return null;
+  const isGm = (role: Member["role"], opts: ViewOptions) => role === "mestre" && !opts.asPlayer;
+  const [mine, yours] = [isGm(me.role, from.opts), isGm(you.role, to.opts)];
+  const mapOf = (gm: boolean, opts: ViewOptions) => (gm && opts.mapId && state.maps[opts.mapId] ? opts.mapId : state.activeMapId);
+  const mapId = mapOf(mine, from.opts);
+  const map = mapId ? state.maps[mapId] : undefined;
+  if (!map || mapOf(yours, to.opts) !== mapId || !inside(map, at.x, at.y)) return null;
+  // O mestre apontando para a névoa diria que ali tem algo. Quem joga não sabe o que há lá, então pode.
+  if (mine && !yours && map.revealed[cellOf(map, at.x, at.y)] !== "1") return null;
+  const hero = me.role === "jogador" ? Object.values(state.sheets).find((s) => s.ownerId === me.userId)?.data : undefined;
+  return { x: at.x, y: at.y, who: hero?.name ?? me.name, color: hero?.color ?? null };
 }
 
 /* ---------- transmissão ---------- */
@@ -187,6 +225,7 @@ export type ServerMessage =
   | { t: "mudou"; patch?: Patch; log?: LogView[]; cmdId?: string }
   | { t: "erro"; error: string; cmdId?: string }
   | { t: "presentes"; online: string[] }
+  | { t: "sinal"; signal: Signal }
   | { t: "fora"; reason: string };
 
-export type ClientMessage = { t: "cmd"; cmdId: string; cmd: unknown } | { t: "ver"; asPlayer?: boolean; mapId?: string };
+export type ClientMessage = { t: "cmd"; cmdId: string; cmd: unknown } | { t: "ver"; asPlayer?: boolean; mapId?: string } | { t: "sinal"; x: number; y: number };

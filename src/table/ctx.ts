@@ -47,6 +47,16 @@ export type TableCtx = {
   dropTarget: (tokenId: string) => void;
   farHurts: boolean;
   setFarHurts: (on: boolean) => void;
+  /** Linhas do diário que alguém desfez. */
+  undone: ReadonlySet<string>;
+  undoHp: (ids: string[]) => void;
+  /** Abre ou fecha, e oferece revelar o outro lado. */
+  setDoor: (t: TokenView, open: boolean) => void;
+  /** Abre o diário com o bilhete endereçado. */
+  writeTo: (userId: string) => void;
+  /** Para quem vai o que está sendo escrito no diário; vazio = a mesa toda. */
+  letterTo: string;
+  setLetterTo: (userId: string) => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

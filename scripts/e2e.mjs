@@ -1,6 +1,7 @@
 /**
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
- * dois sockets, revelar, mover, rolar, cair e voltar.
+ * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
+ * sinal no mapa, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -119,6 +120,70 @@ const wound = p.log.at(-1);
 assert.equal(wound.delta, -2);
 assert.ok(!("of" in wound), "de onde veio o dano é anotação do mestre");
 console.log("ok  ataque, alvo e segredo");
+
+const hpOf = (s) => s.view.sheets.find((x) => x.ownerId === p.view.you.userId).data.hp;
+assert.equal(hpOf(g), 5);
+assert.deepEqual(p.view.undo, [], "jogador não desfaz o que o mestre fez");
+assert.equal((await p.send({ t: "pv.desfazer", ids: [wound.id] })).t, "erro");
+await g.send({ t: "pv.desfazer", ids: [wound.id] });
+await settle();
+assert.equal(hpOf(p), 7, "o dano voltou");
+assert.equal(p.log.at(-1).undid, wound.id);
+assert.equal((await g.send({ t: "pv.desfazer", ids: [wound.id] })).t, "erro", "não desfaz duas vezes");
+console.log("ok  desfazer");
+
+await g.send({ t: "pv", tokenIds: [me.id], delta: -7 });
+await settle();
+assert.deepEqual(p.view.sheets.find((s) => s.ownerId === p.view.you.userId).death, { ok: 0, fail: 0 });
+assert.equal((await p.send({ t: "morte.marcar", sheetId: g.view.sheets[0].id, ok: 3, fail: 0 })).t, "erro", "só o mestre mexe na conta");
+await p.send({ t: "morte.rolar", sheetId: g.view.sheets[0].id });
+await settle();
+const [saveG, saveP] = [g, p].map((s) => s.log.findLast((e) => e.kind === "rolagem"));
+assert.match(saveP.text, /contra a morte/);
+assert.deepEqual(saveG.roll, saveP.roll);
+await g.send({ t: "pv", tokenIds: [me.id], delta: 7 });
+await settle();
+assert.equal(p.view.sheets.find((s) => s.ownerId === p.view.you.userId).death, undefined, "curado, a contagem some");
+console.log("ok  teste contra a morte");
+
+const teo = await person("Teo");
+await teo.api("POST", `/api/invites/${code}/accept`);
+const t = connect(teo, table);
+await t.ready;
+await settle();
+const letter = "Você reconhece a letra do seu irmão";
+await g.send({ t: "bilhete", to: p.view.you.userId, text: letter });
+await settle();
+assert.equal(p.log.at(-1).text, letter);
+assert.ok(!JSON.stringify(t.frames).includes(letter), "bilhete só chega a quem foi endereçado");
+assert.equal((await p.send({ t: "bilhete", to: t.view.you.userId, text: "psiu" })).t, "erro", "jogador só escreve ao mestre");
+const late = connect(teo, table);
+await late.ready;
+assert.ok(!JSON.stringify(late.frames).includes(letter), "nem para quem entra depois");
+late.ws.close();
+await settle();
+console.log("ok  bilhete");
+
+const door = g.view.tokens.find((x) => x.look === "porta" && g.view.map.revealed[x.y * map.w + x.x] !== "1");
+const still = p.frames.length;
+await g.send({ t: "porta", tokenId: door.id, open: true });
+await settle();
+assert.equal(g.view.tokens.find((x) => x.id === door.id).open, true);
+assert.equal(p.frames.length, still, "porta aberta debaixo da névoa não manda nada ao jogador");
+assert.equal((await p.send({ t: "porta", tokenId: door.id, open: false })).t, "erro");
+console.log("ok  porta");
+
+const signals = (s) => s.frames.filter((f) => f.t === "sinal").map((f) => f.signal);
+const point = (s, x, y) => s.ws.send(JSON.stringify({ t: "sinal", x, y }));
+point(p, 9, 8);
+await settle();
+assert.deepEqual([g, p, t].map((s) => signals(s).at(-1)?.who), ["Aurora", "Aurora", "Aurora"], "todos veem quem apontou");
+point(g, door.x, door.y);
+await settle();
+assert.equal(signals(g).length, 2);
+assert.deepEqual([signals(p).length, signals(t).length], [1, 1], "apontar lugar coberto só aparece para o mestre");
+t.ws.close();
+console.log("ok  olha aqui");
 
 p.ws.close();
 await g.send({ t: "nevoa", mapId: map.id, cells: map.rooms.find((r) => r.name === "Refeitório").cells, revealed: true });

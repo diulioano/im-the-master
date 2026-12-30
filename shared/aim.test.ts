@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaCells, bandOf, bodiesIn, cellsWithin, isShot, metersApart, wallBetween, type Field } from "./aim";
+import { areaCells, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Field } from "./aim";
 import { MONSTERS, reachOf, weaponOf } from "./srd";
 
 const field = (w: number, h: number, walls: number[] = []): Field => ({
@@ -45,6 +45,22 @@ describe("alcance", () => {
     expect(wallBetween(m, at(1, 4), at(7, 4))).toBe(true);
     expect(wallBetween(m, at(1, 6), at(7, 6))).toBe(false);
     expect(wallBetween({ ...m, terrain: m.terrain.replace("r", "?") }, at(1, 4), at(7, 4))).toBe(false);
+  });
+});
+
+describe("porta fechada", () => {
+  const door = { x: 4, y: 4, kind: "objeto", look: "porta" };
+  const m = field(9, 9);
+  it("tampa como parede; aberta, não", () => {
+    expect(wallBetween({ ...m, doors: closedDoors(m, [door]) }, at(1, 4), at(7, 4))).toBe(true);
+    expect(wallBetween({ ...m, doors: closedDoors(m, [{ ...door, open: true }]) }, at(1, 4), at(7, 4))).toBe(false);
+    // Quem está no vão da porta não está atrás dela.
+    expect(wallBetween({ ...m, doors: closedDoors(m, [door]) }, at(1, 4), at(4, 4))).toBe(false);
+  });
+  it("segura o sopro, e a porta que é mímico só conta para quem a vê como objeto", () => {
+    const cells = (doors: Set<number>) => areaCells({ ...m, doors }, { shape: "linha", size: 9 }, at(1, 4), { x: 8, y: 4.5 });
+    expect(cells(closedDoors(m, [door]))).toEqual([38, 39]);
+    expect(cells(closedDoors(m, [{ ...door, kind: "monstro" }]))).toHaveLength(6);
   });
 });
 

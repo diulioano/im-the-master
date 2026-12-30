@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { derive, draftCharacter } from "./character";
-import { cellOf, cellsToCover } from "./map";
+import { cellOf, cellsToCover, roomsAtDoor } from "./map";
 import { changedRows, hydrate, type Row } from "./persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type Command, type LogEntry, type RoomState } from "./room";
 import { withSampleMap } from "./sample";
 import { CLASS_IDS, MONSTER_IDS } from "./srd";
-import { logFor, patchBetween, viewFor, type View } from "./view";
+import { logFor, patchBetween, signalFor, viewFor, type View } from "./view";
 
 let n = 0;
 const ctx = { now: 1000, rng: (sides: number) => Math.min(sides, 7), newId: () => `id${++n}` };
@@ -254,14 +254,196 @@ describe("fichas", () => {
     const full = derive(s.data).maxHp;
     state = run(state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -7 }).state;
     expect(state.sheets[s.id]!.data).toMatchObject({ tempHp: 0, hp: full - 2 });
-    const out = run(state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -500 });
+    const out = run(state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -full });
     expect(out.state.sheets[s.id]!.data.hp).toBe(0);
     expect(out.log[0]!.text).toMatch(/caiu/);
   });
 });
 
+describe("desfazer dano", () => {
+  const hurt = (state: RoomState, who: string, delta: number) => run(state, GM, { t: "pv", tokenIds: [who], delta });
+
+  it("volta ao que era, avisa a mesa e não desfaz duas vezes", () => {
+    const wolf = foe("Lobo").id;
+    let s = run(base, GM, { t: "nevoa", mapId: map().id, cells: map().rooms[1]!.cells, revealed: true }).state;
+    s = run(s, GM, { t: "peca.editar", tokenId: wolf, hidden: false }).state;
+    const blow = hurt(s, wolf, -500);
+    expect(blow.state.tokens[wolf]!.hp).toBe(0);
+    const { id } = blow.log[0]!;
+    expect(viewFor(blow.state, GM)!.undo).toEqual([id]);
+    expect(viewFor(blow.state, LIA)!.undo).toEqual([]);
+    const back = run(blow.state, GM, { t: "pv.desfazer", ids: [id] });
+    expect(back.state.tokens[wolf]!.hp).toBe(s.tokens[wolf]!.hp);
+    expect(logFor(back.log[0]!, false)).toMatchObject({ who: "Mestra", text: "desfez 500 de dano em Lobo.", undid: id });
+    expect(refuse(back.state, GM, { t: "pv.desfazer", ids: [id] })).toMatch(/já foi desfeito/);
+  });
+
+  it("uma explosão em três desfaz de uma vez", () => {
+    const ids = [foe("Goblin").id, foe("Orc").id, pcOf(TEO).id];
+    const blow = run(base, GM, { t: "pv", tokenIds: ids, delta: -6 });
+    const back = run(blow.state, GM, { t: "pv.desfazer", ids: blow.log.map((l) => l.id) }).state;
+    expect(back.tokens).toEqual(base.tokens);
+    expect(back.sheets).toEqual(base.sheets);
+    expect(back.recent).toEqual([]);
+  });
+
+  it("dano em quem está escondido continua escondido ao desfazer", () => {
+    const blow = hurt(base, foe("Goblin").id, -3);
+    const back = run(blow.state, GM, { t: "pv.desfazer", ids: [blow.log[0]!.id] });
+    for (const l of [...blow.log, ...back.log]) expect(logFor(l, false, LIA)).toBeNull();
+    expect(patchBetween(viewFor(base, LIA)!, viewFor(blow.state, LIA)!)).toBeNull();
+    expect(patchBetween(viewFor(blow.state, LIA)!, viewFor(back.state, LIA)!)).toBeNull();
+  });
+
+  it("jogador desfaz só o que ele mesmo anotou, e o erro não conta o resto", () => {
+    const own = run(base, TEO, { t: "ficha.pv", sheetId: sheetOf(TEO).id, delta: -4 });
+    const id = own.log[0]!.id;
+    expect(viewFor(own.state, TEO)!.undo).toEqual([id]);
+    expect(viewFor(own.state, GM, { asPlayer: true })!.undo).toEqual([]);
+    expect(run(own.state, TEO, { t: "pv.desfazer", ids: [id] }).state.sheets).toEqual(base.sheets);
+    const secret = hurt(base, foe("Goblin").id, -3);
+    const errors = [refuse(own.state, LIA, { t: "pv.desfazer", ids: [id] }), refuse(secret.state, LIA, { t: "pv.desfazer", ids: [secret.log[0]!.id] }), refuse(base, LIA, { t: "pv.desfazer", ids: ["nada"] })];
+    expect(new Set(errors).size).toBe(1);
+  });
+
+  it("peça que já saiu do mapa não volta", () => {
+    const blow = hurt(base, foe("Orc").id, -3);
+    const gone = run(blow.state, GM, { t: "peca.tirar", tokenIds: [foe("Orc").id] }).state;
+    expect(refuse(gone, GM, { t: "pv.desfazer", ids: [blow.log[0]!.id] })).toMatch(/desfeito/);
+  });
+});
+
+describe("testes contra a morte", () => {
+  const down = () => run(base, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -derive(sheetOf(TEO).data).maxHp }).state;
+  const save = (state: RoomState, d20: number, who = TEO) => {
+    const r = apply(state, who, { t: "morte.rolar", sheetId: sheetOf(TEO).id }, { ...ctx, rng: () => d20 });
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  };
+  const death = (s: RoomState, who = LIA) => viewFor(s, who)!.sheets.find((q) => q.ownerId === TEO)!.death;
+
+  it("cai, rola três vezes e se estabiliza; todo mundo acompanha", () => {
+    let s = down();
+    expect(death(s)).toEqual({ ok: 0, fail: 0 });
+    expect(viewFor(s, LIA)!.tokens.find((t) => t.name === "Brom")!.death).toEqual({ ok: 0, fail: 0 });
+    const first = save(s, 12);
+    expect(logFor(first.log[0]!, false)).toMatchObject({ who: "Brom", text: "Teste contra a morte, sucesso 1 de 3" });
+    s = save(first.state, 4).state;
+    expect(death(s)).toEqual({ ok: 1, fail: 1 });
+    const last = save(save(s, 15).state, 11);
+    expect(last.log.map((l) => l.text)).toEqual(["Teste contra a morte, sucesso 3 de 3", "se estabilizou."]);
+    expect(refuse(last.state, TEO, { t: "morte.rolar", sheetId: sheetOf(TEO).id })).toMatch(/estável/);
+  });
+  it("20 natural levanta; 1 natural vale duas falhas", () => {
+    const up = save(down(), 20);
+    expect(up.state.sheets[sheetOf(TEO).id]).toMatchObject({ data: { hp: 1 } });
+    expect(up.state.sheets[sheetOf(TEO).id]).not.toHaveProperty("death");
+    expect(up.log[1]).toMatchObject({ kind: "cura", delta: 1, tokenId: pcOf(TEO).id });
+    expect(death(save(down(), 1).state)).toEqual({ ok: 0, fail: 2 });
+  });
+  it("morto não rola nem se cura sozinho; o mestre traz de volta", () => {
+    const s = run(down(), GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -999 });
+    expect(s.log[0]!.text).toBe("levou 999 de dano e morreu.");
+    expect(refuse(s.state, TEO, { t: "morte.rolar", sheetId: sheetOf(TEO).id })).toMatch(/morreu/);
+    expect(refuse(s.state, TEO, { t: "ficha.pv", sheetId: sheetOf(TEO).id, delta: 5 })).toMatch(/Cura não traz/);
+    const back = run(s.state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: 5 });
+    expect(back.log[0]!.text).toBe("recuperou 5 PV e levantou.");
+    expect(death(back.state)).toBeUndefined();
+  });
+  it("crítico no chão vale duas falhas, e a rolagem diz que foi crítico", () => {
+    const { log } = run(base, GM, { t: "rolar", formula: "1d8", tokenId: foe("Orc").id, crit: true, attack: { part: "dano", strike: "corte", targetId: pcOf(TEO).id } });
+    expect(log[0]!.fx!.crit).toBe(true);
+    expect(death(run(down(), GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -2, crit: true }).state)).toEqual({ ok: 0, fail: 2 });
+  });
+  it("só o dono e o mestre rolam, e ninguém desfaz a própria sorte", () => {
+    expect(refuse(down(), LIA, { t: "morte.rolar", sheetId: sheetOf(TEO).id })).toMatch(/não é sua/);
+    expect(refuse(base, TEO, { t: "morte.rolar", sheetId: sheetOf(TEO).id })).toMatch(/0 PV/);
+    const bad = save(down(), 1);
+    expect(viewFor(bad.state, TEO)!.undo).toEqual([]);
+    expect(refuse(bad.state, TEO, { t: "pv.desfazer", ids: [bad.log[0]!.id] })).toMatch(/desfeito/);
+    expect(death(run(bad.state, GM, { t: "pv.desfazer", ids: [bad.log[0]!.id] }).state)).toEqual({ ok: 0, fail: 0 });
+  });
+  it("salvar a ficha não mexe na contagem", () => {
+    const s = save(down(), 4).state;
+    const id = sheetOf(TEO).id;
+    expect(death(run(s, TEO, { t: "ficha.salvar", sheetId: id, data: { ...s.sheets[id]!.data, notes: "ai" } }).state)).toEqual({ ok: 0, fail: 1 });
+    // Subir de nível dá PV, mas não acorda ninguém.
+    const up = run(s, TEO, { t: "ficha.salvar", sheetId: id, data: { ...s.sheets[id]!.data, level: 2 } }).state;
+    expect(up.sheets[id]!.data.hp).toBe(0);
+    expect(death(up)).toEqual({ ok: 0, fail: 1 });
+  });
+  it("mesa gravada antes disto abre: sem contagem vale zero a zero, sem lista vale vazia", () => {
+    const id = sheetOf(TEO).id;
+    const { death: _, ...old } = down().sheets[id]!;
+    const rows = changedRows(null, { ...down(), sheets: { [id]: old } }).put.filter((r) => r.id !== "recent");
+    const s = hydrate(rows)!;
+    expect(s.recent).toEqual([]);
+    expect(death(s)).toEqual({ ok: 0, fail: 0 });
+    expect(death(save(s, 3).state)).toEqual({ ok: 0, fail: 1 });
+  });
+});
+
+describe("portas", () => {
+  const door = () => foe("Porta");
+  const open = (state: RoomState, on: boolean) => run(state, GM, { t: "porta", tokenId: door().id, open: on }).state;
+  it("abre e fecha, e sabe quais salas cobertas ela divide", () => {
+    const s = open(base, true);
+    expect(viewFor(s, GM)!.tokens.find((t) => t.id === door().id)!.open).toBe(true);
+    expect(open(s, false).tokens).toEqual(base.tokens);
+    const names = (m = map()) => roomsAtDoor(m, door().x, door().y).map((r) => r.name);
+    expect(names()).toEqual(["Refeitório", "Capela soterrada"]);
+    const seen = run(s, GM, { t: "nevoa", mapId: map().id, cells: map().rooms.find((r) => r.name === "Refeitório")!.cells, revealed: true }).state;
+    expect(names(seen.maps[seen.activeMapId!])).toEqual(["Capela soterrada"]);
+  });
+  it("porta coberta pela névoa abre sem o jogador saber", () => expect(patchBetween(viewFor(base, LIA)!, viewFor(open(base, true), LIA)!)).toBeNull());
+  it("mímico com cara de porta não abre, e o erro só o mestre vê", () => {
+    const chest = Object.values(base.tokens).find((t) => t.monster === "mimico")!;
+    const s = run(base, GM, { t: "peca.editar", tokenId: chest.id, look: "porta" }).state;
+    expect(refuse(s, GM, { t: "porta", tokenId: chest.id, open: true })).toMatch(/não é uma porta/);
+  });
+});
+
+describe("bilhete", () => {
+  const note = (from: string, to: string) => run(base, from, { t: "bilhete", to, text: "A chave está com você." }).log[0]!;
+  it("só quem escreveu e quem recebeu leem", () => {
+    const l = note(GM, LIA);
+    expect(logFor(l, false, LIA)).toMatchObject({ who: "Mestra", text: "A chave está com você.", note: { from: GM, to: LIA, name: "Lia" } });
+    expect(logFor(l, true, GM)).not.toBeNull();
+    expect(logFor(l, false, TEO)).toBeNull();
+  });
+  it("mestre espiando como jogador não deixa o bilhete na tela", () => expect(logFor(note(GM, LIA), false, null)).toBeNull());
+  it("jogador responde ao mestre, não aos colegas", () => {
+    expect(logFor(note(LIA, GM), true, GM)).toMatchObject({ note: { from: LIA } });
+    expect(refuse(base, LIA, { t: "bilhete", to: TEO, text: "oi" })).toMatch(/só para o mestre/);
+    expect(refuse(base, GM, { t: "bilhete", to: "ninguém", text: "oi" })).toMatch(/não está na mesa/);
+  });
+});
+
+describe("olha aqui", () => {
+  const seat = (userId: string, opts = {}) => ({ userId, opts });
+  const lit = { x: 6, y: 8 };
+  const dark = { x: 23, y: 13 };
+  it("todos veem, com o nome e a cor do personagem", () => {
+    expect(signalFor(base, lit, seat(LIA), seat(TEO))).toEqual({ ...lit, who: "Aurora", color: "#2f6fde" });
+    expect(signalFor(base, lit, seat(GM), seat(TEO))).toEqual({ ...lit, who: "Mestra", color: null });
+  });
+  it("mestre apontando para a névoa não manda nada a quem joga", () => {
+    expect(signalFor(base, dark, seat(GM), seat(LIA))).toBeNull();
+    expect(signalFor(base, dark, seat(GM), seat(GM))).not.toBeNull();
+    expect(signalFor(base, dark, seat(LIA), seat(TEO))).not.toBeNull();
+  });
+  it("mapa em preparo, fora da folha ou fora da mesa: nada", () => {
+    const s = run(base, GM, { t: "mapa.criar", name: "Outro", w: 30, h: 30, fill: "p" }).state;
+    const other = Object.values(s.maps).find((m) => m.name === "Outro")!.id;
+    expect(signalFor(s, lit, seat(GM, { mapId: other }), seat(LIA))).toBeNull();
+    expect(signalFor(s, lit, seat(LIA), seat(GM, { mapId: other }))).toBeNull();
+    expect(signalFor(base, { x: 99, y: 0 }, seat(LIA), seat(TEO))).toBeNull();
+    expect(signalFor(removeMember(base, TEO), lit, seat(TEO), seat(LIA))).toBeNull();
+  });
+});
+
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar"]);
+  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -272,7 +454,8 @@ describe("permissões", () => {
       { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
-      { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" },
+      { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },
+      { t: "morte.rolar", sheetId: "x" }, { t: "morte.marcar", sheetId: "x", ok: 0, fail: 0 }, { t: "bilhete", to: GM, text: "x" },
     ];
   };
 
@@ -333,6 +516,11 @@ describe("transmissão e gravação", () => {
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
       [GM, { t: "mapa.criar", name: "Outro", w: 8, h: 8, fill: "p" }],
       [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -3 }],
+      [GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -derive(sheetOf(TEO).data).maxHp }],
+      [TEO, { t: "morte.rolar", sheetId: sheetOf(TEO).id }],
+      [GM, { t: "morte.marcar", sheetId: sheetOf(TEO).id, ok: 3, fail: 0 }],
+      [GM, { t: "porta", tokenId: foe("Porta").id, open: true }],
+      [GM, { t: "bilhete", to: LIA, text: "psiu" }],
       [GM, { t: "sessao.encerrar" }],
     ];
   };

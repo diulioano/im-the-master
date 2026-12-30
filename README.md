@@ -51,9 +51,10 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | Q, E | Gira o mapa |
 | F, +, − | Enquadra, aproxima, afasta |
 | J, D | Abre o diário, vai para a fórmula de dados |
-| Ctrl+Z | Desfaz a última pincelada |
+| O | Mostra a todos o quadrado sob o ponteiro |
+| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano ou cura |
 | Enter, com a mira aberta | Rola sem alvo |
-| Esc | Cancela a mira, larga a ferramenta ou a seleção |
+| Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
 ## Atacar
 
@@ -61,7 +62,16 @@ Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o
 
 Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade.
 
-As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema.
+Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por linha.
+
+As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema. Os sons ligam no mesmo menu; vêm desligados.
+
+## Durante a sessão
+
+- **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
+- **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão no alto. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
+- **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
+- **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
 
 ## Onde fica cada coisa
 

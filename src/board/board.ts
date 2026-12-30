@@ -2,17 +2,19 @@
  * O tabuleiro. Desenha sob demanda: sem animação, nada roda. A mesma grade
  * serve para a vista de cima e para a perspectiva; só a câmera muda.
  */
-import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, isShot, metersApart, wallBetween, type Band, type Point } from "../../shared/aim";
+import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Band, type Point } from "../../shared/aim";
+import { deathState, type Death } from "../../shared/life";
 import { FOG, TERRAINS, formatMeters, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
 import type { Area } from "../../shared/srd";
-import type { LogView, MapView, TokenView } from "../../shared/view";
+import type { LogView, MapView, Signal, TokenView } from "../../shared/view";
 import { C } from "../ink/colors";
-import { hash, makeCanvas } from "../ink/ink";
+import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
 import { EDGE, doll, paintSprite, spriteOf, type Sprite } from "../ink/sprites";
 import { LEVEL, basisOf, depth, paintOrder, pick, project, unproject, type Basis, type Camera } from "./camera";
 import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
+import type { Cue, CueOptions } from "../ui/sound";
 import { TEX, blast, danger, scribble, sideTexture, topTexture, vellum } from "./textures";
 
 export type Tool =
@@ -44,12 +46,16 @@ export type BoardEvents = {
   stroke(cells: number[]): void;
   place(x: number, y: number): void;
   room(roomId: string): void;
+  /** Alguém quer mostrar este quadrado à mesa. */
+  signal(x: number, y: number): void;
+  /** Som do que acabou de entrar em cena. */
+  cue(cue: Cue, o?: CueOptions): void;
   frame(): void;
 };
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Drag =
-  | { kind: "pan"; x: number; y: number; panX: number; panY: number; moved: boolean; /** Soltar sem arrastar é atirar. */ aim?: PointerEvent["pointerType"] }
+  | { kind: "pan"; x: number; y: number; panX: number; panY: number; moved: boolean; /** Soltar sem arrastar é atirar. */ aim?: PointerEvent["pointerType"]; /** Soltar sem arrastar é apontar. */ point?: true }
   | { kind: "token"; id: string; x: number; y: number; sx: number; sy: number; moved: boolean; cell: number }
   | { kind: "stroke"; cells: Set<number>; heights: string; last: number };
 
@@ -69,19 +75,25 @@ const FALL_MS = 340;
 const FALLEN = 0.34;
 /** Até aqui o alcance é pintado quadrado a quadrado; além, só o contorno. Um arco cobriria o mapa inteiro. */
 const FILL_UP_TO = 9;
+/** Segurar parado este tempo aponta o lugar para a mesa. */
+const HOLD_MS = 520;
+const SIGNAL_MS = 3600;
 const FLICKERS = new Set(["fogueira", "tocha"]);
 const REST: Pose = { sx: 0, sy: 0, lift: 0, turn: 0 };
 type Edge = [number, number, number, number, number];
 type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolean }[]; rings: Map<string, "pode" | "longe" | "alvo">; target: TokenView | null; point: Point | null };
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
-const lookKey = (t: TokenView): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : t.look);
-export const spriteFor = (t: Pick<TokenView, "doll" | "look">): Sprite => (t.doll ? doll(t.doll) : spriteOf(t.look));
+/** Qual desenho a peça usa agora: a porta tem dois. */
+export const artOf = (t: Pick<TokenView, "look" | "open">): string => (t.open ? "portaAberta" : t.look);
+const lookKey = (t: TokenView): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : artOf(t));
+export const spriteFor = (t: Pick<TokenView, "doll" | "look" | "open">): Sprite => (t.doll ? doll(t.doll) : spriteOf(artOf(t)));
 
 export class Board {
   private ctx: CanvasRenderingContext2D;
   private map: MapView | null = null;
   private tokens: TokenView[] = [];
+  private doors: ReadonlySet<number> = new Set();
   private gm = false;
   private tool: Tool = { kind: "mover" };
   private selected = new Set<string>();
@@ -109,6 +121,9 @@ export class Board {
   /** Quando cada golpe encosta: a reação ao dano nunca chega antes. */
   private readonly impacts = new Map<string, number>();
   private readonly timers = new Set<number>();
+  private signals: (Signal & { at: number; seed: number })[] = [];
+  private hold = 0;
+  private pointing = false;
   private turnAt = 0;
   private aim: Aim | null = null;
   private aimPoint: Point | null = null;
@@ -159,6 +174,7 @@ export class Board {
     this.stop.abort();
     this.observer.disconnect();
     clearInterval(this.boilTimer);
+    clearTimeout(this.hold);
     for (const t of this.timers) clearTimeout(t);
     cancelAnimationFrame(this.raf);
   }
@@ -180,10 +196,15 @@ export class Board {
     // Aba escondida não acumula: voltar para a mesa não pode soltar dez golpes de uma vez.
     if (document.hidden) return;
     let hit = 0;
+    const rolled = !this.calm && lines.some((l) => l.roll);
     for (const l of lines) {
       const { fx } = l;
       if (fx && (fx.part === "golpe" || fx.area)) this.later(this.calm ? 0 : DICE_MS, () => this.swing(fx, l.roll?.crit ?? null));
-      else if (l.delta && l.tokenId) this.hurt(l.tokenId, l.delta, hit++ * 60);
+      else if (l.delta && l.tokenId) {
+        // O 20 natural contra a morte chega junto com a rolagem: só levanta quando o dado para.
+        if (rolled) this.impacts.set(l.tokenId, performance.now() + DICE_MS);
+        this.hurt(l.tokenId, l.delta, hit++ * 60);
+      }
     }
   }
 
@@ -198,7 +219,7 @@ export class Board {
     if (fx.area) {
       const { x, y } = fx.area;
       const from = fx.area.shape === "circulo" ? [x, y] : [by.x + by.size / 2, by.y + by.size / 2];
-      const cells = areaCells(map, fx.area, by, { x, y }).filter((c) => this.gm || map.revealed[c] === "1");
+      const cells = areaCells(this.field(map), fx.area, by, { x, y }).filter((c) => this.gm || map.revealed[c] === "1");
       const dist = cells.map((c) => Math.hypot((c % map.w) + 0.5 - from[0]!, Math.floor(c / map.w) + 0.5 - from[1]!));
       area = { cells: new Map(cells.map((c, i) => [c, dist[i]!])), far: Math.max(1, ...dist) };
     }
@@ -206,6 +227,8 @@ export class Board {
     const times = swingTimes(fx.strike, squares, area !== null);
     this.swings.set(by.id, { by: by.id, to: to?.id ?? null, strike: fx.strike, at: now, ...times, ms: this.calm ? STILL_MS : times.ms, crit, color, seed: hash(by.id, Math.floor(now)), area });
     if (to) this.impacts.set(to.id, now + times.impact);
+    this.on.cue(fx.strike, { hit: times.impact });
+    if (crit) this.on.cue(crit, { wait: times.impact + 60 });
     if (this.calm) this.later(STILL_MS + 20, () => this.redraw());
     else if (crit === "acerto")
       this.later(times.impact, () => this.canvas.animate([{ transform: "none" }, { transform: "translate(5px,-3px)" }, { transform: "translate(-5px,2px)" }, { transform: "translate(3px,2px)" }, { transform: "none" }], { duration: 240 }));
@@ -217,18 +240,132 @@ export class Board {
     const at = this.calm ? now : Math.max(now + wait, this.impacts.get(id) ?? 0);
     const heal = delta > 0;
     this.hurts.set(id, { at, heal });
+    this.on.cue(heal ? "cura" : "dano", { wait: at - now });
     const max = this.tokens.find((t) => t.id === id)?.maxHp;
     this.floats.push({ id, text: heal ? `+${delta}` : `−${-delta}`, color: heal ? "#2f8a45" : C.red, at, heavy: -delta >= Math.max(10, (max ?? 40) / 2), seed: hash(id, this.floats.length, Math.floor(now)) });
     if (this.calm) this.later(FLOAT_MS + 20, () => this.redraw());
     this.redraw();
   }
 
+  /* ---------- "olha aqui" ---------- */
+
+  /** Devolve se o lugar está à vista. Fora da tela, uma seta na borda diz para que lado é. */
+  signal(s: Signal): boolean {
+    const now = performance.now();
+    this.signals = [...this.signals.filter((q) => q.who !== s.who && now - q.at < SIGNAL_MS), { ...s, at: now, seed: hash(s.who, Math.floor(now)) }];
+    this.later(SIGNAL_MS + 20, () => this.redraw());
+    this.redraw();
+    const spot = this.spotOf(s);
+    return spot !== null && !this.outside(spot);
+  }
+  /** Aponta o quadrado debaixo do ponteiro. `false` se ele não está no mapa. */
+  signalHover(): boolean {
+    if (this.hover < 0 || !this.map) return false;
+    this.on.signal(this.hover % this.map.w, Math.floor(this.hover / this.map.w));
+    return true;
+  }
+  /** O próximo clique aponta em vez de escolher. */
+  setPointing(on: boolean): void {
+    this.pointing = on;
+    this.dress();
+  }
+  /** Leva a vista até um quadrado, sem mexer no zoom. */
+  lookAt(x: number, y: number): void {
+    const { map } = this;
+    if (!map) return;
+    const cam = this.camMove?.to ?? this.cam;
+    const [px, py] = project(basisOf(cam, map, this.width, this.height), x + 0.5, y + 0.5, this.groundAt(map, y * map.w + x));
+    const v = this.pane();
+    this.auto = false;
+    this.glide({ ...cam, panX: cam.panX + v.x + v.w / 2 - px, panY: cam.panY + v.y + v.h / 2 - py }, 600);
+  }
+  /** O pedaço da tela que nenhum papel cobre. */
+  private pane(): Rect {
+    const { left, right, top, bottom } = this.inset;
+    return { x: left, y: top, w: Math.max(40, this.width - left - right), h: Math.max(40, this.height - top - bottom) };
+  }
+  private outside([x, y]: readonly [number, number]): boolean {
+    const v = this.pane();
+    return x < v.x || y < v.y || x > v.x + v.w || y > v.y + v.h;
+  }
+  private spotOf(s: Signal, b = this.basis()): [number, number] | null {
+    const { map } = this;
+    return map && s.x < map.w && s.y < map.h ? project(b, s.x + 0.5, s.y + 0.5, this.groundAt(map, s.y * map.w + s.x)) : null;
+  }
+
+  private paintSignals(b: Basis, now: number): void {
+    const { ctx } = this;
+    const v = this.pane();
+    for (const s of this.signals) {
+      const spot = this.spotOf(s, b);
+      const t = now - s.at;
+      if (!spot || t > SIGNAL_MS) continue;
+      const color = s.color ?? C.marker;
+      ctx.save();
+      ctx.globalAlpha = this.calm ? 1 : clamp((SIGNAL_MS - t) / 380);
+      if (this.outside(spot)) {
+        const mid = [v.x + v.w / 2, v.y + v.h / 2] as const;
+        const [dx, dy] = [spot[0] - mid[0], spot[1] - mid[1]];
+        const k = Math.min((v.w / 2 - 26) / Math.max(1, Math.abs(dx)), (v.h / 2 - 34) / Math.max(1, Math.abs(dy)));
+        const [ex, ey] = [mid[0] + dx * k, mid[1] + dy * k];
+        const push = this.calm ? 0 : Math.abs(Math.sin(t / 210)) * 8;
+        const len = Math.hypot(dx, dy) || 1;
+        this.paintArrow(ex - (dx / len) * push, ey - (dy / len) * push, Math.atan2(dy, dx) - Math.PI / 2, color, s.seed);
+        this.note([s.who], ex - (dx / len) * 70, ey - (dy / len) * 58 - 14, C.pen);
+      } else {
+        const squash = Math.abs(b.vy * b.cos + b.uy * b.sin) / b.size;
+        for (let i = 0; i < 3; i++) {
+          const k = this.calm ? (i + 1) / 3 : ((t / 1100 + i / 3) % 1);
+          ctx.globalAlpha = (this.calm ? 1 : clamp((SIGNAL_MS - t) / 380)) * (1 - k * 0.8);
+          for (const [tint, width] of [[C.paper, 7], [s.color ?? C.pen, 3.4]] as const) {
+            ctx.strokeStyle = tint;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.ellipse(...spot, b.size * (0.2 + k * 0.95), b.size * (0.2 + k * 0.95) * squash, 0, 0, 7);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = this.calm ? 1 : clamp((SIGNAL_MS - t) / 380);
+        const drop = this.calm ? 0 : t < 240 ? (1 - ease(t / 240)) * 90 : Math.abs(Math.sin((t - 240) / 230)) * 11 * clamp(1 - (t - 240) / 2600);
+        this.paintArrow(spot[0], spot[1] - 5 - drop, 0, color, s.seed);
+        this.note([s.who], spot[0], spot[1] + b.size * 0.3 + 6, C.pen);
+      }
+      ctx.restore();
+    }
+  }
+  /** Seta de canetão com a ponta em (x, y). `turn` 0 aponta para baixo. */
+  private paintArrow(x: number, y: number, turn: number, color: string, seed: number): void {
+    const { ctx } = this;
+    const shape = poly(-9, -58, 10, -56, 9, -26, 23, -27, 0, 0, -22, -25, -8, -26);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    trace(ctx, shape);
+    ctx.closePath();
+    ctx.strokeStyle = C.paper;
+    ctx.lineWidth = 11;
+    ctx.stroke();
+    ctx.fillStyle = C.paper;
+    ctx.fill();
+    pencil(ctx, shape, { color, seed, gap: 2.6, tint: 0.85 });
+    ink(ctx, shape, { color: C.pen, width: 2.8, seed, amp: 0.8 });
+    ctx.restore();
+  }
+
   /* ---------- mira ---------- */
+
+  /** O mapa como esta pessoa o vê, com as portas fechadas no caminho. */
+  private field = (map: MapView) => ({ w: map.w, h: map.h, terrain: map.terrain, height: map.height, doors: this.doors });
+  private dress(): void {
+    this.canvas.style.cursor = this.pointing || this.aim?.live || this.tool.kind !== "mover" ? "crosshair" : "grab";
+  }
 
   setAim(aim: Aim | null): void {
     if (!aim?.live || aim.from !== this.aim?.from || aim.area !== this.aim.area) this.aimPoint = null;
     this.aim = aim;
-    this.canvas.style.cursor = aim?.live ? "crosshair" : this.tool.kind === "mover" ? "grab" : "crosshair";
+    this.dress();
     this.redraw();
   }
 
@@ -272,8 +409,8 @@ export class Board {
         if (aim.area.shape !== "circulo") for (const c of cellsWithin(map, from, aim.area.size)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && map.terrain[c] !== "r") scene.cells.set(c, "rgb(255 225 74 / 0.42)");
         return scene;
       }
-      const key = `${from.x},${from.y},${to.x},${to.y},${aim.area.shape},${aim.area.size}`;
-      if (this.aimCells?.key !== key || this.aimCells.map !== map) this.aimCells = { key, map, cells: areaCells(map, aim.area, from, to) };
+      const key = `${from.x},${from.y},${to.x},${to.y},${aim.area.shape},${aim.area.size},${[...this.doors].join()}`;
+      if (this.aimCells?.key !== key || this.aimCells.map !== map) this.aimCells = { key, map, cells: areaCells(this.field(map), aim.area, from, to) };
       for (const c of this.aimCells.cells) scene.cells.set(c, "risco");
       for (const t of bodiesIn(map, new Set(this.aimCells.cells), this.tokens)) if (!isProp(t.look)) scene.rings.set(t.id, "alvo");
       scene.point = to;
@@ -319,6 +456,7 @@ export class Board {
     const known = new Map(this.tokens.map((t) => [t.id, t]));
     if (!animate) for (const m of [this.reveals, this.hops, this.pops, this.swings, this.hurts, this.falls, this.stamps, this.impacts]) m.clear();
     if (!animate) this.floats = [];
+    if (animate && same && prev !== map && [...map.revealed].some((r, i) => r === "1" && prev.revealed[i] !== "1")) this.on.cue("revelar");
     let grown = false;
     if (map && !same) {
       this.reveals.clear();
@@ -334,11 +472,18 @@ export class Board {
     }
     for (const t of tokens) {
       const old = known.get(t.id);
+      const lands = Math.max(now, this.impacts.get(t.id) ?? 0) + (t.down ? 170 : 0);
+      if (old && animate) {
+        if (old.down !== t.down) this.on.cue(t.down ? "queda" : "levanta", { wait: this.calm ? 0 : lands - now });
+        if (old.open !== t.open) this.on.cue(t.open ? "abre" : "fecha");
+        const [was, is] = [old, t].map((q) => (q.death ? deathState(q.death) : null));
+        if (was !== is && is && is !== "caido") this.on.cue(is === "morto" ? "morte" : "estavel", { wait: DICE_MS });
+      }
       if (old && animate && !this.calm) {
-        if (old.down !== t.down) this.falls.set(t.id, { at: Math.max(now, this.impacts.get(t.id) ?? 0) + (t.down ? 170 : 0), down: t.down });
+        if (old.down !== t.down) this.falls.set(t.id, { at: lands, down: t.down });
         for (const c of t.conditions) if (!old.conditions.includes(c)) this.stamps.set(`${t.id}|${c}`, now);
         // O baú que mostra os dentes: recorte novo, entra em pé de novo.
-        if (old.look !== t.look) this.pops.set(t.id, now);
+        if (old.look !== t.look || old.open !== t.open) this.pops.set(t.id, now);
       }
       if (!old && animate && !this.calm) this.pops.set(t.id, Math.max(now, map ? (this.reveals.get(t.y * map.w + t.x) ?? now) + 380 : now));
       const held = this.pending.get(t.id);
@@ -350,6 +495,7 @@ export class Board {
     }
     this.map = map;
     this.tokens = tokens;
+    this.doors = map ? closedDoors(map, tokens) : new Set();
     this.gm = gm;
     if (map && !same) {
       this.fitted = false;
@@ -371,7 +517,7 @@ export class Board {
 
   setTool(tool: Tool): void {
     this.tool = tool;
-    this.canvas.style.cursor = tool.kind === "mover" && !this.aim?.live ? "grab" : "crosshair";
+    this.dress();
     this.redraw();
   }
   /** Quadrados já marcados para uma sala que ainda não foi salva. */
@@ -500,11 +646,17 @@ export class Board {
     c.addEventListener("pointerdown", (e) => {
       const [sx, sy] = at(e);
       c.setPointerCapture(e.pointerId);
+      clearTimeout(this.hold);
       const pan = () => {
         this.camMove = null;
         this.drag = { kind: "pan", x: sx, y: sy, panX: this.cam.panX, panY: this.cam.panY, moved: false };
       };
       if (e.button !== 0 || this.space) return pan();
+      if (this.pointing) {
+        pan();
+        if (this.drag?.kind === "pan") this.drag.point = true;
+        return;
+      }
       if (this.aim?.live) {
         pan();
         if (this.drag?.kind === "pan") this.drag.aim = e.pointerType;
@@ -514,6 +666,8 @@ export class Board {
       switch (this.tool.kind) {
         case "mover": {
           const token = this.tokenAt(sx, sy);
+          // Peça que a pessoa pode arrastar não conta: pensar com ela na mão, sendo do mestre e escondida, mostraria o lugar à mesa.
+          if (cell >= 0 && !(token && (this.gm || token.mine))) this.hold = window.setTimeout(() => this.held(cell), HOLD_MS);
           if (!token) return pan();
           if (e.shiftKey && this.gm) {
             const ids = new Set(this.selected);
@@ -545,9 +699,11 @@ export class Board {
       const d = this.drag;
       if (d?.kind === "pan") {
         if (Math.hypot(sx - d.x, sy - d.y) > 4) [d.moved, this.auto] = [true, false];
+        if (d.moved) clearTimeout(this.hold);
         this.cam = { ...this.cam, panX: d.panX + sx - d.x, panY: d.panY + sy - d.y };
       } else if (d?.kind === "token") {
         if (Math.hypot(sx - d.sx, sy - d.sy) > 5) d.moved = true;
+        if (d.moved) clearTimeout(this.hold);
         [d.x, d.y, d.cell] = [sx, sy, this.cellAt(sx, sy)];
       } else if (d?.kind === "stroke" && this.map) {
         const cell = this.cellAt(sx, sy, d.heights);
@@ -568,7 +724,7 @@ export class Board {
         this.hover = cell;
         this.hoverToken = token;
         if (live) this.aimPoint = point;
-        if (live) c.style.cursor = "crosshair";
+        if (live || this.pointing) c.style.cursor = "crosshair";
         else if (this.tool.kind === "mover") c.style.cursor = token ? "pointer" : "grab";
       }
       this.redraw();
@@ -576,7 +732,11 @@ export class Board {
     const up = (e: PointerEvent) => {
       const d = this.drag;
       this.drag = null;
-      if (d?.kind === "pan" && d.aim) {
+      clearTimeout(this.hold);
+      if (d?.kind === "pan" && d.point) {
+        const cell = d.moved ? -1 : this.cellAt(...at(e));
+        if (cell >= 0 && this.map) this.on.signal(cell % this.map.w, Math.floor(cell / this.map.w));
+      } else if (d?.kind === "pan" && d.aim) {
         if (!d.moved) this.shoot(...at(e), d.aim);
       } else if (d?.kind === "pan" && !d.moved && this.tool.kind === "mover") this.on.select([]);
       if (d?.kind === "stroke") this.on.stroke([...d.cells]);
@@ -591,7 +751,7 @@ export class Board {
       this.redraw();
     };
     c.addEventListener("pointerup", up, opt);
-    c.addEventListener("pointercancel", () => ((this.drag = null), this.redraw()), opt);
+    c.addEventListener("pointercancel", () => (clearTimeout(this.hold), (this.drag = null), this.redraw()), opt);
     c.addEventListener("pointerleave", () => {
       if (this.drag) return;
       this.hover = -1;
@@ -606,6 +766,14 @@ export class Board {
     };
     window.addEventListener("keydown", key(true), opt);
     window.addEventListener("keyup", key(false), opt);
+  }
+
+  private held(cell: number): void {
+    const { map, drag } = this;
+    if (!map || !drag) return;
+    // Já apontou: soltar aqui não limpa a seleção.
+    if (drag.kind === "pan") drag.moved = true;
+    this.on.signal(cell % map.w, Math.floor(cell / map.w));
   }
 
   private basis(): Basis {
@@ -686,8 +854,9 @@ export class Board {
       for (const [id, at] of this.stamps) if (now - at > 260) this.stamps.delete(id);
       for (const [id, at] of this.impacts) if (now > at) this.impacts.delete(id);
       this.floats = this.floats.filter((f) => now - f.at <= FLOAT_MS);
+      this.signals = this.signals.filter((s) => now - s.at <= SIGNAL_MS);
       busy ||= this.reveals.size + this.hops.size + this.pops.size > 0;
-      busy ||= !this.calm && (this.swings.size + this.hurts.size + this.falls.size + this.stamps.size + this.floats.length > 0 || (this.turnToken !== null && now - this.turnAt < RING_MS));
+      busy ||= !this.calm && (this.swings.size + this.hurts.size + this.falls.size + this.stamps.size + this.floats.length + this.signals.length > 0 || (this.turnToken !== null && now - this.turnAt < RING_MS));
 
       const standing = this.placeTokens(b, map, now);
       const all = this.order.flatMap((c) => standing.get(c) ?? []);
@@ -737,6 +906,7 @@ export class Board {
         paintFloat(ctx, f, now, x, y, scale, this.calm);
       }
       if (this.tool.kind === "nevoa" || this.tool.kind === "laco") this.paintRoomNames(b, map);
+      this.paintSignals(b, now);
     }
     this.on.frame();
     if (busy) this.redraw();
@@ -1174,8 +1344,9 @@ export class Board {
     const meters = metersApart(from.t, body);
     const band: Band = bandOf(aim, meters);
     const wall = wallBetween(map, from.t, body);
+    const door = !wall && wallBetween(this.field(map), from.t, body);
     const end = to ? bodyOf(to.rect) : project(b, spot.x + 0.5, spot.y + 0.5, this.groundAt(map, this.hover));
-    const bad = band === "fora" || wall;
+    const bad = band === "fora" || wall || door;
     const shot = isShot(aim, meters) || (aim.reach === undefined && !aim.range);
     const [mx, my] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - (shot ? Math.min(110, Math.hypot(end[0] - start[0], end[1] - start[1]) * 0.42) : 0)];
     for (const [color, width] of [[C.paper, 6], [bad ? C.red : C.pen, 2.6]] as const) {
@@ -1191,7 +1362,7 @@ export class Board {
     const lines = [to ? `${to.t.name} · ${formatMeters(meters)}` : formatMeters(meters)];
     if (band === "fora") lines.push(`fora do alcance (${formatMeters(aim.range?.[1] ?? aim.reach ?? 0)})`);
     if (band === "longe") lines.push(aim.farHurts ? "longe: com desvantagem" : "longe");
-    if (wall) lines.push("parede no caminho");
+    if (wall || door) lines.push(wall ? "parede no caminho" : "porta fechada no caminho");
     // Só o que esta pessoa vê: um goblin escondido ao lado não pode se anunciar aqui.
     if (to && shot && aim.range && band !== "fora" && this.tokens.some((t) => !t.down && !isProp(t.look) && (t.kind === "monstro") !== (from.t.kind === "monstro") && t.kind !== "npc" && metersApart(from.t, t) <= 1.5)) lines.push("inimigo colado: cabe desvantagem");
     this.note(lines, to ? to.rect.x + to.rect.w / 2 : end[0], to ? to.rect.y + to.rect.h + 8 : end[1] + 18, bad ? C.red : C.pen);
@@ -1388,7 +1559,8 @@ export class Board {
     const name = t.name + (this.gm && t.hidden ? " (escondido)" : "");
     ctx.font = "600 13px 'Shantell Sans Variable', sans-serif";
     const w = ctx.measureText(name).width + 14;
-    const deep = t.hp !== undefined && t.maxHp ? 32 : 23;
+    const bar = t.hp !== undefined && t.maxHp ? 32 : 23;
+    const deep = bar + (t.death ? 17 : 0);
     // Embaixo, em cima ou ao lado: o primeiro lugar que não tampa outra peça.
     const mid = rect.x + rect.w / 2;
     const side = rect.w / 2 + w / 2 + 8;
@@ -1408,6 +1580,7 @@ export class Board {
     ctx.fill();
     ctx.stroke();
     this.label(name, cx, y + 10.5, 13, C.pen, "center");
+    if (t.death) this.paintDeath(t.death, cx, y + bar - 1);
     if (t.hp !== undefined && t.maxHp) {
       const full = Math.max(46, w - 8);
       ctx.fillStyle = C.paper;
@@ -1419,6 +1592,45 @@ export class Board {
       ctx.fillRect(cx - full / 2 + 1.5, y + 23.5, (full - 3) * clamp(t.hp / t.maxHp), 4);
     }
     if (t.conditions.length) this.paintConditions(s, now);
+  }
+
+  /** A contagem de quem está no chão, à vista de toda a mesa. */
+  private paintDeath(d: Death, cx: number, top: number): void {
+    const { ctx } = this;
+    const state = deathState(d);
+    const color = state === "morto" ? C.red : state === "estavel" ? "#2f7d40" : C.pen;
+    ctx.fillStyle = state === "morto" ? C.red : C.paper;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 41, top, 82, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+    if (state !== "caido") return this.label(state === "morto" ? "morreu" : "estável", cx, top + 8.5, 12, state === "morto" ? C.paper : color, "center", 700);
+    for (let i = 0; i < 6; i++) {
+      const good = i < 3;
+      const on = good ? i < d.ok : i - 3 < d.fail;
+      const tint = good ? "#3f9b52" : (C.red as string);
+      const x = cx - 32 + i * 11 + (good ? 0 : 9);
+      ctx.strokeStyle = tint;
+      ctx.beginPath();
+      if (good) ctx.arc(x, top + 8, 3.7, 0, 7);
+      else {
+        // Falha é um xis: quem não distingue verde de vermelho lê do mesmo jeito.
+        ctx.moveTo(x - 3.4, top + 4.6);
+        ctx.lineTo(x + 3.4, top + 11.4);
+        ctx.moveTo(x + 3.4, top + 4.6);
+        ctx.lineTo(x - 3.4, top + 11.4);
+      }
+      ctx.lineWidth = on ? 2.6 : 1.1;
+      ctx.globalAlpha = on ? 1 : 0.45;
+      ctx.stroke();
+      if (on && good) {
+        ctx.fillStyle = tint;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   private paintConditions(s: Placed, now: number): void {

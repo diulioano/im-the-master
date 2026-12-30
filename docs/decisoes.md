@@ -54,6 +54,27 @@ O que o tabuleiro não pode contar:
 
 Como foi feito: o servidor manda no diário quem atacou, como e em quem (`fx` em `shared/room.ts`), e cada tela encena. `src/board/fx.ts` só tem tempo e traço. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
 
+## Desfazer, morte, portas, bilhetes, sinal e sons
+
+A mesa joga normalmente on-line. Por isso não há modo de digitar dado físico, e o que chama a atenção de alguém (vez, bilhete, sinal) toca mesmo com a aba em segundo plano.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Desfazer volta o PV ao número de antes | Apagaria a cura ou o dano que veio depois | Tira só aquele golpe e refaz a conta com o que aconteceu depois, morte inclusive |
+| Quem pode desfazer | Jogador apagando dano do mestre | O mestre desfaz tudo; o jogador, só o que ele mesmo fez, e nunca o próprio teste contra a morte |
+| Teste contra a morte escondido, como em algumas mesas | On-line, ninguém sabe se o site travou | Contagem à vista de todos, na etiqueta da peça. Sucesso é bolinha e falha é xis, para não depender de cor |
+| Monstro também rola contra a morte | Trabalho sem ganho para o mestre | Só personagem com ficha |
+| Abrir a porta revela a sala | Mostrar não tem volta | O site pergunta qual sala, e "Deixar coberto" é uma resposta. Só o mestre abre |
+| Jogador escreve bilhete para outro jogador | Vira conversa paralela que o mestre não vê | Só mestre para jogador e jogador para mestre |
+| Segurar o clique em cima de uma peça aponta o lugar | O mestre pensa com um monstro escondido na mão e entrega onde ele está | Segurar vale no chão e em peça que a pessoa não pode arrastar. Para o resto, tecla O ou o botão |
+| Som ligado de início | Assusta quem está de fone ou em chamada | Desligado, por aparelho, com volume |
+
+Regras do SRD 5.1 usadas: d20 de 10 para cima é sucesso; 1 natural vale duas falhas; 20 natural levanta com 1 PV; dano a 0 PV é uma falha, ou duas se for crítico; sobra de dano igual ao PV máximo mata na hora; quem está estável e leva dano recomeça a contagem.
+
+O que continua sem vazar: bilhete não sai do servidor para mais ninguém; porta e sinal em lugar coberto não geram nem um quadro de rede para os jogadores; os sons saem só do que aquela tela já recebeu.
+
+Os sons são sintetizados em `src/ui/sound.ts`, sem arquivo para baixar.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

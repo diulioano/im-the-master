@@ -88,7 +88,7 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
   const close = () => setVerb("mover");
   const undo = (
     <button type="button" className="link mt-3 w-fit text-sm disabled:text-graphite disabled:no-underline" disabled={!onUndo} onClick={onUndo} title="Ctrl+Z">
-      Desfazer pincelada
+      Desfazer
     </button>
   );
   const fog = (mode: Extract<Tool, { kind: "nevoa" }>["mode"], name: string) => (

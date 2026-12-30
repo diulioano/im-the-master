@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, type Rng, type RollResult } from "./dice";
+import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { MAX_HEIGHT, MAX_SIDE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, type GameMap } from "./map";
 import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, STRIKES, monsterOf, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Strike } from "./srd";
 
@@ -30,11 +31,19 @@ export type Token = {
   monster?: MonsterId;
   hp?: number;
   maxHp?: number;
+  /** Só porta. Sem o campo, fechada. */
+  open?: true;
 };
-export type Sheet = { id: string; ownerId: string; data: Character };
+/** `death`: testes contra a morte. Fica fora de `data`, que o jogador salva inteira. */
+export type Sheet = { id: string; ownerId: string; data: Character; death?: Death };
 export type TurnEntry = { tokenId: string; init: number };
 export type Turn = { order: TurnEntry[]; at: number; round: number };
 export type Session = { id: string; number: number; startedAt: number; endedAt: number | null };
+
+/** De quem é a vida: personagem guarda na ficha, o resto na própria peça. */
+export type LifeKey = { sheetId: string } | { tokenId: string };
+/** `id` é o da linha no diário. `by: null` = só o mestre desfaz. `open`: a mesa toda leu a linha. */
+export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean };
 
 export type RoomState = {
   schema: number;
@@ -46,11 +55,13 @@ export type RoomState = {
   sheets: Record<string, Sheet>;
   turn: Turn | null;
   session: Session | null;
+  /** Últimas mudanças de vida, da mais antiga para a mais nova. */
+  recent: Change[];
 };
 
-export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "mesa";
+export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "mesa" | "bilhete";
 /** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
-export type Fx = { part: "golpe" | "dano"; strike: Strike; by: string; at?: string; area?: Area & { x: number; y: number } };
+export type Fx = { part: "golpe" | "dano"; strike: Strike; by: string; at?: string; area?: Area & { x: number; y: number }; /** Dano crítico: no chão, vale duas falhas. */ crit?: true };
 /** Público e nomes ficam congelados na hora: revelar algo depois não abre o passado. */
 export type LogEntry = {
   id: string;
@@ -59,7 +70,8 @@ export type LogEntry = {
   kind: LogKind;
   who: string;
   text: string;
-  audience: "todos" | "mestre";
+  /** `bilhete`: só quem escreveu e quem recebeu, em `note`. */
+  audience: "todos" | "mestre" | "bilhete";
   roll?: RollResult & { advantage?: "vantagem" | "desvantagem" };
   color?: string;
   tokenId?: string;
@@ -72,6 +84,9 @@ export type LogEntry = {
   hint?: string;
   /** Só para o mestre: a rolagem que virou este dano. */
   of?: string;
+  /** Esta linha desfez aquela. */
+  undid?: string;
+  note?: { from: string; to: string; /** Nome de quem recebe, congelado. */ name: string };
 };
 
 const id = z.string().min(1).max(64);
@@ -118,10 +133,16 @@ export const CommandSchema = z.discriminatedUnion("t", [
   }),
   z.object({ t: z.literal("peca.tirar"), tokenIds: z.array(id).min(1).max(100) }),
   /** Negativo = dano, positivo = cura. `of`: a rolagem de onde veio. */
-  z.object({ t: z.literal("pv"), tokenIds: z.array(id).min(1).max(50), delta: z.number().int().min(-999).max(999), of: id.optional() }),
+  z.object({ t: z.literal("pv"), tokenIds: z.array(id).min(1).max(50), delta: z.number().int().min(-999).max(999), of: id.optional(), crit: z.boolean().optional() }),
+  /** `ids`: as linhas do diário que saem. */
+  z.object({ t: z.literal("pv.desfazer"), ids: z.array(id).min(1).max(50) }),
+  z.object({ t: z.literal("porta"), tokenId: id, open: z.boolean() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
+  z.object({ t: z.literal("morte.rolar"), sheetId: id, advantage: z.enum(["vantagem", "desvantagem"]).optional() }),
+  /** O mestre acerta a contagem: três sucessos estabilizam, três falhas matam. */
+  z.object({ t: z.literal("morte.marcar"), sheetId: id, ok: z.number().int().min(0).max(3), fail: z.number().int().min(0).max(3) }),
   z.object({
     t: z.literal("rolar"),
     formula: z.string().min(2).max(40),
@@ -144,6 +165,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("iniciativa.proximo") }),
   z.object({ t: z.literal("iniciativa.encerrar") }),
   z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(600) }),
+  z.object({ t: z.literal("bilhete"), to: id, text: z.string().trim().min(1).max(600) }),
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 
@@ -161,6 +183,7 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     sheets: {},
     turn: null,
     session: null,
+    recent: [],
   };
 }
 
@@ -200,7 +223,9 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete"]);
+/** Desfazer é para o engano de agora, não para rever a sessão. */
+const RECENT_KEPT = 40;
 /** Um erro só para tudo que o jogador não pode alcançar, para não dar pista. */
 const OUT_OF_REACH = "Não dá para ir até ali.";
 
@@ -220,6 +245,25 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
   const done = (next: Partial<RoomState>, log: LogEntry[] = []): Outcome => ({ ok: true, state: { ...state, ...next }, log });
   const putMap = (m: GameMap) => ({ maps: { ...state.maps, [m.id]: m } });
   const mySheet = Object.values(state.sheets).find((s) => s.ownerId === userId);
+  const remember = (fresh: Change[]) => ({ recent: [...state.recent, ...fresh].slice(-RECENT_KEPT) });
+
+  /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
+  const wound = (all: Bodies, key: LifeKey, name: string, delta: number, o: { open: boolean; tokenId?: string | undefined; of?: string | undefined; crit?: boolean | undefined }) => {
+    const life = lifeOf(all, key)!;
+    const before = life.now;
+    const after = change(before, life.max, delta, life.mortal, o.crit);
+    const line = entry({
+      kind: delta < 0 ? "dano" : "cura",
+      who: name,
+      text: hpText(delta, before, after),
+      delta,
+      audience: o.open ? "todos" : "mestre",
+      ...(o.tokenId ? { tokenId: o.tokenId } : {}),
+      ...(o.of ? { of: o.of } : {}),
+    });
+    const undo: Change = { id: line.id, key, by: userId, what: `${Math.abs(delta)} de ${delta < 0 ? "dano" : "cura"} em ${name}`, open: o.open, before, after, delta, ...(o.crit ? { crit: true } : {}) };
+    return { all: withLife(all, key, after), line, undo };
+  };
 
   switch (cmd.t) {
     case "mesa.editar": {
@@ -367,26 +411,50 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     }
 
     case "pv": {
-      const tokens = { ...state.tokens };
-      const sheets = { ...state.sheets };
+      let all: Bodies = state;
       const log: LogEntry[] = [];
+      const fresh: Change[] = [];
       for (const tokenId of new Set(cmd.tokenIds)) {
-        const t = tokens[tokenId];
-        if (!t || t.kind === "objeto") continue;
-        const sheet = t.charId ? sheets[t.charId] : undefined;
-        let left: number;
-        if (sheet) {
-          const data = changeHp(sheet.data, cmd.delta);
-          sheets[sheet.id] = { ...sheet, data };
-          left = data.hp;
-        } else {
-          left = Math.max(0, Math.min(t.maxHp ?? 0, (t.hp ?? 0) + cmd.delta));
-          tokens[t.id] = { ...t, hp: left };
-        }
-        log.push(hpEntry(entry, t.name, cmd.delta, left, publicly(state, t), t.id, cmd.of));
+        const t = state.tokens[tokenId];
+        const key = t && keyOf(t);
+        if (!key || !lifeOf(all, key)) continue;
+        const hit = wound(all, key, t.name, cmd.delta, { open: publicly(state, t), tokenId: t.id, of: cmd.of, crit: cmd.crit });
+        all = hit.all;
+        log.push(hit.line);
+        fresh.push(hit.undo);
       }
       if (!log.length) return fail("Selecione uma criatura.");
-      return done({ tokens, sheets }, log);
+      return done({ tokens: all.tokens, sheets: all.sheets, ...remember(fresh) }, log);
+    }
+    case "pv.desfazer": {
+      const picked = state.recent.filter((c) => cmd.ids.includes(c.id) && (gm || c.by === userId));
+      let all: Bodies = state;
+      let recent = state.recent;
+      const log: LogEntry[] = [];
+      // Do mais novo para o mais velho: cada um sai de cima do anterior.
+      for (const { id: gone } of picked.reverse()) {
+        const at = recent.findIndex((c) => c.id === gone);
+        const c = recent[at]!;
+        const life = lifeOf(all, c.key);
+        if (!life) continue;
+        const later = recent.slice(at + 1).filter((q) => sameKey(q.key, c.key));
+        const again = replay(c, later, life.now, life.max, life.mortal);
+        const fixed = new Map(again?.later.map((q) => [q.id, q]));
+        recent = recent.filter((q) => q.id !== gone).map((q) => fixed.get(q.id) ?? q);
+        all = withLife(all, c.key, again?.now ?? shift(c, life.now, life.max, life.mortal));
+        const t = "tokenId" in c.key ? state.tokens[c.key.tokenId] : undefined;
+        log.push(entry({ kind: "mesa", who: me.name, text: `desfez ${c.what}.`, undid: gone, audience: c.open && (!t || publicly(state, t)) ? "todos" : "mestre" }));
+      }
+      if (!log.length) return fail("Isso já foi desfeito, ou é antigo demais.");
+      return done({ tokens: all.tokens, sheets: all.sheets, recent }, log);
+    }
+
+    case "porta": {
+      const t = state.tokens[cmd.tokenId];
+      if (t?.kind !== "objeto" || t.look !== "porta") return fail("Isso não é uma porta.");
+      if (cmd.open === (t.open === true)) return done({});
+      const { open: _, ...shut } = t;
+      return done({ tokens: { ...state.tokens, [t.id]: cmd.open ? { ...shut, open: true } : shut } });
     }
 
     case "ficha.salvar": {
@@ -396,9 +464,10 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!old && Object.keys(state.sheets).length >= 60) return fail("Limite de 60 fichas por mesa.");
       const maxHp = derive(cmd.data).maxHp;
       // PV de ficha existente só muda por dano e cura: o formulário pode ter sido aberto antes do golpe.
-      const hp = old ? old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp) : cmd.data.hp;
+      // Quem está no chão não levanta por subir de nível.
+      const hp = !old ? cmd.data.hp : old.data.hp && old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp);
       const data = { ...cmd.data, hp: Math.min(hp, maxHp) };
-      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data };
+      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}) };
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens)) if (t.charId === sheet.id && t.name !== data.name) tokens[t.id] = { ...t, name: data.name };
       return done({ sheets: { ...state.sheets, [sheet.id]: sheet }, tokens }, old ? [] : [entry({ kind: "mesa", who: data.name, text: "entrou na história.", color: data.color })]);
@@ -406,8 +475,44 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "ficha.pv": {
       const sheet = state.sheets[cmd.sheetId];
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
-      const data = changeHp(sheet.data, cmd.delta);
-      return done({ sheets: { ...state.sheets, [sheet.id]: { ...sheet, data } } }, [hpEntry(entry, data.name, cmd.delta, data.hp, true, Object.values(state.tokens).find((t) => t.charId === sheet.id)?.id)]);
+      const death = lifeOf(state, { sheetId: sheet.id })!.now.death;
+      if (!gm && cmd.delta > 0 && death && deathState(death) === "morto") return fail("Cura não traz de volta quem morreu. Fale com o mestre.");
+      const hit = wound(state, { sheetId: sheet.id }, sheet.data.name, cmd.delta, { open: true, tokenId: tokenOf(state, sheet)?.id });
+      return done({ sheets: hit.all.sheets, ...remember([hit.undo]) }, [hit.line]);
+    }
+    case "morte.rolar": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
+      const key = { sheetId: sheet.id };
+      const before = lifeOf(state, key)!.now;
+      if (!before.death) return fail("Só quem está com 0 PV rola contra a morte.");
+      if (!dying(before)) return fail(deathState(before.death) === "morto" ? "Quem morreu não rola mais." : "Já está estável: não precisa rolar.");
+      const roll = rollFormula("1d20", ctx.rng, cmd.advantage ?? "normal")!;
+      const after = deathSave(before, roll.total);
+      const { data } = sheet;
+      const tokenId = tokenOf(state, sheet)?.id;
+      const on = { who: data.name, color: data.color, ...(tokenId ? { tokenId } : {}) };
+      const good = roll.total >= 10;
+      const count = !after.death ? "" : good ? `, sucesso ${after.death.ok} de 3` : `, falha ${after.death.fail} de 3`;
+      const line = entry({ ...on, kind: "rolagem", text: `Teste contra a morte${count}`, roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) } });
+      const end = !after.death ? entry({ ...on, kind: "cura", text: "voltou a si com 1 PV.", delta: 1 }) : dying(after) ? null : fate(entry, on, after.death);
+      // Quem rolou não desfaz a própria sorte.
+      const undo: Change = { id: line.id, key, by: null, what: `um teste contra a morte de ${data.name}`, open: true, before, after, save: roll.total };
+      return done({ sheets: withLife(state, key, after).sheets, ...remember([undo]) }, end ? [line, end] : [line]);
+    }
+    case "morte.marcar": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet) return fail("Ficha não encontrada.");
+      const key = { sheetId: sheet.id };
+      const before = lifeOf(state, key)!.now;
+      if (!before.death) return fail("Só vale para quem está com 0 PV.");
+      const death: Death = cmd.fail >= 3 ? { ok: cmd.ok >= 3 ? 0 : cmd.ok, fail: 3 } : cmd.ok >= 3 ? { ok: 3, fail: 0 } : { ok: cmd.ok, fail: cmd.fail };
+      const after = { ...before, death };
+      const tokenId = tokenOf(state, sheet)?.id;
+      const news = deathState(death) !== deathState(before.death) && !dying(after);
+      const line = fate(entry, { who: sheet.data.name, color: sheet.data.color, ...(tokenId ? { tokenId } : {}) }, death);
+      const undo: Change = { id: line.id, key, by: null, what: `“${line.text.slice(0, -1)}” de ${sheet.data.name}`, open: true, before, after };
+      return done({ sheets: withLife(state, key, after).sheets, ...(news ? remember([undo]) : {}) }, news ? [line] : []);
     }
     case "ficha.apagar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -439,7 +544,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const map = token && state.maps[token.mapId];
       const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
-        token && attack ? { fx: { part: attack.part, strike: attack.strike, by: token.id, ...(target && (all || seen) ? { at: target.id } : {}), ...(area && (all || lit) ? { area } : {}) } } : {};
+        token && attack ? { fx: { part: attack.part, strike: attack.strike, by: token.id, ...(target && (all || seen) ? { at: target.id } : {}), ...(area && (all || lit) ? { area } : {}), ...(attack.part === "dano" && cmd.crit ? { crit: true as const } : {}) } } : {};
       const textFor = (all: boolean): string => label + save + (target && (all || seen) ? ` em ${target.name}` : "");
       const partial = !secret && ((target && !seen) || !lit);
       const hint = target && attack?.part === "golpe" ? armorHint(state, target, roll) : area && attack?.save ? `CD ${attack.save.dc}` : undefined;
@@ -486,14 +591,48 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
 
     case "narrar":
       return done({}, [entry({ kind: "narracao", who: me.name, text: cmd.text })]);
+    case "bilhete": {
+      const to = state.members[cmd.to];
+      if (!to || to.userId === userId) return fail("Essa pessoa não está na mesa.");
+      if (!gm && to.role !== "mestre") return fail("Bilhete de jogador vai só para o mestre.");
+      return done({}, [entry({ kind: "bilhete", who: me.name, text: cmd.text, audience: "bilhete", note: { from: userId, to: to.userId, name: to.name } })]);
+    }
   }
 }
 
-function hpEntry(entry: (e: Pick<LogEntry, "kind" | "who" | "text"> & Partial<LogEntry>) => LogEntry, who: string, delta: number, left: number, visible: boolean, tokenId?: string, of?: string): LogEntry {
-  const hurt = delta < 0;
-  const text = hurt ? `levou ${-delta} de dano${left === 0 ? " e caiu." : "."}` : `recuperou ${delta} PV.`;
-  return entry({ kind: hurt ? "dano" : "cura", who, text, delta, audience: visible ? "todos" : "mestre", ...(tokenId ? { tokenId } : {}), ...(of ? { of } : {}) });
+/* ---------- vida ---------- */
+
+type Bodies = Pick<RoomState, "tokens" | "sheets">;
+type NewEntry = (e: Pick<LogEntry, "kind" | "who" | "text"> & Partial<LogEntry>) => LogEntry;
+const sameKey = (a: LifeKey, b: LifeKey): boolean => ("sheetId" in a ? "sheetId" in b && a.sheetId === b.sheetId : "tokenId" in b && a.tokenId === b.tokenId);
+const keyOf = (t: Token): LifeKey | null => (t.kind === "objeto" ? null : t.charId ? { sheetId: t.charId } : { tokenId: t.id });
+const tokenOf = (state: RoomState, sheet: Sheet): Token | undefined => Object.values(state.tokens).find((t) => t.charId === sheet.id);
+
+/** A contagem de quem está a 0 PV; `null` para quem está de pé. Mesa antiga não tem o campo: começa do zero. */
+export const deathOf = (s: Sheet): Death | null => (s.data.hp > 0 ? null : (s.death ?? { ok: 0, fail: 0 }));
+
+function lifeOf(all: Bodies, key: LifeKey): { now: Vitals; max: number; mortal: boolean } | null {
+  if ("sheetId" in key) {
+    const sheet = all.sheets[key.sheetId];
+    return sheet ? { now: { hp: sheet.data.hp, temp: sheet.data.tempHp, death: deathOf(sheet) }, max: derive(sheet.data).maxHp, mortal: true } : null;
+  }
+  const t = all.tokens[key.tokenId];
+  return t ? { now: { hp: t.hp ?? 0, temp: 0, death: null }, max: t.maxHp ?? 0, mortal: false } : null;
 }
+function withLife(all: Bodies, key: LifeKey, v: Vitals): Bodies {
+  if ("tokenId" in key) return { sheets: all.sheets, tokens: { ...all.tokens, [key.tokenId]: { ...all.tokens[key.tokenId]!, hp: v.hp } } };
+  const { id: sheetId, ownerId, data } = all.sheets[key.sheetId]!;
+  return { tokens: all.tokens, sheets: { ...all.sheets, [sheetId]: { id: sheetId, ownerId, data: { ...data, hp: v.hp, tempHp: v.temp }, ...(v.death ? { death: v.death } : {}) } } };
+}
+
+function hpText(delta: number, before: Vitals, after: Vitals): string {
+  if (delta >= 0) return `recuperou ${delta} PV${before.hp === 0 && after.hp > 0 ? " e levantou" : ""}.`;
+  const text = `levou ${-delta} de dano`;
+  if (after.death?.fail === 3 && before.death?.fail !== 3) return `${text} e morreu.`;
+  if (before.hp > 0) return after.hp === 0 ? `${text} e caiu.` : `${text}.`;
+  return after.death && after.death.fail !== before.death?.fail ? `${text} no chão: falha ${after.death.fail} de 3 contra a morte.` : `${text}.`;
+}
+const fate = (entry: NewEntry, on: Pick<LogEntry, "who"> & Partial<LogEntry>, d: Death): LogEntry => entry({ ...on, kind: "mesa", text: deathState(d) === "morto" ? "morreu." : "se estabilizou." });
 
 /** O site só conta ao mestre: cobertura, magia Escudo e item mágico ele não conhece. */
 function armorHint(state: RoomState, t: Token, roll: RollResult): string | undefined {
@@ -502,13 +641,6 @@ function armorHint(state: RoomState, t: Token, roll: RollResult): string | undef
   if (ac === undefined) return undefined;
   const hits = roll.crit === "acerto" || (roll.crit !== "falha" && roll.total >= ac);
   return `CA ${ac}: ${hits ? "acerta" : "erra"}`;
-}
-
-/** Dano come primeiro os PV temporários, como manda o 5e. */
-export function changeHp(c: Character, delta: number): Character {
-  if (delta >= 0) return { ...c, hp: Math.min(derive(c).maxHp, c.hp + delta) };
-  const absorbed = Math.min(c.tempHp, -delta);
-  return { ...c, tempHp: c.tempHp - absorbed, hp: Math.max(0, c.hp + delta + absorbed) };
 }
 
 function dropFromTurn(turn: Turn | null, gone: Set<string>): Turn | null {

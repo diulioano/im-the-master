@@ -1,6 +1,6 @@
 /** Uma mesa aberta. A tela não sabe se do outro lado há um servidor ou a demonstração. */
 import type { Command } from "../../shared/room";
-import type { ClientMessage, LogView, ServerMessage, View, ViewOptions } from "../../shared/view";
+import type { ClientMessage, LogView, ServerMessage, Signal, View, ViewOptions } from "../../shared/view";
 import { api, ApiError } from "./api";
 
 export type Status = "abrindo" | "ligada" | "religando" | "fora";
@@ -19,6 +19,9 @@ export interface TableClient {
   snapshot(): Snapshot;
   /** Linhas novas do diário, na hora em que acontecem. */
   onLog(fn: (lines: LogView[]) => void): () => void;
+  /** Alguém apontou um lugar no mapa. */
+  onSignal(fn: (s: Signal) => void): () => void;
+  signal(x: number, y: number): void;
   /** Devolve a mensagem de erro, ou null se deu certo. */
   send(cmd: Command): Promise<string | null>;
   look(opts: ViewOptions): void;
@@ -31,6 +34,7 @@ export abstract class BaseTable implements TableClient {
   protected snap: Snapshot = { view: null, log: [], online: [], status: "abrindo", live: false };
   private readonly fns = new Set<() => void>();
   private readonly logFns = new Set<(lines: LogView[]) => void>();
+  private readonly signalFns = new Set<(s: Signal) => void>();
   private readonly waiting = new Map<string, (error: string | null) => void>();
 
   subscribe = (fn: () => void): (() => void) => {
@@ -40,6 +44,10 @@ export abstract class BaseTable implements TableClient {
   onLog(fn: (lines: LogView[]) => void): () => void {
     this.logFns.add(fn);
     return () => this.logFns.delete(fn);
+  }
+  onSignal(fn: (s: Signal) => void): () => void {
+    this.signalFns.add(fn);
+    return () => this.signalFns.delete(fn);
   }
   snapshot = (): Snapshot => this.snap;
 
@@ -76,6 +84,9 @@ export abstract class BaseTable implements TableClient {
       case "presentes":
         this.set({ online: m.online });
         break;
+      case "sinal":
+        for (const fn of this.signalFns) fn(m.signal);
+        break;
       case "fora":
         this.settleAll(m.reason);
         this.set({ status: "fora", reason: m.reason });
@@ -87,6 +98,7 @@ export abstract class BaseTable implements TableClient {
   }
 
   abstract send(cmd: Command): Promise<string | null>;
+  abstract signal(x: number, y: number): void;
   abstract look(opts: ViewOptions): void;
   abstract close(): void;
 }
@@ -191,6 +203,10 @@ export class SocketTable extends BaseTable {
       if (this.outbox.delete(cmdId)) this.settle(cmdId, "Sem resposta da mesa. Confira a conexão e tente de novo.");
     }, GIVE_UP_MS);
     return this.wait(cmdId);
+  }
+  /** Sem rede, o sinal se perde de propósito: apontar com atraso só confunde. */
+  signal(x: number, y: number): void {
+    this.post({ t: "sinal", x, y });
   }
   look(opts: ViewOptions): void {
     this.opts = opts;

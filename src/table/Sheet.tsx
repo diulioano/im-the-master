@@ -7,6 +7,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } 
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout } from "../ui/kit";
 import { Attacks, SpellForm } from "./Attacks";
+import { DeathPanel } from "./Death";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
@@ -56,7 +57,7 @@ export function HpInput({ onDelta, autoFocus, id }: { onDelta: (delta: number) =
 }
 
 export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode }) {
-  const { view, run, roll, attack } = useTable();
+  const { view, run, roll, attack, gm, writeTo } = useTable();
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
@@ -81,7 +82,16 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
           <p>
             {race.name}, {cls.name.toLowerCase()} de nível {c.level}
           </p>
-          {!mine && <p className="text-sm text-graphite">Ficha de {sheet.owner}</p>}
+          {!mine && (
+            <p className="text-sm text-graphite">
+              Ficha de {sheet.owner}
+              {gm && view.table.members.some((m) => m.userId === sheet.ownerId) && (
+                <button type="button" className="link ml-2" onClick={() => writeTo(sheet.ownerId)}>
+                  Mandar bilhete
+                </button>
+              )}
+            </p>
+          )}
           {mine && onEdit && (
             <button type="button" className="link mt-1 text-sm" onClick={onEdit}>
               Editar ficha
@@ -104,6 +114,7 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
           <HpBar hp={c.hp} maxHp={d.maxHp} temp={c.tempHp} />
         </div>
       </section>
+      <DeathPanel sheet={sheet} canRoll={canRoll} />
 
       <dl className="mt-4 grid grid-cols-4 border-y-[1.6px] border-pen py-2 text-center">
         <Stat label="CA" value={String(d.ac)} />

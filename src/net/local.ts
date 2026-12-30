@@ -6,7 +6,7 @@ import { cryptoRng } from "../../shared/dice";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
 import { withSampleMap } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
-import { logFor, patchBetween, viewFor, type ServerMessage, type ViewOptions } from "../../shared/view";
+import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type ViewOptions } from "../../shared/view";
 import { BaseTable } from "./table";
 
 export type Cast = { id: string; name: string; label: string };
@@ -46,6 +46,9 @@ export class LocalRoom {
     for (const s of this.seats) s.changed(prev, r.state, r.log);
     return null;
   }
+  signal(from: LocalTable, at: { x: number; y: number }): void {
+    for (const s of this.seats) s.signalled(signalFor(this.state, at, from.seat, s.seat));
+  }
   sit(seat: LocalTable): () => void {
     this.seats.add(seat);
     return () => this.seats.delete(seat);
@@ -71,7 +74,13 @@ export class LocalTable extends BaseTable {
   }
   private lines(entries: LogEntry[]) {
     const gm = this.room.state.members[this.userId]?.role === "mestre" && !this.opts.asPlayer;
-    return entries.map((e) => logFor(e, gm)).filter((e) => e !== null);
+    return entries.map((e) => logFor(e, gm, this.opts.asPlayer ? null : this.userId)).filter((e) => e !== null);
+  }
+  get seat(): { userId: string; opts: ViewOptions } {
+    return { userId: this.userId, opts: this.opts };
+  }
+  signalled(signal: Signal | null): void {
+    if (signal) this.wire({ t: "sinal", signal });
   }
   private all(): void {
     const view = viewFor(this.room.state, this.userId, this.opts);
@@ -86,6 +95,9 @@ export class LocalTable extends BaseTable {
 
   send(cmd: Command): Promise<string | null> {
     return Promise.resolve(this.room.run(this.userId, cmd));
+  }
+  signal(x: number, y: number): void {
+    this.room.signal(this, { x, y });
   }
   look(opts: ViewOptions): void {
     this.opts = opts;
