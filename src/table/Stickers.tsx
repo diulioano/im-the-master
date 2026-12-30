@@ -104,7 +104,7 @@ export function HandsUp() {
   const [first, ...rest] = queue;
   if (!gm || !first) return null;
   return (
-    <Paper seed={33} className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2" role="status">
+    <Paper data-called={`${first.name} quer falar`} seed={33} className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2" role="status">
       <Hand size={18} strokeWidth={2.5} className="text-pen" aria-hidden />
       <span>
         <strong className="text-pen">{first.name}</strong> quer falar.{rest.length > 0 && <span className="text-graphite"> Depois: {rest.map((m) => m.name).join(", ")}.</span>}

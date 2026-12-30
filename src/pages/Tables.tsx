@@ -6,6 +6,7 @@ import { A, go, useMe } from "../app";
 import { api } from "../net/api";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { Logo } from "../ui/Logo";
+import { Rolling } from "../ui/Waiting";
 import { useTab } from "../ui/notice";
 import { hash } from "../ink/ink";
 import { NameForm } from "./Login";
@@ -93,10 +94,15 @@ export function Tables() {
               </button>
             </p>
           )}
+          {!tables && !error && (
+            <div className="pt-16">
+              <Rolling slow="Está demorando. Confira a internet.">Procurando suas mesas…</Rolling>
+            </div>
+          )}
           {tables?.length === 0 && (
-            <Paper seed={33} className="flex max-w-2xl flex-wrap items-center gap-6 p-7">
+            <Paper seed={33} className="flex max-w-2xl items-center gap-6 p-7 max-sm:flex-col">
               <Cutout look="aldeao" h={120} />
-              <div className="flex min-w-60 flex-1 flex-col items-start gap-3">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
                 <h2 className="text-2xl text-pen">Nenhuma mesa ainda</h2>
                 <p>Crie uma para mestrar, ou abra o link de convite que alguém mandou para jogar.</p>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

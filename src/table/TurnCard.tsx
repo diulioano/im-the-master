@@ -86,7 +86,7 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
       <span className={`text-sm leading-tight whitespace-nowrap ${left < 0 ? "font-semibold text-red" : "text-graphite"}`}>{left < 0 ? `passou ${formatMeters(-left)}` : !walked ? `anda ${formatMeters(speed)}` : left ? `ainda ${formatMeters(left)}` : "já andou tudo"}</span>
     </span>
   ) : null;
-  const act = follow ? <FollowRow follow={follow} slim={slim} onDone={dropFollow} /> : dying ? <Dying sheetId={sheet!.id} ok={sheet!.death!.ok} fail={sheet!.death!.fail} /> : t.down ? <span className="text-sm text-graphite">Sem sentidos nesta vez.</span> : <Strikes token={t} slim={slim} />;
+  const act = follow ? <FollowRow follow={follow} slim={slim} onDone={dropFollow} /> : dying ? <Dying sheetId={sheet!.id} ok={sheet!.death!.ok} fail={sheet!.death!.fail} /> : t.down ? <span className="text-sm text-graphite">Sem sentidos nesta vez.</span> : <Strikes token={t} slim={slim} low={low} />;
 
   return (
     <Paper seed={91} className={`animate-drop-in pointer-events-auto w-full pb-3.5 ${low ? "max-w-[820px] px-2.5 pt-1.5" : `max-w-[690px] pt-2 ${slim ? "px-2.5" : "px-3.5"}`}`} role="region" aria-label={mine ? `Sua vez, com ${t.name}` : `Vez de ${t.name}`}>
@@ -120,7 +120,7 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
 }
 
 /** Com o que atacar, a um clique. O alvo guardado aparece antes: rola nele, sem perguntar. */
-function Strikes({ token, slim }: { token: TokenView; slim: boolean }) {
+function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: boolean }) {
   const { view, attack, preview, targetOf, dropTarget } = useTable();
   const [open, setOpen] = useState<ConditionId | null>(null);
   const rows = useMemo(() => rowsOf(view, token), [view.sheets, token.id, token.monster]);
@@ -128,7 +128,7 @@ function Strikes({ token, slim }: { token: TokenView; slim: boolean }) {
   const told = open && token.conditions.includes(open) ? open : null;
   return (
     <>
-    <div className={`flex items-center gap-1.5 ${slim ? "no-bar -mx-2.5 overflow-x-auto px-2.5" : "flex-wrap"}`} role="group" aria-label="Atacar">
+    <div data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? `no-bar overflow-x-auto ${low ? "" : "-mx-2.5 pl-2.5"}` : "flex-wrap"}`} role="group" aria-label="Atacar">
       <ConditionTags list={token.conditions} open={told} setOpen={setOpen} />
       {!rows.length && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (

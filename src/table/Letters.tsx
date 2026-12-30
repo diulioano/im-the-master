@@ -42,7 +42,7 @@ export function Letters({ mail: { unread, keep } }: { mail: Mail }) {
   const [first] = unread;
   if (!first) return null;
   return (
-    <Paper key={first.id} seed={first.at % 90} graph className="animate-drop-in pointer-events-auto mt-2 w-[min(420px,100%)] px-5 pt-5 pb-3" role="status">
+    <Paper key={first.id} data-called={letterTitle(first, userId)} seed={first.at % 90} graph className="animate-drop-in pointer-events-auto mt-2 w-[min(420px,100%)] px-5 pt-5 pb-3" role="status">
       <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-2" />
       <p className="font-hand font-semibold text-pen">
         {letterTitle(first, userId)} <span className="font-normal text-graphite">Só você lê.</span>

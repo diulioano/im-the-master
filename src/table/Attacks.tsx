@@ -233,7 +233,7 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
     </button>
   );
   const list = (near.length > 0 || slim) && (
-    <ul className={`flex items-center gap-1.5 ${slim ? "no-bar overflow-x-auto" : "mt-1.5 flex-wrap justify-center"} ${low ? "min-w-0 flex-1" : slim ? "-mx-2.5 mt-1.5 px-2.5" : ""}`}>
+    <ul data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? "no-bar overflow-x-auto" : "mt-1.5 flex-wrap justify-center"} ${low ? "min-w-0 flex-1" : slim ? "-mx-2.5 mt-1.5 pl-2.5" : ""}`}>
       {near.map(({ t, meters }) => (
         <li key={t.id} className="shrink-0">
           <button
@@ -336,7 +336,7 @@ export function DamageNotes({ notes, settle }: { notes: Note[]; settle: (id: str
     const rolled = left.every((t) => seatOf(t)?.total !== undefined);
     const { save } = n;
     return (
-      <Paper key={n.id} seed={n.total + 7} className="animate-drop-in pointer-events-auto max-w-[460px] px-4 py-2" role="status">
+      <Paper key={n.id} data-called={`${n.total} de dano de ${n.who}`} seed={n.total + 7} className="animate-drop-in pointer-events-auto max-w-[460px] px-4 py-2" role="status">
         <p className="flex items-center gap-2">
           <span className="min-w-0 flex-1">
             <strong className="text-pen">{n.who}</strong> {n.text}: <strong className="text-[1.15em]">{n.total}</strong>
@@ -374,8 +374,11 @@ export function DamageNotes({ notes, settle }: { notes: Note[]; settle: (id: str
             const seat = seatOf(t);
             return (
               <li key={t.id} className="flex flex-wrap items-center justify-end gap-1.5 py-0.5">
-                <span className="min-w-24 flex-1 truncate">
-                  {t.name} <span className="text-sm text-graphite tabular-nums">{t.hp}/{t.maxHp}</span>
+                <span className="flex min-w-20 flex-1 items-baseline gap-1">
+                  <span className="truncate">{t.name}</span>
+                  <span className="shrink-0 text-sm text-graphite tabular-nums">
+                    {t.hp}/{t.maxHp}
+                  </span>
                 </span>
                 {seat && (seat.total === undefined ? <Await seat={seat} /> : <Verdict seat={seat} />)}
                 <Btn small look={seat?.ok || (seat && seat.total === undefined) ? "plain" : "red"} onClick={() => hurt(n, [[t.id], n.total])}>

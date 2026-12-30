@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTERS, MONSTER_IDS, SKILLS, SKILL_IDS } from "../../shared/srd";
-import { pieces, plain, rank, score } from "./find";
+import { pieces, plain, rank, score } from "./search";
 
 const ALL = [
   ...SKILL_IDS.map((s) => ({ name: SKILLS[s].name, words: SKILL_RULES[s].words })),

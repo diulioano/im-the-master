@@ -147,7 +147,7 @@ function Call({ trial, seat }: { trial: TrialView; seat: TrialView["seats"][numb
     setBusy(false);
   };
   return (
-    <Paper seed={26} graph className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-5 py-3" role="status">
+    <Paper data-called={trial.name} seed={26} graph className="animate-drop-in pointer-events-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-5 py-3" role="status">
       <span className="text-center">
         <span className="block font-title text-[1.7rem] leading-tight text-pen">{trial.name}</span>
         <span className="text-sm text-graphite">{trial.secret ? "O mestre pediu, e só ele vê o número." : `O mestre pediu para ${seat.name}.`}</span>
@@ -176,7 +176,7 @@ export function TrialNote({ inside }: { inside: ReadonlySet<string> }) {
   if (!gm || !trial || (trial.of && inside.has(trial.of))) return null;
   const left = trial.seats.filter((s) => s.total === undefined).length;
   return (
-    <Paper seed={81} className="animate-drop-in pointer-events-auto w-[min(360px,100%)] px-4 py-2" role="status">
+    <Paper data-called={trial.name} seed={81} className="animate-drop-in pointer-events-auto w-[min(360px,100%)] px-4 py-2" role="status">
       <p className="flex items-center gap-2">
         <span className="min-w-0 flex-1">
           <strong className="text-pen">{trial.name}</strong>

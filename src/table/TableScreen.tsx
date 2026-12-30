@@ -17,6 +17,7 @@ import { useCalm } from "../ui/motion";
 import { useCall } from "../ui/notice";
 import { play } from "../ui/sound";
 import { byFinger, useAwake } from "../ui/touch";
+import { Waiting } from "../ui/Waiting";
 import { isLamp } from "../../shared/light";
 import { Arrows } from "./arrows";
 import { AimBanner, DamageNotes, FollowUp, type Aiming, type Follow, type Note } from "./Attacks";
@@ -34,6 +35,7 @@ import { handOf, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
 import { DoorOffer, FarSignal, HpUndo } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
+import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
@@ -77,12 +79,7 @@ export function TableScreen(props: Props) {
         </Paper>
       </main>
     );
-  if (!snap.view)
-    return (
-      <main className="desk grid h-full place-items-center" aria-busy="true">
-        <p className="chalk font-hand text-xl font-semibold">Desenrolando o mapa…</p>
-      </main>
-    );
+  if (!snap.view) return <Waiting slow="Está demorando. A mesa continua tentando sozinha; confira a internet.">Desenrolando o mapa…</Waiting>;
   return <Open {...props} view={snap.view} log={snap.log} online={snap.online} live={snap.live} dropped={snap.status === "religando"} />;
 }
 
@@ -841,14 +838,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             </div>
           </div>
           {stacked && <div className="flex shrink-0">{varal}</div>}
-          <div className="relative flex min-h-0 flex-1 items-start gap-3" style={{ "--hand": `${lift}px` } as CSSProperties}>
+          <div data-area className="relative flex min-h-0 flex-1 items-start gap-3" style={{ "--hand": `${lift}px` } as CSSProperties}>
             {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && !(quick && placing) && (
               <div className="flex h-full min-h-0 items-start">
                 <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
               </div>
             )}
-            <div className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2">
+            <div className="relative z-10 flex max-h-[calc(100%-var(--hand)-6px)] min-w-0 flex-1 flex-col items-center gap-2">
               <LooseStickers hung={low && !view.turn ? new Set() : hungPlayers(view)} />
               {pointing && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
@@ -864,17 +861,6 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                   </button>
                 </p>
               )}
-              {!aiming && !peek && !hand && <DeathCall />}
-              {!aiming && !hidden && <TrialCall />}
-              {!hidden && restCalls}
-              {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
-              {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
-              {!hidden && undoSlip}
-              {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
-              {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
-              <HandsUp />
-              {!aiming && <LastTime />}
-              <Letters mail={mail} />
               {dropped && (
                 <p role="status" className="bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   A conexão caiu. Voltando para a mesa…
@@ -888,25 +874,38 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                   </button>
                 </p>
               )}
-              {gm && offered.length > 0 && (
-                <Paper seed={57} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-3 px-4 py-2.5" role="status">
-                  <span>
-                    {offered.length === 1 ? "Tem alguém escondido aqui: " : `Tem ${offered.length} escondidos aqui: `}
-                    <strong>{offered.map((t) => t.name).join(", ")}</strong>
-                  </span>
-                  {view.turn && (
-                    <Btn small look="main" onClick={() => void showOffered(true)} title="Rola a iniciativa e entra na ordem. A rodada não muda.">
-                      Mostrar e pôr no combate
+              <Pile share={slim ? 0.5 : 0.72} lift={lift}>
+                {!aiming && !peek && !hand && <DeathCall />}
+                {!aiming && !hidden && <TrialCall />}
+                {!hidden && restCalls}
+                {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
+                {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
+                {!hidden && undoSlip}
+                {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
+                {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
+                {gm && offered.length > 0 && (
+                  <Paper data-keep seed={57} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-3 px-4 py-2.5" role="status">
+                    <span>
+                      {offered.length === 1 ? "Tem alguém escondido aqui: " : `Tem ${offered.length} escondidos aqui: `}
+                      <strong>{offered.map((t) => t.name).join(", ")}</strong>
+                    </span>
+                    {view.turn && (
+                      <Btn small look="main" onClick={() => void showOffered(true)} title="Rola a iniciativa e entra na ordem. A rodada não muda.">
+                        Mostrar e pôr no combate
+                      </Btn>
+                    )}
+                    <Btn small look={view.turn ? "plain" : "main"} onClick={() => void showOffered(false)}>
+                      {view.turn ? "Só mostrar" : offered.length === 1 ? "Mostrar" : `Mostrar os ${offered.length}`}
                     </Btn>
-                  )}
-                  <Btn small look={view.turn ? "plain" : "main"} onClick={() => void showOffered(false)}>
-                    {view.turn ? "Só mostrar" : offered.length === 1 ? "Mostrar" : `Mostrar os ${offered.length}`}
-                  </Btn>
-                  <button type="button" className="link text-sm" onClick={() => setOffer([])}>
-                    Deixar escondido
-                  </button>
-                </Paper>
-              )}
+                    <button type="button" className="link text-sm" onClick={() => setOffer([])}>
+                      Deixar escondido
+                    </button>
+                  </Paper>
+                )}
+                <HandsUp />
+                {!aiming && <LastTime />}
+                <Letters mail={mail} />
+              </Pile>
             </div>
             {noMap && (
               <Paper seed={29} className="pointer-events-auto m-auto max-w-sm p-6">

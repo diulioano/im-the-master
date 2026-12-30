@@ -6,7 +6,7 @@ import { monsterOf } from "../../shared/srd";
 import { Btn, Cutout, InkIcon, Modal, Paper, Tape } from "../ui/kit";
 import { attackText, catalogOf, openingPiles, searchPiles, type Act, type Art, type Found } from "./catalog";
 import { useTable } from "./ctx";
-import { pieces } from "./find";
+import { pieces } from "./search";
 import { monsterRows } from "./hand";
 
 /** O que saiu da gaveta por último, enquanto a página estiver aberta. */

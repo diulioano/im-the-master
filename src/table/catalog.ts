@@ -11,7 +11,7 @@ import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
 import type { What, Verb } from "./Ruler";
 import type { AttackRow } from "./ctx";
-import { rank } from "./find";
+import { rank } from "./search";
 import { rowsOf, sheetRows } from "./hand";
 
 export type Act =

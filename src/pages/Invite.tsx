@@ -3,6 +3,7 @@ import type { InviteDTO } from "../../shared/auth";
 import { go, useMe } from "../app";
 import { api } from "../net/api";
 import { Btn } from "../ui/kit";
+import { Waiting } from "../ui/Waiting";
 import { Entry, LoginForm, NameForm } from "./Login";
 
 export function Invite({ code }: { code: string }) {
@@ -35,7 +36,7 @@ export function Invite({ code }: { code: string }) {
         </div>
       </Entry>
     );
-  if (!invite) return <div className="desk h-full" aria-busy="true" />;
+  if (!invite) return <Waiting>Lendo o convite…</Waiting>;
 
   const about = `${invite.master} chamou você para a mesa “${invite.table.name}”${invite.table.campaign ? `, na campanha ${invite.table.campaign}` : ""}.`;
   return (

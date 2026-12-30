@@ -104,6 +104,66 @@
     background-size: 22px 22px;
   }
 
+  /* ---------- monte de avisos ---------- */
+  /* A folga em volta é da fita e da sombra dos papéis, que a rolagem cortaria. */
+  .pile {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+    min-height: 0;
+    margin: -14px -8px -10px;
+    padding: 14px 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .pile::-webkit-scrollbar {
+    display: none;
+  }
+  .pile > * {
+    flex: none;
+  }
+  /* Vários destes papéis são `flex`, e utilitário ganha de componente. */
+  .pile > [data-under] {
+    display: none !important;
+  }
+  /* Os que esperam: as beiradas das folhas de baixo, com o nome escrito. */
+  .under {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: min(94%, 420px);
+    min-height: 38px;
+    margin-top: -12px;
+    padding: 12px 12px 5px;
+    font-family: var(--font-hand);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-pen);
+    background: var(--color-paper-2);
+    border-radius: 0 0 4px 3px;
+    box-shadow:
+      0 0 0 1.4px var(--color-pen-soft),
+      3px 4px 0 -0.5px var(--color-paper),
+      3px 4px 0 1px var(--color-pen-soft),
+      2px 9px 9px rgb(40 20 8 / 0.34);
+  }
+  @media (hover: hover) {
+    .under:hover {
+      background: var(--color-paper);
+    }
+  }
+  @media (pointer: coarse) {
+    .under {
+      min-height: 46px;
+    }
+  }
+
   .tape {
     position: absolute;
     width: 92px;
@@ -309,6 +369,14 @@
     pointer-events: none;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='26'%3E%3Ccircle cx='27' cy='14' r='4.2' fill='%231d2a63'/%3E%3Cpath d='M27 13C20 2 5 3 4 11c-.6 6 9 7 16 4' fill='none' stroke='%231b2f8f' stroke-width='5.4' stroke-linecap='round'/%3E%3Cpath d='M27 13C20 2 5 3 4 11c-.6 6 9 7 16 4' fill='none' stroke='%23d5dbe8' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E") repeat-y;
     background-size: 38px 26px;
+  }
+
+  /* Tira de papel no alto da ficha, enquanto a folha rola por baixo. */
+  .ribbon {
+    background: var(--color-paper);
+    border-bottom: 2px solid var(--color-red);
+    border-radius: 0 9px 0 0;
+    box-shadow: 0 5px 7px -2px rgb(40 20 8 / 0.28);
   }
 
   /* Divisória de caderno: cada assunto tem a sua cor, e a aberta continua na folha. */
@@ -579,6 +647,11 @@
   .no-bar::-webkit-scrollbar {
     display: none;
   }
+  /* A ponta some aos poucos, para se ver que tem mais. O respiro no fim deixa o último botão inteiro. */
+  .no-bar[data-fade] {
+    padding-right: 22px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  }
 
   /* ---------- caixa de jogo: cada mesa na prateleira ---------- */
   .gamebox {
@@ -694,6 +767,32 @@
   100% {
     opacity: 0;
     transform: translateY(8px) rotate(4deg);
+  }
+}
+/* Espera curta não pisca na tela: o dado só aparece se a resposta demorar. */
+.waiting {
+  animation: appear 0.3s ease-out 0.35s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Sem animação, uma que não tem fim ficaria pulando de quadro em quadro: aqui ela nem começa. */
+:root:not([data-calm]) .tumble {
+  animation: tumble 0.7s infinite;
+}
+@keyframes tumble {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  45% {
+    transform: translateY(-26px) rotate(38deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  82% {
+    transform: translateY(0) rotate(-7deg);
   }
 }
 @utility animate-drop-in {
