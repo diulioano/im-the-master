@@ -1,0 +1,186 @@
+/**
+ * O que cada pessoa recebe. A visão é montada campo a campo, nunca copiada do
+ * estado: campo novo no estado só chega ao jogador se alguém escrever aqui.
+ *
+ * Vazamento aceito de propósito: o tamanho da folha do mapa. Numa mesa física
+ * o papel também está à vista; o que está desenhado nele, não.
+ */
+import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
+import { FOG, type Room } from "./map";
+import { isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
+import type { ConditionId, MonsterId } from "./srd";
+
+export type TokenView = {
+  id: string;
+  x: number;
+  y: number;
+  size: 1 | 2;
+  kind: Token["kind"];
+  look: string;
+  name: string;
+  conditions: ConditionId[];
+  down: boolean;
+  /** Só em personagens: o bastante para desenhar o boneco. */
+  doll?: CharacterSummary;
+  charId?: string;
+  mine?: boolean;
+  /** Só o mestre recebe. */
+  hidden?: boolean;
+  unseen?: boolean;
+  monster?: MonsterId;
+  hp?: number;
+  maxHp?: number;
+};
+export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[] };
+export type SheetView = { id: string; ownerId: string; owner: string } & ({ full: true; data: Character } | { full: false; data: CharacterSummary });
+export type TurnView = { round: number; order: { tokenId: string; init: number }[]; /** null = é a vez de alguém que você não vê. */ current: string | null };
+
+export type View = {
+  you: { userId: string; role: Member["role"]; name: string };
+  table: { id: string; name: string; campaign: string; openSheets: boolean; locked: boolean; members: Member[] };
+  session: Pick<Session, "number" | "startedAt" | "endedAt"> | null;
+  /** Lista de mapas: só o mestre sabe quais existem. */
+  maps: { id: string; name: string; active: boolean }[];
+  map: MapView | null;
+  tokens: TokenView[];
+  sheets: SheetView[];
+  turn: TurnView | null;
+};
+
+export type ViewOptions = {
+  /** O mestre segura V para ver a mesa como um jogador vê. */
+  asPlayer?: boolean;
+  /** Mapa que o mestre está editando, sem abrir para a mesa. */
+  mapId?: string;
+};
+
+export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}): View | null {
+  const me = state.members[userId];
+  if (!me) return null;
+  const gm = me.role === "mestre" && !opts.asPlayer;
+  const mapId = gm && opts.mapId && state.maps[opts.mapId] ? opts.mapId : state.activeMapId;
+  const map = mapId ? state.maps[mapId] : undefined;
+
+  const tokens: TokenView[] = [];
+  for (const t of Object.values(state.tokens)) {
+    if (t.mapId !== mapId) continue;
+    const seen = tokenVisible(state, t);
+    if (!gm && !seen) continue;
+    const sheet = t.charId ? state.sheets[t.charId] : undefined;
+    const view: TokenView = {
+      id: t.id,
+      x: t.x,
+      y: t.y,
+      size: t.size,
+      // Para o jogador, um mímico com cara de baú é um baú.
+      kind: gm || t.kind === "personagem" ? t.kind : isProp(t.look) ? "objeto" : t.kind,
+      look: t.look,
+      name: t.name,
+      conditions: [...t.conditions],
+      down: sheet ? sheet.data.hp === 0 : t.hp === 0,
+    };
+    if (sheet) {
+      view.doll = summaryOf(sheet.data);
+      view.charId = sheet.id;
+      view.mine = sheet.ownerId === userId;
+      if (gm || view.mine || state.table.openSheets) {
+        view.hp = sheet.data.hp;
+        view.maxHp = derive(sheet.data).maxHp;
+      }
+    }
+    if (gm) {
+      view.hidden = t.hidden;
+      view.unseen = !seen;
+      if (t.monster) view.monster = t.monster;
+      if (t.hp !== undefined) view.hp = t.hp;
+      if (t.maxHp !== undefined) view.maxHp = t.maxHp;
+    }
+    tokens.push(view);
+  }
+
+  const sheets = Object.values(state.sheets).map((s): SheetView => {
+    const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa" };
+    return gm || s.ownerId === userId || state.table.openSheets ? { ...head, full: true, data: s.data } : { ...head, full: false, data: summaryOf(s.data) };
+  });
+
+  let turn: TurnView | null = null;
+  if (state.turn && mapId === state.activeMapId) {
+    const canSee = (tokenId: string) => gm || (state.tokens[tokenId] ? tokenVisible(state, state.tokens[tokenId]) : false);
+    const current = state.turn.order[state.turn.at]!.tokenId;
+    turn = {
+      round: state.turn.round,
+      order: state.turn.order.filter((e) => canSee(e.tokenId)).map((e) => ({ tokenId: e.tokenId, init: e.init })),
+      current: canSee(current) ? current : null,
+    };
+  }
+
+  return {
+    you: { userId, role: me.role, name: me.name },
+    table: {
+      id: state.table.id,
+      name: state.table.name,
+      campaign: state.table.campaign,
+      openSheets: state.table.openSheets,
+      locked: state.table.locked,
+      members: Object.values(state.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role })),
+    },
+    session: state.session ? { number: state.session.number, startedAt: state.session.startedAt, endedAt: state.session.endedAt } : null,
+    maps: gm ? Object.values(state.maps).map((m) => ({ id: m.id, name: m.name, active: m.id === state.activeMapId })) : [],
+    map: map
+      ? gm
+        ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms }
+        : {
+            id: map.id,
+            // O nome do mapa pode entregar a surpresa ("Covil do dragão").
+            name: "",
+            w: map.w,
+            h: map.h,
+            terrain: mask(map.terrain, map.revealed, FOG),
+            height: mask(map.height, map.revealed, "0"),
+            revealed: map.revealed,
+            rooms: [],
+          }
+      : null,
+    tokens,
+    sheets,
+    turn,
+  };
+}
+
+function mask(layer: string, revealed: string, cover: string): string {
+  let out = "";
+  for (let i = 0; i < layer.length; i++) out += revealed[i] === "1" ? layer[i] : cover;
+  return out;
+}
+
+export type LogView = Omit<LogEntry, "gm" | "audience"> & { secret?: boolean };
+
+export function logFor(entry: LogEntry, gm: boolean): LogView | null {
+  if (!gm && entry.audience === "mestre") return null;
+  const { gm: own, audience, ...open } = entry;
+  if (!gm) return open;
+  const hidden = audience === "mestre" || own !== undefined;
+  return { ...open, ...(own ?? {}), ...(hidden ? { secret: true } : {}) };
+}
+
+/* ---------- transmissão ---------- */
+
+export type Patch = { [K in keyof View]?: View[K] };
+
+/** Só as seções que mudaram para esta pessoa. null = nada mudou, nada é enviado. */
+export function patchBetween(prev: View, next: View): Patch | null {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(next) as (keyof View)[]) {
+    if (prev[key] !== next[key] && JSON.stringify(prev[key]) !== JSON.stringify(next[key])) out[key] = next[key];
+  }
+  return Object.keys(out).length ? (out as Patch) : null;
+}
+
+export type ServerMessage =
+  | { t: "tudo"; view: View; log: LogView[]; cmdId?: string }
+  | { t: "mudou"; patch?: Patch; log?: LogView[]; cmdId?: string }
+  | { t: "erro"; error: string; cmdId?: string }
+  | { t: "presentes"; online: string[] }
+  | { t: "fora"; reason: string };
+
+export type ClientMessage = { t: "cmd"; cmdId: string; cmd: unknown } | { t: "ver"; asPlayer?: boolean; mapId?: string };

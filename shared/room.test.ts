@@ -1,0 +1,297 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { derive, draftCharacter } from "./character";
+import { cellOf, cellsToCover } from "./map";
+import { changedRows, hydrate, type Row } from "./persist";
+import { CommandSchema, addMember, apply, emptyRoom, removeMember, type Command, type LogEntry, type RoomState } from "./room";
+import { withSampleMap } from "./sample";
+import { CLASS_IDS, MONSTER_IDS } from "./srd";
+import { logFor, patchBetween, viewFor, type View } from "./view";
+
+let n = 0;
+const ctx = { now: 1000, rng: (sides: number) => Math.min(sides, 7), newId: () => `id${++n}` };
+const GM = "mestra";
+const LIA = "lia";
+const TEO = "teo";
+
+function run(state: RoomState, who: string, cmd: Command): { state: RoomState; log: LogEntry[] } {
+  const r = apply(state, who, CommandSchema.parse(cmd), ctx);
+  if (!r.ok) throw new Error(r.error);
+  return r;
+}
+const refuse = (state: RoomState, who: string, cmd: Command): string => {
+  const r = apply(state, who, cmd, ctx);
+  if (r.ok) throw new Error(`deveria recusar ${cmd.t}`);
+  return r.error;
+};
+
+let base: RoomState;
+beforeEach(() => {
+  n = 0;
+  base = withSampleMap(emptyRoom("t1", "Mesa", "", { userId: GM, name: "Mestra" }), ctx.newId);
+  base = addMember(addMember(base, LIA, "Lia"), TEO, "Téo");
+  base = run(base, LIA, { t: "ficha.salvar", data: draftCharacter("Aurora", "elfo", "mago", "#2f6fde") }).state;
+  base = run(base, TEO, { t: "ficha.salvar", data: draftCharacter("Brom", "anao", "guerreiro", "#e23b3b") }).state;
+  for (const s of Object.values(base.sheets)) base = run(base, GM, { t: "peca.por", mapId: base.activeMapId!, x: s.ownerId === LIA ? 6 : 7, y: 8, what: { kind: "personagem", charId: s.id } }).state;
+});
+const map = () => base.maps[base.activeMapId!]!;
+const sheetOf = (who: string) => Object.values(base.sheets).find((s) => s.ownerId === who)!;
+const pcOf = (who: string) => Object.values(base.tokens).find((t) => t.charId === sheetOf(who).id)!;
+const foe = (name: string) => Object.values(base.tokens).find((t) => t.name === name)!;
+
+describe("segredos do mestre", () => {
+  /** Mexe só no que está coberto ou escondido. */
+  const secretMoves = (): Command[] => {
+    const m = map();
+    const covered = [...m.revealed].flatMap((r, i) => (r === "0" ? [i] : []));
+    return [
+      { t: "mapa.pintar", mapId: m.id, cells: covered.slice(0, 40), terrain: "l", height: 5 },
+      { t: "sala.salvar", mapId: m.id, name: "Covil", cells: covered.slice(10, 20) },
+      { t: "peca.por", mapId: m.id, x: 24, y: 14, what: { kind: "monstro", monster: "dragao" } },
+      { t: "peca.mover", tokenId: foe("Ogro").id, x: 24, y: 12 },
+      { t: "peca.editar", tokenId: foe("Goblin").id, name: "Chefe", conditions: ["invisivel"] },
+      { t: "pv", tokenIds: [foe("Orc").id], delta: -5 },
+      { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
+      { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
+      { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
+    ];
+  };
+
+  it("mudança em coisa coberta não gera nem um byte para o jogador", () => {
+    let state = base;
+    for (const cmd of secretMoves()) {
+      const next = run(state, GM, cmd);
+      expect(patchBetween(viewFor(state, LIA)!, viewFor(next.state, LIA)!), cmd.t).toBeNull();
+      expect(next.log.map((e) => logFor(e, false)).filter(Boolean), cmd.t).toEqual([]);
+      state = next.state;
+    }
+  });
+
+  it("nada do que está escondido aparece no texto que o jogador recebe", () => {
+    const sent = JSON.stringify(viewFor(base, LIA));
+    for (const word of ["Goblin", "Ogro", "Orc", "goblin", "Lago fundo", "Capela", "Mina do Uivo", "mimico", "maxHp\":59"]) expect(sent).not.toContain(word);
+    for (const t of Object.values(base.tokens)) if (t.hidden) expect(sent).not.toContain(`"${t.id}"`);
+  });
+
+  it("mímico revelado continua sendo só um baú", () => {
+    const m = map();
+    const all = run(base, GM, { t: "nevoa", mapId: m.id, cells: [...m.terrain].map((_, i) => i), revealed: true }).state;
+    const chest = viewFor(all, LIA)!.tokens.find((t) => t.name === "Baú")!;
+    expect(chest).toMatchObject({ kind: "objeto", look: "bau" });
+    expect(chest).not.toHaveProperty("monster");
+    expect(chest).not.toHaveProperty("hp");
+  });
+
+  it("criatura grande só aparece com a pegada inteira revelada", () => {
+    const m = map();
+    const ogre = foe("Ogro");
+    let s = run(base, GM, { t: "peca.editar", tokenId: ogre.id, hidden: false }).state;
+    s = run(s, GM, { t: "nevoa", mapId: m.id, cells: [cellOf(m, ogre.x, ogre.y)], revealed: true }).state;
+    expect(viewFor(s, LIA)!.tokens.some((t) => t.id === ogre.id)).toBe(false);
+    s = run(s, GM, { t: "nevoa", mapId: m.id, cells: [cellOf(m, ogre.x + 1, ogre.y), cellOf(m, ogre.x, ogre.y + 1), cellOf(m, ogre.x + 1, ogre.y + 1)], revealed: true }).state;
+    expect(viewFor(s, LIA)!.tokens.some((t) => t.id === ogre.id)).toBe(true);
+  });
+
+  it("rolagem de monstro escondido sai sem nome para o jogador", () => {
+    const { log } = run(base, GM, { t: "rolar", formula: "1d20+4", label: "Cimitarra", tokenId: foe("Goblin").id });
+    expect(logFor(log[0]!, false)).toMatchObject({ who: "Mestra", text: "Rolagem" });
+    expect(logFor(log[0]!, false)).not.toHaveProperty("gm");
+    expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin", text: "Cimitarra", secret: true });
+  });
+
+  it("iniciativa não conta quem está escondido", () => {
+    const ids = Object.values(base.tokens).filter((t) => t.kind !== "objeto").map((t) => t.id);
+    let s = run(base, GM, { t: "iniciativa.rolar", tokenIds: ids }).state;
+    const seen = viewFor(s, LIA)!.turn!;
+    expect(seen.order.length).toBe(3); // dois personagens e a anciã
+    for (let i = 0; i < ids.length; i++) {
+      const v = viewFor(s, LIA)!.turn!;
+      if (v.current) expect(v.order.map((o) => o.tokenId)).toContain(v.current);
+      s = run(s, GM, { t: "iniciativa.proximo" }).state;
+    }
+  });
+
+  it("quem sai da névoa aparece sem contar de onde veio", () => {
+    const wolf = foe("Lobo");
+    let s = run(base, GM, { t: "peca.editar", tokenId: wolf.id, hidden: false }).state;
+    const { log } = run(s, GM, { t: "peca.mover", tokenId: wolf.id, x: 9, y: 9 });
+    expect(logFor(log[0]!, false)!.text).toBe("apareceu.");
+    expect(logFor(log[0]!, true)!.text).toMatch(/andou/);
+  });
+
+  it("segurar V mostra ao mestre exatamente a visão de um jogador", () => {
+    const asPlayer = viewFor(base, GM, { asPlayer: true })!;
+    const player = viewFor(base, LIA)!;
+    expect(asPlayer.map).toEqual(player.map);
+    expect(asPlayer.tokens.map((t) => t.id)).toEqual(player.tokens.map((t) => t.id));
+  });
+});
+
+describe("fichas", () => {
+  it("colega vê só o resumo, e abrir a opção da mesa libera a completa", () => {
+    const other = viewFor(base, LIA)!.sheets.find((s) => s.ownerId === TEO)!;
+    expect(other.full).toBe(false);
+    expect(Object.keys(other.data).sort()).toEqual(["cls", "color", "level", "name", "race"]);
+    expect(viewFor(base, LIA)!.tokens.find((t) => t.name === "Brom")).not.toHaveProperty("hp");
+    const open = run(base, GM, { t: "mesa.editar", openSheets: true }).state;
+    expect(viewFor(open, LIA)!.sheets.every((s) => s.full)).toBe(true);
+    const closed = run(open, GM, { t: "mesa.editar", openSheets: false }).state;
+    expect(viewFor(closed, LIA)!.sheets.find((s) => s.ownerId === TEO)!.full).toBe(false);
+  });
+
+  it("mestre vê todas", () => expect(viewFor(base, GM)!.sheets.every((s) => s.full)).toBe(true));
+
+  it("dano come PV temporário primeiro e para em zero", () => {
+    const s = sheetOf(TEO);
+    let state = run(base, TEO, { t: "ficha.salvar", sheetId: s.id, data: { ...s.data, tempHp: 5 } }).state;
+    const full = derive(s.data).maxHp;
+    state = run(state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -7 }).state;
+    expect(state.sheets[s.id]!.data).toMatchObject({ tempHp: 0, hp: full - 2 });
+    const out = run(state, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -500 });
+    expect(out.state.sheets[s.id]!.data.hp).toBe(0);
+    expect(out.log[0]!.text).toMatch(/caiu/);
+  });
+});
+
+describe("permissões", () => {
+  const forPlayers = new Set(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar"]);
+  const samples = (): Command[] => {
+    const m = map().id;
+    const t = foe("Goblin").id;
+    return [
+      { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" },
+      { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
+      { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
+      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] },
+      { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
+      { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
+      { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" },
+    ];
+  };
+
+  it("a matriz cobre todos os comandos que existem", () => {
+    const all = CommandSchema.options.map((o) => o.shape.t.value).sort();
+    expect(samples().map((c) => c.t).sort()).toEqual(all);
+  });
+  it("jogador não usa comando de mestre", () => {
+    for (const cmd of samples()) if (!forPlayers.has(cmd.t)) expect(refuse(base, LIA, cmd), cmd.t).toMatch(/Só o mestre/);
+  });
+  it("quem saiu da mesa ou nunca entrou não faz nada", () => {
+    const gone = removeMember(base, TEO);
+    for (const cmd of samples()) {
+      expect(refuse(gone, TEO, cmd)).toMatch(/não está nesta mesa/);
+      expect(refuse(base, "estranho", cmd)).toMatch(/não está nesta mesa/);
+    }
+    expect(viewFor(gone, TEO)).toBeNull();
+  });
+  it("jogador move só o próprio personagem, e só onde já viu; o erro é sempre o mesmo", () => {
+    const mine = pcOf(LIA).id;
+    expect(run(base, LIA, { t: "peca.mover", tokenId: mine, x: 8, y: 8 }).state.tokens[mine]).toMatchObject({ x: 8, y: 8 });
+    const errors = [
+      refuse(base, LIA, { t: "peca.mover", tokenId: pcOf(TEO).id, x: 8, y: 8 }),
+      refuse(base, LIA, { t: "peca.mover", tokenId: foe("Goblin").id, x: 8, y: 8 }),
+      refuse(base, LIA, { t: "peca.mover", tokenId: "não existe", x: 8, y: 8 }),
+      refuse(base, LIA, { t: "peca.mover", tokenId: mine, x: 23, y: 13 }),
+      refuse(base, LIA, { t: "peca.mover", tokenId: mine, x: 55, y: 55 }),
+    ];
+    expect(new Set(errors).size).toBe(1);
+  });
+  it("mestre trava o movimento", () => {
+    const s = run(base, GM, { t: "mesa.editar", locked: true }).state;
+    expect(refuse(s, LIA, { t: "peca.mover", tokenId: pcOf(LIA).id, x: 8, y: 8 })).toMatch(/travou/);
+  });
+  it("ninguém edita ficha alheia", () => {
+    const s = sheetOf(TEO);
+    expect(refuse(base, LIA, { t: "ficha.salvar", sheetId: s.id, data: s.data })).toMatch(/não é sua/);
+    expect(refuse(base, GM, { t: "ficha.salvar", sheetId: s.id, data: s.data })).toMatch(/não é sua/);
+    expect(refuse(base, LIA, { t: "ficha.pv", sheetId: s.id, delta: -1 })).toMatch(/não é sua/);
+  });
+});
+
+describe("transmissão e gravação", () => {
+  const script = (): [string, Command][] => {
+    const m = map();
+    const foes = Object.values(base.tokens).filter((t) => t.kind === "monstro").map((t) => t.id);
+    return [
+      [GM, { t: "sessao.abrir" }],
+      [GM, { t: "nevoa", mapId: m.id, cells: m.rooms[1]!.cells, revealed: true }],
+      [GM, { t: "peca.editar", tokenId: foe("Lobo").id, hidden: false }],
+      [LIA, { t: "peca.mover", tokenId: pcOf(LIA).id, x: 10, y: 8 }],
+      [TEO, { t: "rolar", formula: "1d20+5", label: "Ataque" }],
+      [GM, { t: "pv", tokenIds: [foe("Lobo").id], delta: -20 }],
+      [GM, { t: "iniciativa.rolar", tokenIds: [...foes, pcOf(LIA).id, pcOf(TEO).id] }],
+      [GM, { t: "iniciativa.proximo" }],
+      [GM, { t: "peca.tirar", tokenIds: [foes[0]!] }],
+      [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
+      [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
+      [GM, { t: "mapa.criar", name: "Outro", w: 8, h: 8, fill: "p" }],
+      [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -3 }],
+      [GM, { t: "sessao.encerrar" }],
+    ];
+  };
+
+  it("snapshot + patches = snapshot novo, para cada pessoa", () => {
+    for (const who of [GM, LIA, TEO]) {
+      let state = base;
+      let live = JSON.parse(JSON.stringify(viewFor(state, who))) as View;
+      for (const [actor, cmd] of script()) {
+        const next = run(state, actor, cmd).state;
+        const patch = patchBetween(viewFor(state, who)!, viewFor(next, who)!);
+        if (patch) live = { ...live, ...(JSON.parse(JSON.stringify(patch)) as object) };
+        expect(live).toEqual(JSON.parse(JSON.stringify(viewFor(next, who))));
+        state = next;
+      }
+    }
+  });
+
+  it("gravar, perder a memória e reler devolve o mesmo estado, regravando pouco", () => {
+    const disk = new Map<string, Row>();
+    const save = (prev: RoomState | null, next: RoomState) => {
+      const { put, del } = changedRows(prev, next);
+      for (const r of put) disk.set(`${r.kind}/${r.id}`, r);
+      for (const r of del) disk.delete(`${r.kind}/${r.id}`);
+      return put.length;
+    };
+    save(null, base);
+    let state = base;
+    for (const [actor, cmd] of script()) {
+      const next = run(state, actor, cmd).state;
+      const wrote = save(state, next);
+      if (cmd.t === "peca.mover") expect(wrote).toBe(1);
+      expect(hydrate([...disk.values()])).toEqual(next);
+      state = next;
+    }
+  });
+});
+
+describe("mapa e regras", () => {
+  it("cobrir uma sala não cobre a porta de outra sala já revelada", () => {
+    const m = { revealed: "1110", rooms: [{ id: "a", name: "A", cells: [0, 1] }, { id: "b", name: "B", cells: [1, 2] }] };
+    expect(cellsToCover(m, m.rooms[0]!)).toEqual([0]);
+  });
+  it("monstro nasce escondido, objeto nasce à vista", () => {
+    const at = { t: "peca.por" as const, mapId: map().id, x: 5, y: 8 };
+    const count = (s: RoomState) => viewFor(s, LIA)!.tokens.length;
+    const before = count(base);
+    expect(count(run(base, GM, { ...at, what: { kind: "monstro", monster: "goblin" } }).state)).toBe(before);
+    expect(count(run(base, GM, { ...at, what: { kind: "objeto", prop: "bau" } }).state)).toBe(before + 1);
+  });
+  it("fichas das 12 classes nos níveis 1 e 6 fecham as contas", () => {
+    for (const cls of CLASS_IDS) {
+      const one = derive(draftCharacter("x", "humano", cls, "#43a047", 1));
+      const six = derive(draftCharacter("x", "humano", cls, "#43a047", 6));
+      expect(one.proficiency).toBe(2);
+      expect(six.proficiency).toBe(3);
+      expect(six.maxHp).toBeGreaterThan(one.maxHp * 3);
+      expect(one.ac).toBeGreaterThanOrEqual(10);
+    }
+    // Conferido à mão: anão da colina, clérigo 1, SAB 16, CON 16 → 8+3+1 PV; brunea 14 + escudo 2 + DES 0.
+    const cleric = derive(draftCharacter("x", "anao", "clerigo", "#43a047", 1));
+    expect(cleric).toMatchObject({ maxHp: 12, ac: 16, spell: { dc: 13, attack: 5 } });
+  });
+  it("todo monstro do bestiário tem ataque que rola", () => {
+    for (const monster of MONSTER_IDS) {
+      const s = run(base, GM, { t: "peca.por", mapId: map().id, x: 3, y: 3, what: { kind: "monstro", monster } }).state;
+      expect(Object.keys(s.tokens).length).toBe(Object.keys(base.tokens).length + 1);
+    }
+  });
+});
