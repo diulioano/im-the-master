@@ -52,6 +52,8 @@ export type TableCtx = {
   undoHp: (ids: string[]) => void;
   /** Abre ou fecha, e oferece revelar o outro lado. */
   setDoor: (t: TokenView, open: boolean) => void;
+  /** Revela ou cobre a sala inteira, com volta no Ctrl+Z. */
+  toggleRoom: (roomId: string) => void;
   /** Abre o diário com o bilhete endereçado. */
   writeTo: (userId: string) => void;
   /** Para quem vai o que está sendo escrito no diário; vazio = a mesa toda. */

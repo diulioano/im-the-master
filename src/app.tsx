@@ -82,7 +82,7 @@ export function App() {
       </Notice>
     );
   else if (first === "entrar") page = <Enter />;
-  else if (user === undefined) page = <div className="mat h-full" aria-busy="true" />;
+  else if (user === undefined) page = <div className="desk h-full" aria-busy="true" />;
   else if (first === "convite" && second) page = <Invite code={second} />;
   else if (!user) page = <Login {...(first === "mesa" && second ? { next: path } : {})} />;
   else if (!user.name) page = <AskName />;
@@ -93,7 +93,7 @@ export function App() {
 
 export function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mat grid min-h-full place-items-center p-4">
+    <main className="desk grid min-h-full place-items-center p-4">
       <Paper seed={12} className="w-full max-w-md p-7">
         <h1 className="mb-3 text-3xl text-pen">{title}</h1>
         <div className="flex flex-col items-start gap-4">{children}</div>

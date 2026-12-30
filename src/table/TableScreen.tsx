@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { PENCILS, derive } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
@@ -20,11 +20,11 @@ import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Letters } from "./Letters";
 import { DoorOffer, FarSignal, HpUndo } from "./Notices";
-import { Ruler, ToolPanel, VERBS, type Placing, type Verb } from "./Ruler";
+import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
-import { TopBar, ViewTools } from "./TopBar";
-import { TurnStrip } from "./Turn";
+import { Camera, TableActions, TopBar } from "./TopBar";
+import { Varal } from "./Turn";
 import { Ctx, type AttackAsk, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
@@ -48,7 +48,7 @@ export function TableScreen(props: Props) {
   const snap = useSyncExternalStore(props.client.subscribe, props.client.snapshot);
   if (snap.status === "fora")
     return (
-      <main className="mat grid h-full place-items-center p-4">
+      <main className="desk grid h-full place-items-center p-4">
         <Paper seed={13} className="max-w-md p-7">
           <h1 className="mb-2 text-3xl text-pen">Você saiu da mesa</h1>
           <p className="mb-5">{snap.reason}</p>
@@ -60,7 +60,7 @@ export function TableScreen(props: Props) {
     );
   if (!snap.view)
     return (
-      <main className="mat grid h-full place-items-center" aria-busy="true">
+      <main className="desk grid h-full place-items-center" aria-busy="true">
         <p className="chalk font-hand text-xl font-semibold">Desenrolando o mapa…</p>
       </main>
     );
@@ -84,6 +84,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [undo, setUndo] = useState<Command[][]>([]);
   const [advantage, setAdvantage] = useState<Advantage>("normal");
   const [tab, setTab] = useState<Tab>("um");
+  const [reading, setReading] = useState<string | null>(null);
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
   const [maker, setMaker] = useState<{ sheet?: FullSheet } | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -96,8 +97,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [letterTo, setLetterTo] = useState("");
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
+  const [tall, setTall] = useState(window.innerHeight);
   const calm = useCalm();
-  /** Tela estreita: o fichário cobre o mapa inteiro. */
+  /** Tela estreita: o caderno cobre o mapa inteiro. */
   const over = wide < 860;
 
   const [aiming, setAiming] = useState<Aiming | null>(null);
@@ -133,7 +135,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const run = useCallback(
     async (cmd: Command) => {
       const hp = cmd.t === "pv" || cmd.t === "ficha.pv";
-      // No celular o fichário tapa o mapa, e é lá que o dado cai e a porta abre.
+      // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
       if (over && (cmd.t === "rolar" || cmd.t === "morte.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
       const error = await client.send(cmd);
@@ -357,6 +359,16 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const { map } = view;
     if (map) void run({ t: "nevoa", mapId: map.id, cells: room.cells, revealed: true }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: room.cells.filter((c) => map.revealed[c] !== "1"), revealed: false }]]));
   };
+  const toggleRoom = (roomId: string) => {
+    const { map } = view;
+    const room = map?.rooms.find((r) => r.id === roomId);
+    if (!map || !room) return;
+    const open = roomRevealed(map, room);
+    const cells = open ? cellsToCover(map, room) : room.cells;
+    if (!cells.length) return say("Esta sala divide todos os quadrados com outra que está aberta.");
+    const back = cells.filter((c) => (map.revealed[c] === "1") === open);
+    void run({ t: "nevoa", mapId: map.id, cells, revealed: !open }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: back, revealed: open }]]));
+  };
   const setDoor = (t: TokenView, open: boolean) => void run({ t: "porta", tokenId: t.id, open }).then((ok) => ok && setDoorId(open ? t.id : null));
 
   const events: BoardEvents = {
@@ -381,15 +393,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       void run({ t: "peca.por", mapId: view.map.id, x, y, what: placing.what });
       if (placing.what.kind === "personagem") setPlacing(null);
     },
-    room: (roomId) => {
-      const { map } = view;
-      const room = map?.rooms.find((r) => r.id === roomId);
-      if (!map || !room) return;
-      const open = roomRevealed(map, room);
-      const cells = open ? cellsToCover(map, room) : room.cells;
-      if (!cells.length) return say("Esta sala divide todos os quadrados com outra que está aberta.");
-      void run({ t: "nevoa", mapId: map.id, cells, revealed: !open }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells, revealed: open }]]));
-    },
+    room: toggleRoom,
     aim: (id) => {
       const t = view.tokens.find((q) => q.id === id);
       if (t) pick(t);
@@ -443,15 +447,25 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 
   const w = wide >= 1360 ? 400 : 360;
   useLayoutEffect(() => {
-    const on = () => setWide(window.innerWidth);
+    const on = () => (setWide(window.innerWidth), setTall(window.innerHeight));
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
-  const right = column && !over ? w + 26 : 16;
-  const left = gm ? (wide < 640 ? 64 : 100) : 16;
+  const right = column && !over ? w + 28 : 0;
+  /** O que sobra para a mesa, tirando o caderno. */
+  const span = wide - right;
+  /** Celular deitado: sobra largura e falta altura. */
+  const low = tall < 520;
+  const slim = span < 640 || low;
+  /** Sem largura para tudo numa linha, o varal desce para uma só dele. */
+  const stacked = span < 860 && !(low && span >= 600);
+  const left = gm ? (slim ? 58 : 96) : 16;
+  // Fixos por formato de tela: aviso que entra e sai não pode sacudir o mapa.
+  const top = (banner ? 40 : 0) + (stacked ? 194 : low ? (view.turn ? 112 : 76) : 128);
+  const bottom = low ? 84 : slim ? 128 : 104;
   useLayoutEffect(() => {
-    board.current?.setInset({ left, right, top: (banner ? 124 : 92) + (view.turn ? 96 : 0), bottom: wide >= 1100 ? 112 : 170 });
-  }, [left, right, wide, view.turn === null]);
+    board.current?.setInset({ left, right: right + (slim ? 48 : 58), top, bottom });
+  }, [left, right, top, bottom, slim]);
 
   const shownMap = useRef<View["map"]>(null);
   useLayoutEffect(() => {
@@ -570,7 +584,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     };
   }, []);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, writeTo, letterTo, setLetterTo };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
   const target = aiming || quiet ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
@@ -586,35 +600,50 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   });
   const myTurn = !master && view.tokens.some((t) => t.mine && t.id === view.turn?.current);
   const noMap = !view.map;
+  const openSheet = (sheetId: string) => {
+    const s = view.sheets.find((q) => q.id === sheetId);
+    if (!s) return;
+    const mine = !gm && s.ownerId === view.you.userId;
+    setColumn(true);
+    // O mestre com a peça no mapa já a vê selecionada na primeira divisória.
+    if (mine || (gm && view.tokens.some((t) => t.charId === sheetId))) return setTab("um");
+    setReading(sheetId);
+    setTab("dois");
+  };
+  // Deitado, o varal só sai da gaveta no combate: fora dele, quem precisa de lugar é o mapa.
+  const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} />;
   const used = new Set(view.sheets.map((s) => s.data.color));
 
   return (
     <Ctx.Provider value={ctx}>
-      <main className="relative h-full overflow-hidden bg-mat">
-        <canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" role="img" aria-label={view.map ? "Mapa da mesa. Arraste para mover a vista; as peças também estão listadas no fichário." : "Tapete vazio"} />
+      <main className="relative h-full overflow-hidden bg-desk">
+        <canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" role="img" aria-label={view.map ? "Mapa da mesa. Arraste para mover a vista; as peças também estão no varal e no caderno." : "Tapete vazio"} />
 
-        <div ref={areaRef} className="pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 p-3" style={{ right: over ? 0 : right - 12 }}>
+        <div aria-hidden className="lamp pointer-events-none absolute inset-0" />
+
+        <div ref={areaRef} className={`pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 ${slim ? "p-2" : "p-3"}`} style={{ right }}>
           {banner}
-          <div className="flex items-start justify-between gap-x-4 gap-y-2 max-sm:flex-wrap">
+          <div className={`relative z-20 flex items-start gap-4 ${stacked || low ? "" : "min-h-[134px]"}`}>
             <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} />
-            <div className="ml-auto flex items-start gap-1.5">
-              <ViewTools board={() => board.current} flat={flat} setFlat={setFlat} peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} />
-              {!column && (
-                <Btn small className="pointer-events-auto shrink-0" onClick={() => setColumn(true)} title="Abrir o fichário">
-                  <PanelRightOpen size={17} strokeWidth={2.5} /> {gm ? "Fichário" : "Ficha"}
+            {!stacked && varal}
+            <div className={`pointer-events-auto flex shrink-0 items-start gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
+              {!(slim && !master) && <TableActions peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1180} />}
+              {!column && !slim && (
+                <Btn small onClick={() => setColumn(true)} title="Abrir o caderno">
+                  <BookOpen size={17} strokeWidth={2.5} /> {gm ? "Caderno" : "Ficha"}
                 </Btn>
               )}
             </div>
           </div>
+          {stacked && <div className="flex shrink-0">{varal}</div>}
           <div className="relative flex min-h-0 flex-1 items-start gap-3">
-            {gm && !noMap && <Ruler verb={verb} setVerb={setVerb} />}
+            {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && (
               <div className="flex h-full min-h-0 items-start">
                 <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} />
               </div>
             )}
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
-              <TurnStrip />
               {aiming && <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />}
               {follow && !aiming && <FollowUp ask={follow.ask} target={follow.target} onDone={() => setFollow(null)} />}
               {pointing && (
@@ -667,28 +696,27 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             </div>
             {noMap && (
               <Paper seed={29} className="pointer-events-auto m-auto max-w-sm p-6">
-                <h2 className="text-3xl text-pen">{gm ? "O tapete está vazio" : "Nenhum mapa na mesa"}</h2>
-                <p className="mt-2">{gm ? "Crie o primeiro mapa em “Criar um mapa”, no alto à esquerda." : "Quando o mestre abrir um, ele aparece aqui."}</p>
+                <h2 className="text-3xl text-pen">{gm ? "A mesa está vazia" : "Nenhum mapa na mesa"}</h2>
+                <p className="mt-2">{gm ? "Crie o primeiro mapa em “Criar um mapa”, na etiqueta do alto." : "Quando o mestre abrir um, ele aparece aqui."}</p>
               </Paper>
             )}
+            <div className="absolute right-0 bottom-1">
+              <Camera board={() => board.current} flat={flat} setFlat={setFlat} slim={slim} />
+            </div>
             <DiceFall />
           </div>
 
-          <div className="flex justify-center">
-            <DiceTray onLog={() => (setColumn(true), setTab("diario"))} />
-          </div>
+          <DiceTray span={span} slim={slim} low={low} onLog={() => (setColumn(true), setTab("diario"))} onSheet={() => (setColumn(true), setTab("um"))} sheetName={gm ? "Caderno" : "Ficha"} pointing={pointing} setPointing={setPointing} />
         </div>
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {target ? <Balloon ref={balloon} /> : doorway && <DoorBalloon ref={balloon} door={doorway} />}
         </div>
 
+        {over && column && <div aria-hidden className="absolute inset-0 z-[29] bg-desk-dark/80" onClick={() => setColumn(false)} />}
         {column && (
-          <aside className={`absolute z-30 ${over ? "inset-x-2 top-14 bottom-2" : "top-3 right-3 bottom-3"}`} style={over ? {} : { width: w }} aria-label="Fichário">
-            <Column tab={tab} setTab={setTab} onMake={() => setMaker({})} onEdit={(sheet) => setMaker({ sheet })} place={place} />
-            <button type="button" className="absolute top-0.5 right-1 z-20 grid size-8 place-items-center text-white/90 hover:text-marker" aria-label="Fechar o fichário" title="Fechar o fichário" onClick={() => setColumn(false)}>
-              <PanelRightClose size={20} strokeWidth={2.4} />
-            </button>
+          <aside className={`absolute z-30 ${over ? "inset-x-2 top-3 bottom-3" : "top-3 right-3 bottom-3"}`} style={over ? {} : { width: w }} aria-label="Caderno">
+            <Column tab={tab} setTab={setTab} open={reading} setOpen={setReading} onMake={() => setMaker({})} onEdit={(sheet) => setMaker({ sheet })} place={place} onClose={() => setColumn(false)} />
           </aside>
         )}
 

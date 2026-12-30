@@ -1,15 +1,35 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import type { TableDTO } from "../../shared/auth";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import { A, go, useMe } from "../app";
 import { api } from "../net/api";
-import { Btn, Cutout, Dialog, Field, Paper, Tape } from "../ui/kit";
+import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { Logo } from "../ui/Logo";
 import { hash } from "../ink/ink";
 import { NameForm } from "./Login";
 
-const COVERS = ["dragao", "ogro", "manticora", "lobo", "urso", "esqueleto", "aranha", "gosma"];
+/** A tampa de cada caixa: o monstro e a cor da coleção. */
+const COVERS = [
+  ["dragao", "#a81c26"],
+  ["ogro", "#2a6e39"],
+  ["manticora", "#ad4a16"],
+  ["lobo", "#2456b8"],
+  ["urso", "#6b3d1d"],
+  ["esqueleto", "#5b3aa6"],
+  ["aranha", "#26356f"],
+  ["gosma", "#0f6a5b"],
+] as const;
+/** Duas mesas seguidas nunca saem iguais: quem repetiria passa para a próxima da coleção. */
+function covers(ids: string[]): number[] {
+  const out: number[] = [];
+  for (const id of ids) {
+    let i = hash(id) % COVERS.length;
+    while (out.slice(-3).includes(i)) i = (i + 1) % COVERS.length;
+    out.push(i);
+  }
+  return out;
+}
 const when = (ts: number): string => new Date(ts).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
 
 export function Tables() {
@@ -37,16 +57,17 @@ export function Tables() {
     }
   };
 
+  const picks = covers(tables?.map((t) => t.id) ?? []);
   return (
-    <div className="mat min-h-full">
+    <div className="desk min-h-full">
       <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pb-6 sm:px-8">
         <header className="flex flex-wrap items-center justify-between gap-4 py-6">
           <Logo size={46} inline />
           <div className="chalk flex items-center gap-4 font-hand font-semibold">
-            <button type="button" className="underline decoration-mat-line underline-offset-4 hover:decoration-marker" onClick={() => setRenaming(true)}>
+            <button type="button" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => setRenaming(true)}>
               {user?.name}
             </button>
-            <button type="button" className="underline decoration-mat-line underline-offset-4 hover:decoration-marker" onClick={() => void logout()}>
+            <button type="button" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => void logout()}>
               Sair
             </button>
           </div>
@@ -77,36 +98,23 @@ export function Tables() {
               </div>
             </Paper>
           )}
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-7">
-            {tables?.map((t) => {
-              const seed = hash(t.id);
-              return (
-                <li key={t.id} style={{ rotate: `${((seed % 5) - 2) * 0.45}deg` }} className="transition-transform duration-150 hover:-translate-y-1">
-                  <Paper seed={seed} graph className="h-full">
-                    <Tape className="-top-3 left-1/2 -translate-x-1/2" style={{ rotate: `${(seed % 7) - 3}deg` }} />
-                    <A href={`/mesa/${t.id}`} className="block px-5 pt-6 pb-3">
-                      <span className="flex h-36 items-end justify-center">
-                        <Cutout look={COVERS[seed % COVERS.length]!} h={136} maxW={210} />
-                      </span>
-                      <span className="mt-4 block font-title text-3xl leading-tight text-pen">{t.name}</span>
-                      <span className="block min-h-6 text-graphite">{t.campaign}</span>
-                    </A>
-                    <div className="flex items-center justify-between gap-2 px-5 pb-4 text-sm">
-                      <span>
-                        <span className={`font-hand font-semibold ${t.role === "mestre" ? "marked px-1" : "text-pen"}`}>{t.role === "mestre" ? "Você mestra" : `Mestre: ${t.master}`}</span>
-                        <span className="ml-2 text-graphite">
-                          {t.players === 1 ? "1 jogador" : `${t.players} jogadores`} · {when(t.updatedAt)}
-                        </span>
-                      </span>
-                      <button type="button" className="link shrink-0" onClick={() => setDoomed(t)}>
-                        {t.role === "mestre" ? "Apagar" : "Sair"}
-                      </button>
-                    </div>
-                  </Paper>
+          {tables && tables.length > 0 && (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,225px),1fr))] gap-x-10 gap-y-9 pr-3">
+              {tables.map((t, i) => (
+                <li key={t.id}>
+                  <Box t={t} cover={COVERS[picks[i]!]!} onDoom={() => setDoomed(t)} />
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+              <li>
+                <button type="button" onClick={() => setCreating(true)} className="chalk grid aspect-[5/7] w-full place-items-center rounded-[7px] max-sm:aspect-[5/2] border-[2.5px] border-dashed border-desk-line transition-colors hover:border-marker hover:text-marker">
+                  <span className="flex flex-col items-center gap-2">
+                    <Plus size={54} strokeWidth={2.6} />
+                    <span className="font-title text-2xl">Nova mesa</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          )}
         </main>
         <footer className="chalk mt-12 max-w-3xl text-xs opacity-85">{SRD_ATTRIBUTION}</footer>
       </div>
@@ -125,6 +133,41 @@ export function Tables() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** Uma mesa é uma caixa de jogo: a tampa abre, e o que é de arrumação fica embaixo, na madeira. */
+function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [string, string]; onDoom: () => void }) {
+  const mine = t.role === "mestre";
+  return (
+    <>
+      <A href={`/mesa/${t.id}`} className="gamebox" style={{ "--hue": hue } as CSSProperties}>
+        <span className="flex aspect-[5/7] flex-col max-sm:aspect-square">
+          <span className="block py-2.5 pr-4 pl-7">
+            <span className="block font-title text-[2.1rem] leading-[1.02] text-balance text-white [text-shadow:0_2.5px_0_rgb(10_12_50/.55)]">{t.name}</span>
+            {t.campaign && <span className="mt-0.5 block font-hand leading-tight font-semibold text-white/95">{t.campaign}</span>}
+          </span>
+          <span className="gamebox-art">
+            <Cutout look={look} h={172} maxW={222} />
+            <span className="absolute bottom-2 left-2 grid size-[70px] -rotate-[8deg] place-items-center rounded-full border-[2px] border-pen bg-marker text-center font-hand text-[0.68rem] leading-[1.05] font-bold text-pen">
+              <span>
+                <span className="block font-title text-[1.6rem] leading-[0.85]">{t.players}</span>
+                {t.players === 1 ? "jogador" : "jogadores"}
+              </span>
+            </span>
+          </span>
+          <span className="flex items-center justify-between gap-2 py-2 pr-3 pl-6 font-hand text-[0.95rem] font-semibold text-white">
+            <span className={`truncate ${mine ? "shrink-0 bg-marker px-1.5 text-pen" : ""}`}>{mine ? "Você mestra" : `Mestre: ${t.master}`}</span>
+            <span className="shrink-0 text-sm">{when(t.updatedAt)}</span>
+          </span>
+        </span>
+      </A>
+      <p className="mt-4 pl-1">
+        <button type="button" className="chalk font-hand text-sm font-semibold underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={onDoom} aria-label={mine ? `Apagar a mesa ${t.name}` : `Sair da mesa ${t.name}`}>
+          {mine ? "Apagar" : "Sair da mesa"}
+        </button>
+      </p>
+    </>
   );
 }
 

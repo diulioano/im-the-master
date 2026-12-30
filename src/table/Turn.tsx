@@ -1,51 +1,195 @@
-import { Btn, Cutout, Paper } from "../ui/kit";
+/**
+ * O varal, no alto da mesa. Fora do combate mostra o grupo; no combate, os
+ * mesmos papéis viram a ordem de iniciativa. É o único lugar em que a vida do
+ * grupo está sempre à vista, e só mostra o que a visão da pessoa já traz.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Swords } from "lucide-react";
+import { derive, type CharacterSummary } from "../../shared/character";
+import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shared/srd";
+import type { TokenView } from "../../shared/view";
+import { Btn, Cutout, Peg } from "../ui/kit";
 import { useTable } from "./ctx";
+import { HpBar } from "./Sheet";
 
-/** A ordem do combate, em pé numa fila de recortes. Só existe durante o combate. */
-export function TurnStrip() {
-  const { view, gm, run, select } = useTable();
-  const { turn, tokens } = view;
-  if (!turn) return null;
-  const order = turn.order.flatMap((e) => {
-    const t = tokens.find((q) => q.id === e.tokenId);
-    return t ? [{ ...e, t }] : [];
-  });
+/** Começar o combate com quem os jogadores estão vendo. */
+export function useStart(): { present: TokenView[]; ready: boolean; start: () => void } {
+  const { view, run } = useTable();
+  const present = view.tokens.filter((t) => t.kind !== "objeto" && !t.unseen && !(t.look in PROPS));
+  const ready = !view.turn && present.length > 0 && view.maps.some((m) => m.active && m.id === view.map?.id);
+  return { present, ready, start: () => void run({ t: "iniciativa.rolar", tokenIds: present.map((t) => t.id) }) };
+}
+
+type Clip = {
+  key: string;
+  name: string;
+  hue: string;
+  doll?: CharacterSummary | undefined;
+  look?: string;
+  hp?: number | undefined;
+  maxHp?: number | undefined;
+  down: boolean;
+  away?: boolean;
+  now?: boolean;
+  init?: number;
+  conditions: ConditionId[];
+  title: string;
+  open: () => void;
+};
+
+const HUES = { monstro: "#d8262f", npc: "#f2c230", personagem: "#2f6fde", objeto: "#8c94a5" };
+/** Largura de um papel mais o vão, no varal folgado e no apertado. */
+const STEP = { big: 91, small: 73 };
+
+export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; slim: boolean }) {
+  const { view, gm, run, select, online } = useTable();
+  const { turn, tokens, sheets } = view;
+  const { ready, start } = useStart();
+  const line = useRef<HTMLOListElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const clips: Clip[] = turn
+    ? turn.order.flatMap((e): Clip[] => {
+        const t = tokens.find((q) => q.id === e.tokenId);
+        if (!t) return [];
+        return [{ key: t.id, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
+      })
+    : sheets.map((s) => {
+        const c = s.data;
+        const token = tokens.find((t) => t.charId === s.id);
+        const away = !online.includes(s.ownerId);
+        return {
+          key: s.id,
+          name: c.name,
+          hue: c.color,
+          doll: c,
+          hp: s.full ? s.data.hp : undefined,
+          maxHp: s.full ? derive(s.data).maxHp : undefined,
+          down: s.death !== undefined,
+          away,
+          conditions: token?.conditions ?? [],
+          title: `${c.name}, ${raceOf(c.race).name.toLowerCase()} ${classOf(c.cls).name.toLowerCase()} de nível ${c.level}. ${s.owner}${away ? ", fora agora" : ""}`,
+          open: () => {
+            if (token) select([token.id]);
+            onSheet(s.id);
+          },
+        };
+      });
+  // Cadeira vazia: quem já entrou na mesa e ainda não tem personagem.
+  const empty = turn ? [] : view.table.members.filter((m) => m.role === "jogador" && !sheets.some((s) => s.ownerId === m.userId));
+
+  const unseen = turn !== null && turn.current === null;
+  const count = clips.length + empty.length + (turn ? 1 : 0) + (unseen ? 1 : 0);
+  const big = !slim && count * STEP.big + 20 <= width;
+  const step = big ? STEP.big : STEP.small;
+  /** A corda faz barriga; cada papel desce o tanto que ela desce ali. */
+  const sag = (i: number): CSSProperties => {
+    const x = width ? 0.5 + ((i - (count - 1) / 2) * step) / width : 0.5;
+    return { marginTop: count * step > width ? 8 : 40 * Math.max(0, x * (1 - x)) };
+  };
+  const shift = turn ? 1 : 0;
+
+  const now = turn?.current;
+  useEffect(() => {
+    const box = line.current;
+    const el = box?.querySelector<HTMLElement>("[aria-current]");
+    if (box && el) box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2, behavior: "smooth" });
+  }, [now, turn?.round]);
+
+  if (!count && !gm) return null;
   return (
-    <Paper seed={61} className="animate-drop-in pointer-events-auto flex max-w-full items-end gap-3 px-4 pt-2 pb-2" role="region" aria-label="Ordem de iniciativa">
-      <span className="pb-1 text-center font-hand text-sm leading-none font-semibold text-pen">
-        rodada
-        <span className="block font-title text-4xl leading-none font-black">{turn.round}</span>
-      </span>
-      <ol className="flex min-w-0 items-end gap-1 overflow-x-auto">
-        {order.map(({ t, init }) => {
-          const now = t.id === turn.current;
-          return (
-            <li key={t.id} aria-current={now || undefined}>
-              <button type="button" onClick={() => select([t.id])} title={`${t.name}, iniciativa ${init}`} className={`flex w-[62px] flex-col items-center px-1 pt-1 ${now ? "bg-marker" : "hover:bg-paper-2"} ${t.down ? "opacity-60" : ""}`}>
-                {t.doll ? <Cutout of={t.doll} h={now ? 58 : 46} maxW={58} down={t.down} frame={now ? 1 : 0} /> : <Cutout look={t.look} h={now ? 58 : 46} maxW={58} down={t.down} />}
-                <span className="w-full truncate text-center text-xs leading-tight font-semibold">{t.name}</span>
-                <span className="text-xs text-graphite tabular-nums">{init}</span>
-              </button>
+    <section className="pointer-events-none relative flex min-w-0 flex-1 items-start" aria-label={turn ? "Ordem de iniciativa" : "Grupo"}>
+      <div className="relative min-w-0 flex-1">
+        <svg aria-hidden className="absolute inset-x-[-14px] top-[3px] h-6 w-[calc(100%+28px)]" viewBox="0 0 100 24" preserveAspectRatio="none">
+          <path d="M0 2Q50 22 100 2" fill="none" stroke="#1b2f8f" strokeWidth="4" vectorEffect="non-scaling-stroke" />
+          <path d="M0 2Q50 22 100 2" fill="none" stroke="#fff3d6" strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeDasharray="7 1.500" />
+        </svg>
+        <ol ref={line} className="varal" data-big={big || undefined} data-over={count * step > width || undefined}>
+          {turn && (
+            <li className="clip pointer-events-auto !w-[58px]" style={sag(0)}>
+              <Peg className="top-0 left-1/2 -translate-x-1/2" />
+              <span className="clip-card items-center bg-paper pt-4 pb-1">
+                <span className="font-hand text-xs leading-none font-semibold text-pen">rodada</span>
+                <span className="font-title text-[2.4rem] leading-none font-black text-pen">{turn.round}</span>
+              </span>
             </li>
-          );
-        })}
-        {turn.current === null && (
-          <li className="flex w-20 flex-col items-center self-stretch bg-marker px-1 pt-2" aria-current>
-            <span className="font-title text-4xl leading-none font-black text-pen">?</span>
-            <span className="mt-auto text-center text-xs leading-tight font-semibold">vez de alguém que você não vê</span>
-          </li>
-        )}
-      </ol>
+          )}
+          {clips.map((c, i) => (
+            <Hung key={c.key} clip={c} big={big} style={sag(i + shift)} />
+          ))}
+          {empty.map((m, i) => (
+            <li key={m.userId} className="clip pointer-events-auto opacity-90" style={sag(clips.length + i)} title={`${m.name} ainda não tem personagem`}>
+              <Peg className="top-0 left-1/2 -translate-x-1/2" />
+              <span className="clip-card !border-dashed">
+                <span className="clip-art !border-b-0 !bg-none font-title text-3xl leading-none text-pen-soft">?</span>
+                <span className="truncate px-1 pb-1 text-xs font-semibold">{m.name}</span>
+              </span>
+            </li>
+          ))}
+          {unseen && (
+            <li className="clip clip-now pointer-events-auto" aria-current style={sag(count - 1)}>
+              <Peg className="top-0 left-1/2 -translate-x-1/2" />
+              <span className="clip-card px-1 pt-4 pb-1">
+                <span className="font-title text-3xl leading-none font-black text-pen">?</span>
+                <span className="text-xs leading-tight font-semibold">vez de alguém que você não vê</span>
+              </span>
+            </li>
+          )}
+          {!count && gm && <li className="chalk pointer-events-auto mt-6 max-w-64 text-center text-sm">Quem criar personagem aparece pendurado aqui.</li>}
+        </ol>
+      </div>
       {gm && (
-        <span className="flex shrink-0 flex-col gap-1">
-          <Btn small look="main" onClick={() => void run({ t: "iniciativa.proximo" })} title="Passar a vez (N)">
-            Próximo
-          </Btn>
-          <button type="button" className="link text-sm" onClick={() => void run({ t: "iniciativa.encerrar" })}>
-            Encerrar
-          </button>
+        <span className="pointer-events-auto relative z-10 flex shrink-0 flex-col items-stretch gap-1 pt-1">
+          {turn ? (
+            <>
+              <Btn small look="main" onClick={() => void run({ t: "iniciativa.proximo" })} title="Passar a vez (N)">
+                Próximo
+              </Btn>
+              <Btn small onClick={() => void run({ t: "iniciativa.encerrar" })} title="Encerrar o combate">
+                Encerrar
+              </Btn>
+            </>
+          ) : (
+            ready && (
+              <Btn small onClick={start} title="Rolar a iniciativa de quem os jogadores estão vendo">
+                <Swords size={17} strokeWidth={2.4} /> <span className="max-[1100px]:sr-only">Combate</span>
+              </Btn>
+            )
+          )}
         </span>
       )}
-    </Paper>
+    </section>
+  );
+}
+
+function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSProperties }) {
+  const art: ReactNode = c.doll ? <Cutout of={c.doll} h={big ? 108 : 82} maxW={big ? 82 : 62} down={c.down} frame={c.now ? 1 : 0} /> : <Cutout look={c.look!} h={big ? 82 : 64} maxW={big ? 76 : 56} down={c.down} />;
+  const known = c.hp !== undefined && c.maxHp !== undefined;
+  const list = c.conditions.map((id) => CONDITIONS[id]).join(", ");
+  return (
+    <li className="clip pointer-events-auto" style={style} aria-current={c.now || undefined}>
+      <Peg className="top-0 left-1/2 -translate-x-1/2" />
+      <button type="button" onClick={c.open} title={list ? `${c.title}. ${list}` : c.title} className={`clip-card w-full ${c.down ? "saturate-50" : ""} ${c.away ? "opacity-75" : ""}`}>
+        <span className="clip-art" style={{ "--hue": c.hue } as CSSProperties}>
+          {art}
+        </span>
+        {known && <HpBar hp={c.hp!} maxHp={c.maxHp!} h={7} bare />}
+        <span className="w-full truncate px-1 pt-0.5 text-[0.8rem] leading-tight font-semibold">{c.name}</span>
+        <span className="pb-0.5 text-xs leading-tight text-graphite tabular-nums">{c.down ? <strong className="text-red">no chão</strong> : known ? `${c.hp}/${c.maxHp}` : c.away ? "fora" : c.init !== undefined ? " " : c.doll ? `nível ${c.doll.level}` : " "}</span>
+      </button>
+      {c.init !== undefined && <span className="absolute top-[11px] left-[-5px] z-10 min-w-5 rounded-full border-[1.6px] border-pen bg-paper px-1 text-xs leading-[1.15rem] font-bold text-pen tabular-nums">{c.init}</span>}
+      {c.conditions.length > 0 && (
+        <span className="absolute top-[11px] right-[-5px] z-10 grid size-5 place-items-center rounded-full border-[1.6px] border-pen bg-red text-xs leading-none font-bold text-white" aria-label={list}>
+          {c.conditions.length}
+        </span>
+      )}
+    </li>
   );
 }

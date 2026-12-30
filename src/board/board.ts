@@ -79,6 +79,10 @@ const FILL_UP_TO = 9;
 const HOLD_MS = 520;
 const SIGNAL_MS = 3600;
 const FLICKERS = new Set(["fogueira", "tocha"]);
+/** Quanto de tapete sobra em volta da folha, em quadrados. */
+const MAT_EDGE = 4.2;
+/** Mesa sem mapa: o tapete vazio. */
+const BARE = { w: 10, h: 10 };
 const REST: Pose = { sx: 0, sy: 0, lift: 0, turn: 0 };
 type Edge = [number, number, number, number, number];
 type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolean }[]; rings: Map<string, "pode" | "longe" | "alvo">; target: TokenView | null; point: Point | null };
@@ -777,7 +781,7 @@ export class Board {
   }
 
   private basis(): Basis {
-    return basisOf(this.cam, this.map ?? { w: 1, h: 1 }, this.width, this.height);
+    return basisOf(this.cam, this.map ?? BARE, this.width, this.height);
   }
   private cellAt(sx: number, sy: number, heights = this.map?.height): number {
     const map = this.map;
@@ -913,8 +917,9 @@ export class Board {
   }
 
   private paintBackdrop(b: Basis, map: MapView | null): void {
-    this.ctx.fillStyle = C.mat;
+    this.ctx.fillStyle = C.desk;
     this.ctx.fillRect(0, 0, this.width, this.height);
+    this.paintDesk(b);
     this.paintMat(b);
     if (map) this.paintSheet(b, map);
   }
@@ -977,24 +982,111 @@ export class Board {
     ctx.closePath();
   }
 
-  private paintMat(b: Basis): void {
+  /** A escrivaninha: veios e emendas de tábua, no mesmo plano do mapa. */
+  private paintDesk(b: Basis): void {
     const { ctx } = this;
-    const map = this.map ?? { w: 10, h: 10 };
-    const reach = 40;
-    ctx.strokeStyle = C.matLine;
-    for (const major of [false, true]) {
-      ctx.globalAlpha = major ? 0.34 : 0.13;
-      ctx.lineWidth = major ? 1.4 : 1;
+    const map = this.map ?? BARE;
+    const reach = 44;
+    const [x0, x1] = [-reach, map.w + reach];
+    ctx.lineCap = "round";
+    for (let i = 0, y = -reach; y < map.h + reach; i++, y += 0.62) {
+      const h = hash("veio", i);
+      const seam = i % 9 === 0;
+      ctx.strokeStyle = seam ? C.deskDark : h % 3 ? C.deskDark : C.deskLight;
+      ctx.globalAlpha = seam ? 0.75 : 0.16 + (h % 100) / 420;
+      ctx.lineWidth = Math.max(0.7, (b.size / 64) * (seam ? 2.6 : 0.9 + (h % 5) * 0.42));
       ctx.beginPath();
-      for (let i = -reach; i <= Math.max(map.w, map.h) + reach; i++) {
-        if ((i % 5 === 0) !== major) continue;
-        ctx.moveTo(...project(b, i, -reach));
-        ctx.lineTo(...project(b, i, map.h + reach));
-        ctx.moveTo(...project(b, -reach, i));
-        ctx.lineTo(...project(b, map.w + reach, i));
+      // Cada veio começa e acaba num lugar, como risco de lápis; a emenda atravessa a mesa.
+      const from = seam ? x0 : x0 + (h % 37);
+      const to = seam ? x1 : x1 - ((h >> 6) % 41);
+      for (let x = from; x <= to; x += 4) {
+        const sway = seam ? 0 : Math.sin(x * 0.13 + (h % 60)) * 0.2 + Math.sin(x * 0.041 + i) * 0.16;
+        const [px, py] = project(b, x, y + sway);
+        if (x === from) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Retângulo de cantos redondos deitado no plano. */
+  private plate(b: Basis, x0: number, y0: number, x1: number, y1: number, r: number): void {
+    const { ctx } = this;
+    const to = (x: number, y: number) => ctx.lineTo(...project(b, x, y));
+    const round = (cx: number, cy: number, x: number, y: number) => ctx.quadraticCurveTo(...project(b, cx, cy), ...project(b, x, y));
+    ctx.beginPath();
+    ctx.moveTo(...project(b, x0 + r, y0));
+    to(x1 - r, y0);
+    round(x1, y0, x1, y0 + r);
+    to(x1, y1 - r);
+    round(x1, y1, x1 - r, y1);
+    to(x0 + r, y1);
+    round(x0, y1, x0, y1 - r);
+    to(x0, y0 + r);
+    round(x0, y0, x0 + r, y0);
+    ctx.closePath();
+  }
+
+  /** Letra impressa no tapete: deita junto com ele. */
+  private printed(b: Basis, text: string, x: number, y: number, size: number, align: CanvasTextAlign = "center"): void {
+    const { ctx } = this;
+    const [px, py] = project(b, x, y);
+    ctx.save();
+    ctx.transform(b.ux / 64, b.uy / 64, b.vx / 64, b.vy / 64, px, py);
+    ctx.font = `400 ${size * 64}px "Londrina Solid", sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  /** Tapete de corte: borracha verde, régua fina a cada quadrado, forte a cada cinco, números na beira. */
+  private paintMat(b: Basis): void {
+    const { ctx } = this;
+    const map = this.map ?? BARE;
+    const m = MAT_EDGE;
+    const [x1, y1] = [map.w + m, map.h + m];
+    const thick = Math.max(2, b.size * 0.09);
+    for (const [dy, color] of [[thick * 2.6, "rgb(45 22 10 / 0.5)"], [thick, C.matDark], [0, C.mat]] as const) {
+      ctx.save();
+      ctx.translate(0, dy);
+      ctx.fillStyle = color;
+      this.plate(b, -m, -m, x1, y1, 1.1);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    this.plate(b, -m, -m, x1, y1, 1.1);
+    ctx.clip();
+    ctx.strokeStyle = C.matLine;
+    const [gx, gy] = [Math.floor(m) - 1, Math.floor(m) - 1];
+    for (const major of [false, true]) {
+      ctx.globalAlpha = major ? 0.42 : 0.16;
+      ctx.lineWidth = major ? 1.5 : 1;
+      ctx.beginPath();
+      for (let i = -gx; i <= map.w + gx; i++) {
+        if ((i % 5 === 0) !== major) continue;
+        ctx.moveTo(...project(b, i, -gy));
+        ctx.lineTo(...project(b, i, map.h + gy));
+      }
+      for (let i = -gy; i <= map.h + gy; i++) {
+        if ((i % 5 === 0) !== major) continue;
+        ctx.moveTo(...project(b, -gx, i));
+        ctx.lineTo(...project(b, map.w + gx, i));
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = Math.max(1.2, b.size / 34);
+    this.quad(b, -gx, -gy, map.w + gx, map.h + gy);
+    ctx.stroke();
+    ctx.fillStyle = C.matLine;
+    const [ex, ey] = [gx + (m - gx) / 2, gy + (m - gy) / 2];
+    for (let i = 0; i <= map.w; i += 5) this.printed(b, String(i), i, map.h + ey, 0.72);
+    for (let i = 0; i < map.h; i += 5) this.printed(b, String(i), -ex, i, 0.72);
+    this.printed(b, "I'm the Master", map.w + gx, -ey, 0.78, "right");
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 
@@ -1002,7 +1094,7 @@ export class Board {
     const { ctx } = this;
     ctx.save();
     ctx.translate(0, 7);
-    ctx.fillStyle = "rgb(4 40 36 / 0.45)";
+    ctx.fillStyle = "rgb(4 40 36 / 0.5)";
     this.quad(b, -0.62, -0.62, map.w + 0.62, map.h + 0.62);
     ctx.fill();
     ctx.restore();

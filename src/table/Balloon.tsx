@@ -32,7 +32,7 @@ export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
   };
   return (
     <div ref={ref} className="pointer-events-auto absolute top-0 left-0 z-20 will-change-transform" style={{ visibility: "hidden" }}>
-      <Paper seed={91} className="w-52 px-3 py-2.5">
+      <Paper seed={91} className="w-56 px-3 py-2.5">
         <p className="flex items-baseline justify-between gap-2">
           <span className="truncate font-hand font-semibold text-pen">{alive.length > 1 ? `${alive.length} peças` : first.name}</span>
           {alive.length === 1 && (
@@ -43,10 +43,10 @@ export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
         </p>
         {alive.length === 1 && (
           <div className="my-1.5">
-            <HpBar hp={first.hp!} maxHp={first.maxHp!} h={9} />
+            <HpBar hp={first.hp!} maxHp={first.maxHp!} h={10} />
           </div>
         )}
-        <HpInput key={alive.map((t) => t.id).join()} id="pv-rapido" onDelta={hurt} />
+        <HpInput full key={alive.map((t) => t.id).join()} id="pv-rapido" onDelta={hurt} />
         {gm && (
           <button type="button" className="link mt-1.5 text-sm" aria-expanded={more} onClick={() => setMore(!more)}>
             {more ? "Fechar condições" : "Condições"}

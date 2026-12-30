@@ -1,4 +1,4 @@
-/** A régua do mestre: cinco verbos à esquerda e, ao lado, só as opções do verbo em uso. */
+/** As ferramentas do mestre: uma tira com cinco verbos e, ao lado, só as opções do que está em uso. */
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
@@ -12,6 +12,7 @@ import { useTable } from "./ctx";
 export type What = Extract<Command, { t: "peca.por" }>["what"];
 export type Placing = { what: What; name: string };
 
+/** O nome é o que a ferramenta faz: "borracha" sugeriria apagar, e revelar não apaga. */
 export const VERBS = [
   { id: "mover", name: "Mover", key: "M" },
   { id: "terreno", name: "Terreno", key: "T" },
@@ -21,26 +22,13 @@ export const VERBS = [
 ] as const;
 export type Verb = (typeof VERBS)[number]["id"];
 
-const TICKS = Array.from({ length: 60 }, (_, i) => i);
-
-export function Ruler({ verb, setVerb }: { verb: Verb; setVerb: (v: Verb) => void }) {
+export function Tools({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: Verb) => void; slim: boolean; low: boolean }) {
   return (
-    <div className="sheet pointer-events-auto relative w-[74px] shrink-0 py-3 max-sm:w-[52px]" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
-      <span className="sheet-back" aria-hidden>
-        <i className="!bg-[#ffe98a]" />
-        <svg className="absolute inset-y-0 right-0 h-full w-3" preserveAspectRatio="none" viewBox="0 0 12 600">
-          {TICKS.map((i) => (
-            <line key={i} x1={i % 5 ? 7 : 2} x2="12" y1={i * 10 + 5} y2={i * 10 + 5} stroke="#1b2f8f" strokeWidth="1.2" />
-          ))}
-        </svg>
-      </span>
+    <div className="strip pointer-events-auto shrink-0" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       {VERBS.map((v) => (
-        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`flex w-[62px] flex-col items-center gap-0.5 py-1.5 transition-transform max-sm:w-[42px] ${verb === v.id ? "translate-x-1 bg-paper shadow-[0_0_0_1.8px_var(--color-pen)]" : "hover:translate-x-0.5"}`}>
-          <InkIcon name={v.id} size={32} />
-          <span className="font-hand text-[0.84rem] leading-none font-semibold text-pen max-sm:sr-only">{v.name}</span>
-          <span aria-hidden className="font-hand text-[0.7rem] leading-none text-pen max-sm:hidden">
-            {v.key}
-          </span>
+        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`tool ${low ? "h-[34px] w-11" : slim ? "h-11 w-11" : "h-[52px] w-[70px]"}`}>
+          <InkIcon name={v.id} size={slim ? 24 : 26} />
+          <span className={slim ? "sr-only" : "font-hand text-[0.84rem] leading-none font-semibold"}>{v.name}</span>
         </button>
       ))}
     </div>

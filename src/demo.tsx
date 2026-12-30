@@ -13,19 +13,20 @@ export function Demo() {
     setSeat({ who, client });
     return () => client.close();
   }, [room, who]);
+  const narrow = window.innerWidth < 1180;
   if (!seat) return null;
   return (
     <TableScreen
       key={seat.who}
       client={seat.client}
       banner={
-        <div className="pointer-events-auto flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Logo size={26} inline />
-          <div role="group" aria-label="Sentar no lugar de" className="flex flex-wrap items-center gap-1.5">
-            <span className="chalk mr-1 font-hand font-semibold">Demonstração. Você é</span>
+        <div className="pointer-events-auto flex items-center justify-between gap-x-5 sm:justify-start">
+          <Logo size={window.innerWidth < 640 ? 21 : 26} inline />
+          <div role="group" aria-label="Sentar no lugar de" className="flex items-center gap-1 sm:gap-1.5">
+            <span className="chalk mr-0.5 font-hand font-semibold sm:mr-1">{narrow ? "Você é" : "Demonstração. Você é"}</span>
             {CAST.map((p) => (
-              <button key={p.id} type="button" aria-pressed={who === p.id} onClick={() => setWho(p.id)} className={`px-2.5 py-0.5 font-hand font-semibold ${who === p.id ? "bg-marker text-pen" : "chalk underline decoration-mat-line underline-offset-4 hover:decoration-marker"}`}>
-                {p.name} <span className="font-normal">({p.label})</span>
+              <button key={p.id} type="button" aria-pressed={who === p.id} onClick={() => setWho(p.id)} title={p.label} className={`px-1.5 py-0.5 font-hand sm:px-2.5 font-semibold ${who === p.id ? "bg-marker text-pen" : "chalk underline decoration-desk-line underline-offset-4 hover:decoration-marker"}`}>
+                {p.name} <span className={narrow ? "sr-only" : "font-normal"}>({p.label})</span>
               </button>
             ))}
           </div>

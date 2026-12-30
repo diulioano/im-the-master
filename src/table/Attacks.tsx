@@ -6,7 +6,7 @@ import { formatMeters } from "../../shared/map";
 import { isProp } from "../../shared/room";
 import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
-import { Btn, Cutout, Paper } from "../ui/kit";
+import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { CloseX } from "./Notices";
 import { useTable, type AttackAsk } from "./ctx";
 
@@ -29,7 +29,8 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
       {!disabled && tokenId && <Target tokenId={tokenId} rows={rows} />}
       <ul>
         {rows.map((k) => (
-          <li key={k.name} className="flex items-center gap-1.5 border-b border-grid py-1">
+          <li key={k.name} className="flex items-center gap-2 border-b border-grid py-1.5">
+            <InkIcon name={k.strike} size={26} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="font-semibold">{k.name}</span>
               <span className="block text-sm text-graphite">
@@ -250,7 +251,7 @@ export function AimBanner({ aiming, onPick, onArea, onPoint, onCancel }: BannerP
   );
 }
 
-/** Com o fichário fechado (no celular, sempre), o dano vem até a pessoa. */
+/** Com o caderno fechado (no celular, sempre), o dano vem até a pessoa. */
 export function FollowUp({ ask, target, onDone }: { ask: AttackAsk; target: string | null; onDone: () => void }) {
   const { attack } = useTable();
   const go = (crit: boolean) => (onDone(), attack(crit ? { ...ask, crit } : ask, "dano"));

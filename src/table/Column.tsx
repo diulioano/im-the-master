@@ -1,36 +1,74 @@
-/** O fichário à direita: uma folha só, com orelhas. */
-import { useState, type ReactNode } from "react";
-import { Trash2 } from "lucide-react";
-import { cellsToCover, roomRevealed } from "../../shared/map";
+/** O caderno à direita: espiral, divisórias coloridas, capa azul de jogador ou vermelha de mestre. */
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Eye, EyeOff, Trash2, X } from "lucide-react";
+import { roomRevealed } from "../../shared/map";
+import { derive } from "../../shared/character";
 import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
-import { Btn, Cutout, Paper } from "../ui/kit";
+import { Btn, Cutout } from "../ui/kit";
 import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { deathText } from "./Death";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
-import { HpBar, HpInput, Sheet, type FullSheet } from "./Sheet";
+import { Plan } from "./Plan";
+import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
+import { useStart } from "./Turn";
 
 export type Tab = "um" | "dois" | "diario";
 
-export function Column({ tab, setTab, onMake, onEdit, place }: { tab: Tab; setTab: (t: Tab) => void; onMake: () => void; onEdit: (s: FullSheet) => void; place: (s: SheetView) => void }) {
-  const { gm } = useTable();
-  const tabs: [Tab, string][] = gm ? [["um", "Selecionada"], ["dois", "Fichas"], ["diario", "Diário"]] : [["um", "Minha ficha"], ["dois", "Grupo"], ["diario", "Diário"]];
+type Props = {
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  /** Ficha aberta na lista de fichas ou do grupo. */
+  open: string | null;
+  setOpen: (sheetId: string | null) => void;
+  onMake: () => void;
+  onEdit: (s: FullSheet) => void;
+  place: (s: SheetView) => void;
+  onClose: () => void;
+};
+
+const HUE: Record<Tab, string> = { um: "#ffd23f", dois: "#8fd0a0", diario: "#f7a8b8" };
+
+export function Column({ tab, setTab, open, setOpen, onMake, onEdit, place, onClose }: Props) {
+  const { gm, selection } = useTable();
+  const first = gm ? (selection.length > 1 ? "Peças" : selection.length ? "Peça" : "Mapa") : "Minha ficha";
+  const tabs: [Tab, string][] = [["um", first], ["dois", gm ? "Fichas" : "Grupo"], ["diario", "Diário"]];
   return (
-    <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Fichário" className="relative z-10 flex gap-0.5 px-3">
-        {tabs.map(([id, name]) => (
-          <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="fichario" className="tab" onClick={() => setTab(id)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      <Paper seed={gm ? 81 : 82} className="min-h-0 flex-1">
-        <div id="fichario" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`h-full ${tab === "diario" ? "" : "overflow-y-auto"}`} key={tab}>
-          {tab === "diario" ? <Diary /> : gm ? tab === "um" ? <Selected onEdit={onEdit} /> : <Sheets onMake={onMake} onEdit={onEdit} place={place} /> : tab === "um" ? <Mine onMake={onMake} onEdit={onEdit} /> : <Party />}
+    <div className="notebook" data-gm={gm || undefined}>
+      <div className="flex items-end gap-1 pr-1 pl-7">
+        <div role="tablist" aria-label="Caderno" className="relative z-10 flex min-w-0 flex-1 gap-1">
+          {tabs.map(([id, name]) => (
+            <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="fichario" className="tab" style={{ "--tab": HUE[id] } as CSSProperties} onClick={() => setTab(id)}>
+              {name}
+            </button>
+          ))}
         </div>
-      </Paper>
+        <button type="button" className="mb-0.5 grid size-9 shrink-0 place-items-center rounded-full text-white [filter:drop-shadow(0_1px_1px_rgb(40_20_8/.8))] hover:text-marker" aria-label="Fechar o caderno" title="Fechar o caderno" onClick={onClose}>
+          <X size={22} strokeWidth={3} />
+        </button>
+      </div>
+      <div className="notebook-body">
+        <span aria-hidden className="spiral" />
+        <div className="notebook-page">
+          <div id="fichario" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`h-full ${tab === "diario" ? "" : "overflow-y-auto overscroll-contain"}`} key={tab}>
+            {tab === "diario" ? (
+              <Diary />
+            ) : gm ? (
+              tab === "um" ? (
+                <Selected onEdit={onEdit} />
+              ) : (
+                <Sheets open={open} setOpen={setOpen} onMake={onMake} onEdit={onEdit} place={place} />
+              )
+            ) : tab === "um" ? (
+              <Mine onMake={onMake} onEdit={onEdit} />
+            ) : (
+              <Party open={open} setOpen={setOpen} />
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -57,12 +95,18 @@ function Mine({ onMake, onEdit }: { onMake: () => void; onEdit: (s: FullSheet) =
   );
 }
 
-function Party() {
+type Shelf = Pick<Props, "open" | "setOpen">;
+
+function Party({ open, setOpen }: Shelf) {
   const { view, online } = useTable();
-  const [open, setOpen] = useState<string | null>(null);
   const others = view.sheets.filter((s) => s.ownerId !== view.you.userId);
   const shown = others.find((s): s is FullSheet => s.full && s.id === open);
-  if (shown) return <Opened onBack={() => setOpen(null)}><Sheet sheet={shown} /></Opened>;
+  if (shown)
+    return (
+      <Opened onBack={() => setOpen(null)}>
+        <Sheet sheet={shown} />
+      </Opened>
+    );
   const without = view.table.members.filter((m) => m.userId !== view.you.userId && !view.sheets.some((s) => s.ownerId === m.userId));
   return (
     <div className="px-5 py-5">
@@ -94,11 +138,11 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
   const c = s.data;
   const body = (
     <>
-      <span className="grid w-16 shrink-0 place-items-end justify-items-center">
-        <Cutout of={c} h={74} maxW={64} down={s.death !== undefined} />
+      <span className="portrait !m-1 !w-[70px] shrink-0 !px-1 !pt-1" style={{ "--hue": c.color } as CSSProperties}>
+        <Cutout of={c} h={70} maxW={60} down={s.death !== undefined} />
       </span>
       <span className="min-w-0 flex-1 text-left">
-        <span className="block font-title text-2xl leading-tight text-pen">{c.name}</span>
+        <span className="block truncate font-title text-2xl leading-tight text-pen">{c.name}</span>
         <span className="block leading-tight">
           {raceOf(c.race).name}, {classOf(c.cls).name.toLowerCase()} nível {c.level}
         </span>
@@ -107,17 +151,25 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
           {online ? "" : ", fora agora"}
         </span>
         {s.death && <span className="block text-sm font-semibold text-red">{deathText(s.death)}</span>}
+        {s.full && (
+          <span className="mt-1 flex items-center gap-2 text-sm tabular-nums">
+            <HpBar hp={s.data.hp} maxHp={derive(s.data).maxHp} h={10} />
+            <span className="shrink-0">
+              {s.data.hp}/{derive(s.data).maxHp}
+            </span>
+          </span>
+        )}
       </span>
     </>
   );
   return (
     <li className="border-b border-grid pb-3">
       {onOpen ? (
-        <button type="button" className="roll flex w-full items-end gap-3 p-1" onClick={onOpen}>
+        <button type="button" className="roll flex w-full items-center gap-3 p-1" onClick={onOpen}>
           {body}
         </button>
       ) : (
-        <div className="flex items-end gap-3 p-1">{body}</div>
+        <div className="flex items-center gap-3 p-1">{body}</div>
       )}
       {children}
     </li>
@@ -126,9 +178,8 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
 
 /* ---------- mestre ---------- */
 
-function Sheets({ onMake, onEdit, place }: { onMake: () => void; onEdit: (s: FullSheet) => void; place: (s: SheetView) => void }) {
+function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "onMake" | "onEdit" | "place">) {
   const { view, online, run } = useTable();
-  const [open, setOpen] = useState<string | null>(null);
   const shown = view.sheets.find((s): s is FullSheet => s.full && s.id === open);
   if (shown)
     return (
@@ -145,7 +196,7 @@ function Sheets({ onMake, onEdit, place }: { onMake: () => void; onEdit: (s: Ful
           const orphan = !view.table.members.some((m) => m.userId === s.ownerId);
           return (
             <SheetCard key={s.id} s={s} online={online.includes(s.ownerId)} onOpen={() => setOpen(s.id)}>
-              <div className="mt-2 flex items-center gap-2 pl-20">
+              <div className="mt-2 flex items-center gap-2 pl-[94px] empty:hidden">
                 {!on && view.map && (
                   <Btn small onClick={() => place(s)}>
                     Pôr no mapa
@@ -184,12 +235,8 @@ function Selected({ onEdit }: { onEdit: (s: FullSheet) => void }) {
       <Sheet
         sheet={sheet}
         onEdit={() => onEdit(sheet)}
-        extra={
-          <div className="mt-4">
-            <Conditions tokens={[one]} />
-            <PieceActions tokens={[one]} />
-          </div>
-        }
+        extra={<ActiveConditions token={one} />}
+        footer={<PieceActions tokens={[one]} />}
       />
     );
   if (one) return <Piece key={one.id} t={one} />;
@@ -197,65 +244,94 @@ function Selected({ onEdit }: { onEdit: (s: FullSheet) => void }) {
   return <Overview />;
 }
 
-/** Nada selecionado: as salas do mapa e o começo de um combate. */
+/** Nada selecionado: a planta, quem está em cada sala e o começo de um combate. */
 function Overview() {
-  const { view, run, setTool, tool } = useTable();
+  const { view, run, setTool, tool, select, toggleRoom } = useTable();
   const { map } = view;
-  const present = view.tokens.filter((t) => t.kind !== "objeto" && !t.unseen && !(t.look in PROPS));
+  const { present, ready, start } = useStart();
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [map === null]);
   if (!map)
     return (
       <div className="p-6">
         <h2 className="text-3xl text-pen">Mesa sem mapa</h2>
-        <p className="mt-2">Abra o menu de mapas, no alto, e comece uma folha nova.</p>
+        <p className="mt-2">Abra o menu de mapas, na etiqueta do alto, e comece uma folha nova.</p>
       </div>
     );
+  const folk = view.tokens.filter((t) => t.kind !== "objeto");
+  const within = (cells: number[]) => folk.filter((t) => cells.includes(t.y * map.w + t.x));
   return (
-    <div className="px-5 py-5">
-      <p className="text-graphite">Clique numa peça para ver vida, ataques e condições. Com Shift, junte várias.</p>
-      <h2 className="mt-5 mb-1 text-[1.6rem] text-pen">Salas deste mapa</h2>
-      {map.rooms.length === 0 && <p>Nenhuma ainda. Marque uma sala e ela pode ser revelada com um clique.</p>}
-      <ul>
-        {map.rooms.map((r) => {
-          const open = roomRevealed(map, r);
-          return (
-            <li key={r.id} className="flex items-center gap-2 border-b border-grid py-1.5">
-              <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
-              <Btn
-                small
-                aria-pressed={open}
-                onClick={() => {
-                  const cells = open ? cellsToCover(map, r) : r.cells;
-                  if (cells.length) void run({ t: "nevoa", mapId: map.id, cells, revealed: !open });
-                }}
-              >
-                {open ? "Cobrir" : "Revelar"}
-              </Btn>
-              <button type="button" className="grid size-8 place-items-center text-pen-soft hover:text-red" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
-                <Trash2 size={16} strokeWidth={2.4} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="px-4 py-4">
+      <div ref={box} className="pr-1.5">{width > 0 && <Plan map={map} width={width} />}</div>
+      {map.rooms.length === 0 ? (
+        <p className="mt-4">Marque uma sala e ela passa a ser revelada com um clique, aqui ou no mapa.</p>
+      ) : (
+        <ol className="mt-3">
+          {map.rooms.map((r, i) => {
+            const open = roomRevealed(map, r);
+            const here = within(r.cells);
+            return (
+              <li key={r.id} className="flex min-h-12 items-center gap-1.5 border-b border-grid py-1">
+                <span className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.6px] border-pen font-hand text-sm font-bold text-pen ${open ? "bg-marker" : "bg-paper"}`}>{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate text-[0.95rem] font-semibold" title={r.name}>
+                  {r.name}
+                </span>
+                {here.length > 0 && (
+                  <button type="button" className="roll flex shrink-0 items-end px-0.5" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
+                    {here.slice(0, 3).map((t) => (
+                      <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
+                        {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
+                      </span>
+                    ))}
+                    {here.length > 3 && <span className="pl-0.5 text-xs font-semibold text-graphite">+{here.length - 3}</span>}
+                  </button>
+                )}
+                <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
+                  {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
+                </button>
+                <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
+                  <Trash2 size={15} strokeWidth={2.4} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <Btn small className="mt-3" aria-pressed={tool.kind === "laco"} onClick={() => setTool(tool.kind === "laco" ? { kind: "mover" } : { kind: "laco", brush: 2 })}>
         Marcar sala nova
       </Btn>
 
-      <h2 className="mt-7 mb-1 text-[1.6rem] text-pen">Combate</h2>
+      <h2 className="mt-6 mb-1 text-[1.6rem] text-pen">Combate</h2>
       {view.turn ? (
         <p>
-          Rodada {view.turn.round}. A ordem está no alto do mapa; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
+          Rodada {view.turn.round}. A ordem está no varal, no alto; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
         </p>
       ) : (
         <>
-          <p className="mb-3">
-            {present.length ? `Entram ${present.length === 1 ? "1 criatura" : `as ${present.length} criaturas`} que os jogadores estão vendo. Para escolher outras, selecione antes.` : "Nenhuma criatura à vista dos jogadores."}
-          </p>
-          <Btn disabled={!present.length || !view.maps.some((m) => m.active && m.id === map.id)} onClick={() => void run({ t: "iniciativa.rolar", tokenIds: present.map((t) => t.id) })}>
+          {present.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-end gap-1">
+              {present.slice(0, 9).map((t) => (
+                <span key={t.id} title={t.name}>
+                  {t.doll ? <Cutout of={t.doll} h={46} maxW={42} down={t.down} /> : <Cutout look={t.look} h={42} maxW={44} down={t.down} />}
+                </span>
+              ))}
+              {present.length > 9 && <span className="font-hand font-semibold text-pen">+{present.length - 9}</span>}
+            </div>
+          )}
+          <Btn look="main" className="w-full" disabled={!ready} onClick={start}>
             Rolar iniciativa
           </Btn>
+          <p className="mt-2 text-sm text-graphite">{present.length ? "Entra quem os jogadores estão vendo. Para escolher outras peças, selecione antes." : "Nenhuma criatura à vista dos jogadores."}</p>
         </>
       )}
+      <p className="mt-5 text-sm text-graphite">Clique numa peça para ver vida, ataques e condições. Com Shift, junte várias.</p>
     </div>
   );
 }
@@ -266,10 +342,10 @@ function Piece({ t }: { t: TokenView }) {
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
   return (
-    <div className="px-5 pt-5 pb-8">
-      <div className="flex items-end gap-4">
-        <span className="grid min-w-24 shrink-0 place-items-center">
-          <Cutout look={artOf(t)} h={118} maxW={130} down={t.down} />
+    <div className="px-4 pt-4 pb-8">
+      <div className="flex items-end gap-3.5">
+        <span className="portrait shrink-0" style={{ "--hue": t.kind === "monstro" ? "#d8262f" : t.kind === "npc" ? "#f2c230" : "#8c94a5" } as CSSProperties}>
+          <Cutout look={artOf(t)} h={104} maxW={98} down={t.down} />
         </span>
         <div className="min-w-0 flex-1">
           <input className="w-full border-b-[1.6px] border-dashed border-pen-soft bg-transparent font-title text-[2rem] leading-tight text-pen" aria-label="Nome da peça" maxLength={40} {...name} />
@@ -288,20 +364,7 @@ function Piece({ t }: { t: TokenView }) {
           <p className="mt-2 text-sm text-graphite">Fechada, ela segura a mira e as explosões como uma parede. Ao abrir, o site oferece revelar a sala do outro lado.</p>
         </div>
       )}
-      {t.hp !== undefined && t.maxHp && (
-        <section className="mt-5" aria-label="Pontos de vida">
-          <div className="flex items-end justify-between gap-3">
-            <p className="leading-none">
-              <span className="font-title text-5xl font-black text-pen">{t.hp}</span>
-              <span className="text-xl text-graphite"> / {t.maxHp} PV</span>
-            </p>
-            <HpInput onDelta={(delta) => void run({ t: "pv", tokenIds: [t.id], delta })} />
-          </div>
-          <div className="mt-2">
-            <HpBar hp={t.hp} maxHp={t.maxHp} />
-          </div>
-        </section>
-      )}
+      {t.hp !== undefined && t.maxHp && <HpBlock hp={t.hp} maxHp={t.maxHp} onDelta={(delta) => void run({ t: "pv", tokenIds: [t.id], delta })} />}
       {m && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
@@ -359,7 +422,7 @@ function Many({ tokens }: { tokens: TokenView[] }) {
       {alive.length > 0 && (
         <div className="mt-5">
           <p className="label mb-1.5">Dano ou cura em todas</p>
-          <HpInput onDelta={(delta) => void run({ t: "pv", tokenIds: alive.map((t) => t.id), delta })} />
+          <HpInput full onDelta={(delta) => void run({ t: "pv", tokenIds: alive.map((t) => t.id), delta })} />
         </div>
       )}
       <div className="mt-6">
@@ -372,6 +435,32 @@ function Many({ tokens }: { tokens: TokenView[] }) {
       )}
       <PieceActions tokens={tokens} />
     </div>
+  );
+}
+
+/** Na ficha, só as condições que valem agora; a lista inteira abre a pedido. */
+function ActiveConditions({ token }: { token: TokenView }) {
+  const [more, setMore] = useState(false);
+  if (more)
+    return (
+      <div className="mt-4">
+        <Conditions tokens={[token]} />
+        <button type="button" className="link mt-1.5 text-sm" onClick={() => setMore(false)}>
+          Fechar condições
+        </button>
+      </div>
+    );
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-1.5">
+      {token.conditions.map((c) => (
+        <span key={c} className="rounded-[3px] border-[1.4px] border-pen bg-marker px-2 text-sm font-semibold text-pen">
+          {CONDITIONS[c]}
+        </span>
+      ))}
+      <button type="button" className="link text-sm" aria-expanded={false} onClick={() => setMore(true)}>
+        {token.conditions.length ? "Mudar condições" : "Pôr uma condição"}
+      </button>
+    </p>
   );
 }
 

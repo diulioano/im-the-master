@@ -72,7 +72,7 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { ope
       aria-labelledby={titleId}
       onClose={onClose}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
-      className={`m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-mat-dark/70 ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}
+      className={`m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-desk-dark/75 ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}
     >
       {open && (
         <Paper seed={seed} className="animate-drop-in">
@@ -135,14 +135,27 @@ const ICONS: Record<string, { fill?: [Line, string][]; ink: Line[] }> = {
   terreno: { fill: [[p("M8 40 L12 28 L33 7 L41 15 L20 36 Z")[0]!, "#f2c230"]], ink: [...p("M8 40 L12 28 L33 7 L41 15 L20 36 Z"), ...p("M12 28 L20 36"), ...p("M28 12 L36 20")] },
   altura: { fill: [[p("M6 42 L6 32 L18 32 L18 22 L30 22 L30 12 L42 12 L42 42 Z")[0]!, "#9aa1ad"]], ink: p("M6 42 L6 32 L18 32 L18 22 L30 22 L30 12 L42 12 L42 42 Z") },
   revelar: { fill: [[ellipse(24, 24, 7), "#2f6fde"]], ink: [...p("M4 25 Q24 4 44 25 Q24 44 4 25 Z"), ellipse(24, 24, 7)] },
+  escudo: { fill: [[p("M24 4 L43 10 C43 27 37 38 24 45 C11 38 5 27 5 10 Z")[0]!, "#cfdcf5"]], ink: p("M24 4 L43 10 C43 27 37 38 24 45 C11 38 5 27 5 10 Z") },
+  raio: { fill: [[p("M28 3 L9 27 L21 27 L16 45 L39 18 L27 18 Z")[0]!, "#ffd23f"]], ink: p("M28 3 L9 27 L21 27 L16 45 L39 18 L27 18 Z") },
+  bota: { fill: [[p("M13 5 L28 5 L28 27 Q41 29 43 37 L43 42 L10 42 Q13 24 13 5 Z")[0]!, "#c98d4b"]], ink: [...p("M13 5 L28 5 L28 27 Q41 29 43 37 L43 42 L10 42 Q13 24 13 5 Z"), ...p("M13 12 L28 12")] },
+  corte: { fill: [[p("M11 35 L35 7 L42 5 L40 13 L17 41 Z")[0]!, "#9fb0c8"]], ink: [...p("M11 35 L35 7 L42 5 L40 13 L17 41 Z"), ...p("M7 31 L21 44"), ...p("M13 38 L5 45")] },
+  estocada: { fill: [[p("M27 13 L43 5 L36 22 Z")[0]!, "#9fb0c8"]], ink: [...p("M27 13 L43 5 L36 22 Z"), ...p("M31 17 L6 43")] },
+  impacto: { fill: [[p("M17 11 L33 3 L43 19 L27 28 Z")[0]!, "#b0713a"]], ink: [...p("M17 11 L33 3 L43 19 L27 28 Z"), ...p("M22 20 L7 44")] },
+  mordida: { fill: [[p("M4 11 Q24 2 44 11 L37 24 L31 14 L24 26 L17 14 L11 24 Z")[0]!, C.paper]], ink: [...p("M4 11 Q24 2 44 11 L37 24 L31 14 L24 26 L17 14 L11 24 Z"), ...p("M8 37 L15 28 L24 37 L33 28 L40 37 Q24 48 8 37 Z")] },
+  garra: { ink: [...p("M12 5 Q7 26 17 43"), ...p("M24 4 Q19 26 28 44"), ...p("M36 5 Q31 26 39 41")] },
+  flecha: { fill: [[p("M29 6 L43 5 L41 19 Z")[0]!, "#9fb0c8"]], ink: [...p("M29 6 L43 5 L41 19 Z"), ...p("M35 13 L6 42"), ...p("M6 32 L6 42 L16 42"), ...p("M12 26 L12 36 L22 36")] },
+  arremesso: { fill: [[p("M20 28 L38 7 L43 5 L41 11 L26 34 Z")[0]!, "#9fb0c8"]], ink: [...p("M20 28 L38 7 L43 5 L41 11 L26 34 Z"), ...p("M16 25 L29 38"), ...p("M21 32 L13 40"), ...p("M5 20 L15 12"), ...p("M4 31 L10 26")] },
+  magia: { fill: [[p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z")[0]!, "#7a4fd0"]], ink: p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z") },
+  sopro: { fill: [[p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z")[0]!, "#f08a24"]], ink: [...p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z"), ...p("M24 28 C30 34 30 40 24 44")] },
   pecas: { fill: [[p("M14 42 L18 24 Q24 28 30 24 L34 42 Z")[0]!, "#e23b3b"], [ellipse(24, 14, 8), "#e23b3b"]], ink: [...p("M14 42 L18 24 Q24 28 30 24 L34 42 Z"), ellipse(24, 14, 8), line(9, 43, 39, 43)] },
 };
-export function InkIcon({ name, size = 28 }: { name: string; size?: number }) {
+export function InkIcon({ name, size = 28, className = "" }: { name: string; size?: number; className?: string }) {
   return (
     <Drawing
       w={size}
       h={size}
       deps={[name]}
+      className={className}
       draw={(ctx, dpr) => {
         const k = (size * dpr) / 48;
         ctx.scale(k, k);
@@ -153,6 +166,15 @@ export function InkIcon({ name, size = 28 }: { name: string; size?: number }) {
     />
   );
 }
+
+/** Pregador de roupa, segurando um papel no varal. */
+export const Peg = ({ className = "" }: { className?: string }) => (
+  <svg aria-hidden viewBox="0 0 12 24" className={`absolute z-10 h-6 w-3 ${className}`}>
+    <path d="M2 1.4h8L9.4 22.6H2.6Z" fill="#e8bd80" stroke="#1b2f8f" strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M2.4 9.5h7.2" stroke="#1b2f8f" strokeWidth="2.2" />
+    <path d="M6 12v9" stroke="#b57f43" strokeWidth="1.2" />
+  </svg>
+);
 
 /** Amostra de um desenho qualquer num canvas pequeno (terrenos, por exemplo). */
 export function Swatch({ source, size }: { source: () => HTMLCanvasElement; size: number }) {

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { parseFormula } from "../../shared/dice";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { BookOpen, ChevronsDown, ChevronsUp, Dices, Pointer, ScrollText } from "lucide-react";
+import { parseFormula, type Advantage } from "../../shared/dice";
 import type { LogView } from "../../shared/view";
 import { hash } from "../ink/ink";
 import { dieSprite } from "../ui/dice";
@@ -7,15 +8,73 @@ import { Btn, Cutout, Paper } from "../ui/kit";
 import { LogLines, groupLog } from "./Log";
 import { useTable } from "./ctx";
 
-const SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
-const NEXT = { normal: "vantagem", vantagem: "desvantagem", desvantagem: "normal" } as const;
+const shake = (e: MouseEvent<HTMLElement>) => {
+  const b = e.currentTarget;
+  b.classList.remove("shake");
+  void b.offsetWidth;
+  b.classList.add("shake");
+};
 
-export function DiceTray({ onLog }: { onLog: () => void }) {
-  const { log, roll, advantage, setAdvantage } = useTable();
+function Die({ sides, size = 40 }: { sides: number; size?: number }) {
+  const { roll } = useTable();
+  return (
+    <button type="button" title={`Rolar 1d${sides}`} onClick={(e) => (shake(e), roll({ formula: `1d${sides}`, label: "Rolagem" }))} className="flex min-w-11 flex-1 flex-col items-center rounded-[4px] pt-1 pb-0.5 transition-transform hover:-translate-y-1">
+      <Cutout sprite={dieSprite(sides)} id={`d${sides}`} h={size} />
+      <span className="font-hand text-sm leading-tight font-semibold text-white">d{sides}</span>
+    </button>
+  );
+}
+
+/** O dado da mesa. Com vantagem ou desvantagem são dois, e dá para ver antes de rolar. */
+function D20({ size }: { size: number }) {
+  const { roll, advantage } = useTable();
+  const two = advantage !== "normal";
+  return (
+    <button
+      type="button"
+      onClick={(e) => (shake(e), roll({ formula: "1d20", label: "Rolagem" }))}
+      title={two ? `Rolar o d20 com ${advantage}` : "Rolar o d20"}
+      aria-label={two ? `Rolar o d20 com ${advantage}` : "Rolar o d20"}
+      className="relative z-10 grid shrink-0 place-items-center transition-transform hover:-translate-y-1"
+      style={{ width: size + 8, height: size + 4 }}
+    >
+      {two && (
+        <span className="absolute -rotate-[24deg]" style={{ translate: "-13px 1px" }}>
+          <Cutout sprite={dieSprite(20)} id="d20" h={size - 8} />
+        </span>
+      )}
+      <span className="col-start-1 row-start-1" style={{ translate: two ? "8px 0" : "0 0" }}>
+        <Cutout sprite={dieSprite(20)} id="d20" h={size} />
+      </span>
+      <span aria-hidden className="col-start-1 row-start-1 font-title leading-none font-black text-pen" style={{ fontSize: size * 0.33, translate: two ? "8px 1px" : "0 1px", WebkitTextStroke: "4px #fbfcff", paintOrder: "stroke fill" }}>
+        20
+      </span>
+    </button>
+  );
+}
+
+/** Aba da tampa: aperta para o próximo d20, aperta de novo para voltar ao normal. */
+function Flap({ kind, children }: { kind: Exclude<Advantage, "normal">; children: ReactNode }) {
+  const { advantage, setAdvantage } = useTable();
+  const on = advantage === kind;
+  const good = kind === "vantagem";
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={`Próximo d20 com ${kind}`}
+      onClick={() => setAdvantage(on ? "normal" : kind)}
+      className={`flex min-h-9 items-center justify-center gap-0.5 border-[1.6px] px-2 font-hand text-sm font-semibold ${good ? "rounded-r-[7px]" : "rounded-l-[7px]"} ${on ? (good ? "border-pen bg-marker text-pen" : "border-pen bg-red text-white") : "border-white/45 text-white hover:border-white hover:bg-white/10"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Formula({ className = "" }: { className?: string }) {
+  const { roll } = useTable();
   const [formula, setFormula] = useState("");
   const [bad, setBad] = useState(false);
-  const last = groupLog(log).slice(-3);
-
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!formula.trim()) return;
@@ -24,59 +83,133 @@ export function DiceTray({ onLog }: { onLog: () => void }) {
     setFormula("");
   };
   return (
-    <Paper seed={71} className="pointer-events-auto flex w-full max-w-[980px] flex-col gap-x-4 gap-y-1 px-4 py-2.5 min-[1100px]:flex-row min-[1100px]:items-center">
-      <button type="button" onClick={onLog} className="min-w-0 flex-1 text-left hover:bg-paper-2" title="Abrir o diário (J)" aria-label="Últimas linhas do diário. Abrir o diário completo.">
-        <div className="flex h-[66px] flex-col justify-end overflow-hidden text-[0.92rem]" aria-live="polite">
-          {last.length ? <LogLines groups={last} brief /> : <span className="text-graphite">O que acontecer na mesa aparece aqui.</span>}
-        </div>
-      </button>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        {SIDES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            title={`Rolar 1d${s}`}
-            onClick={(e) => {
-              const b = e.currentTarget;
-              b.classList.remove("shake");
-              void b.offsetWidth;
-              b.classList.add("shake");
-              roll({ formula: `1d${s}`, label: "Rolagem" });
-            }}
-            className="group flex w-11 flex-col items-center pt-0.5 transition-transform hover:-translate-y-1"
-          >
-            <Cutout sprite={dieSprite(s)} id={`d${s}`} h={38} />
-            <span className="font-hand text-sm leading-tight font-semibold text-pen">d{s}</span>
-          </button>
-        ))}
-        <div className="ml-1 flex w-36 flex-col gap-1">
-          <button
-            type="button"
-            onClick={() => setAdvantage(NEXT[advantage])}
-            title="Vale para o próximo d20"
-            className={`font-hand rounded-[3px] border-[1.6px] px-1 text-sm leading-6 font-semibold ${advantage === "normal" ? "border-pen-soft text-pen" : advantage === "vantagem" ? "border-pen bg-marker text-pen" : "border-red bg-[#ffe9e7] text-red"}`}
-          >
-            {advantage === "normal" ? "d20 normal" : `com ${advantage}`}
-          </button>
-          <form onSubmit={submit} className="flex gap-1">
-            <input
-              id="formula"
-              className={`field field-sm min-w-0 flex-1 ${bad ? "border-red" : ""}`}
-              value={formula}
-              onChange={(e) => (setFormula(e.target.value), setBad(false))}
-              placeholder="2d6+3"
-              aria-label="Rolar uma fórmula"
-              aria-invalid={bad || undefined}
-              autoComplete="off"
-              title={bad ? "Tente algo como 2d6+3" : "Escreva e aperte Enter (D)"}
-            />
-            <Btn small type="submit" className="!px-2">
-              Rolar
-            </Btn>
-          </form>
+    <form onSubmit={submit} className={`flex gap-1 ${className}`}>
+      <input
+        id="formula"
+        className={`field field-sm w-20 min-w-0 flex-1 ${bad ? "border-red" : ""}`}
+        value={formula}
+        onChange={(e) => (setFormula(e.target.value), setBad(false))}
+        placeholder="2d6+3"
+        aria-label="Rolar uma fórmula"
+        aria-invalid={bad || undefined}
+        autoComplete="off"
+        title={bad ? "Tente algo como 2d6+3" : "Escreva e aperte Enter (D)"}
+      />
+      <Btn small type="submit" className="!px-2">
+        Rolar
+      </Btn>
+    </form>
+  );
+}
+
+const DESV = (
+  <>
+    <ChevronsDown size={15} strokeWidth={2.8} aria-hidden /> desv.
+  </>
+);
+const VANT = (
+  <>
+    vant. <ChevronsUp size={15} strokeWidth={2.8} aria-hidden />
+  </>
+);
+
+type TrayProps = {
+  /** Largura livre. Sem lugar ao lado da bandeja, a tira do diário sobe para o canto, onde o mapa em losango não chega. */
+  span: number;
+  /** Barra de celular no lugar da bandeja inteira; `low` tira também a linha do diário. */
+  slim: boolean;
+  low: boolean;
+  onLog: () => void;
+  onSheet: () => void;
+  sheetName: string;
+  pointing: boolean;
+  setPointing: (on: boolean) => void;
+};
+
+/** A tampa da caixa, com os dados dentro, e a tira com o que acabou de acontecer. */
+export function DiceTray({ span, slim, low, onLog, onSheet, sheetName, pointing, setPointing }: TrayProps) {
+  const { log } = useTable();
+  const wide = span >= 900;
+  const [more, setMore] = useState(false);
+  const last = groupLog(log).slice(slim ? -1 : wide ? -3 : -2);
+
+  const ticker = (
+    <button type="button" onClick={onLog} className={`strip pointer-events-auto min-w-0 px-3 py-1.5 text-left hover:bg-paper-2 ${wide ? "h-[78px] max-w-[400px] flex-1" : slim ? "w-full" : "absolute bottom-full left-0 mb-2 w-[min(300px,40%)]"}`} title="Abrir o diário (J)" aria-label="Últimas linhas do diário. Abrir o diário completo.">
+      <div className={`flex flex-col justify-end overflow-hidden text-[0.92rem] ${wide ? "h-full" : ""}`} aria-live="polite">
+        {last.length ? <LogLines groups={last} brief /> : <span className="text-graphite">O que acontecer na mesa aparece aqui.</span>}
+      </div>
+    </button>
+  );
+
+  if (slim)
+    return (
+      <div className="mx-auto flex w-full max-w-[600px] flex-col gap-1.5">
+        {!low && ticker}
+        {more && (
+          <div className="tray animate-drop-in pointer-events-auto">
+            <div className="tray-felt flex flex-col gap-2 p-2">
+              <div className="flex">
+                {[4, 6, 8, 10, 12, 100].map((s) => (
+                  <Die key={s} sides={s} size={38} />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  <Flap kind="desvantagem">{DESV}</Flap>
+                  <Flap kind="vantagem">{VANT}</Flap>
+                </div>
+                <Formula className="min-w-0 flex-1" />
+              </div>
+            </div>
+          </div>
+        )}
+        <nav className="tray pointer-events-auto !p-[5px]" aria-label="Dados e caderno">
+          <div className="tray-felt grid h-[58px] grid-cols-[1fr_1fr_72px_1fr_1fr] items-center">
+            <Dock label={sheetName} icon={<BookOpen size={21} strokeWidth={2.2} />} onClick={onSheet} />
+            <Dock label="Dados" on={more} icon={<Dices size={21} strokeWidth={2.2} />} onClick={() => setMore(!more)} />
+            <span className="grid place-items-center">
+              <span className="-mt-7">
+                <D20 size={70} />
+              </span>
+            </span>
+            <Dock label="Diário" icon={<ScrollText size={21} strokeWidth={2.2} />} onClick={onLog} />
+            <Dock label="Olha aqui" on={pointing} icon={<Pointer size={21} strokeWidth={2.2} />} onClick={() => setPointing(!pointing)} />
+          </div>
+        </nav>
+      </div>
+    );
+
+  return (
+    <div className="relative flex w-full items-end justify-center gap-3">
+      {ticker}
+      <div className="tray pointer-events-auto w-full max-w-[676px] shrink-0">
+        <div className="tray-felt flex h-[64px] items-center gap-0.5 px-1.5">
+          {[4, 6, 8].map((s) => (
+            <Die key={s} sides={s} size={36} />
+          ))}
+          <div className="mx-1 flex shrink-0 items-center">
+            <Flap kind="desvantagem">{DESV}</Flap>
+            <span className="-mx-1 -mt-5">
+              <D20 size={72} />
+            </span>
+            <Flap kind="vantagem">{VANT}</Flap>
+          </div>
+          {[10, 12, 100].map((s) => (
+            <Die key={s} sides={s} size={36} />
+          ))}
+          <Formula className="ml-1 w-[138px] shrink-0" />
         </div>
       </div>
-    </Paper>
+    </div>
+  );
+}
+
+function Dock({ label, icon, onClick, on }: { label: string; icon: ReactNode; onClick: () => void; on?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} {...(on === undefined ? {} : { "aria-pressed": on })} className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 font-hand text-[0.78rem] leading-none font-semibold ${on ? "text-marker" : "text-white"}`}>
+      {icon}
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   );
 }
 
@@ -132,7 +265,7 @@ export function DiceFall() {
                       "--rest": `${(h % 26) - 13}deg`,
                       animation: `throw .82s ${i * 45}ms both`,
                       opacity: d.kept ? 1 : 0.5,
-                    } as React.CSSProperties
+                    } as CSSProperties
                   }
                 >
                   <Cutout sprite={dieSprite(d.sides)} id={`d${d.sides}`} h={70} />

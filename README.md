@@ -61,6 +61,13 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
+## Em cima da mesa
+
+- **Varal, no alto:** o grupo, com a vida de quem você pode ver. No combate vira a ordem de iniciativa. Clicar num papel abre a ficha ou seleciona a peça.
+- **Tira, à esquerda:** as ferramentas do mestre.
+- **Caderno, à direita:** ficha, grupo e diário. Sem nada selecionado, o mestre vê a planta do mapa: clique numa sala, na planta ou na lista, para revelar ou cobrir.
+- **Tampa da caixa, embaixo:** os dados. "vant." e "desv." valem para o próximo d20. No celular, os outros dados ficam em "Dados".
+
 ## Atacar
 
 Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha e círculo pintam os quadrados atingidos antes de rolar.
@@ -74,7 +81,7 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 ## Durante a sessão
 
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
-- **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão no alto. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
+- **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
 - **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
 
