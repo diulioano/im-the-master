@@ -139,7 +139,8 @@ function resample(l: Line, step: number): Line {
 export function wobble(l: Line, seed: number, amp: number, step = 6): Line {
   const nx = smoothNoise(hash(seed, "x"));
   const ny = smoothNoise(hash(seed, "y"));
-  const pts = resample(l, step);
+  // Forma pequena precisa de passo curto, senão um olho vira hexágono.
+  const pts = resample(l, Math.min(step, Math.max(1.2, lengthOf(l) / 14)));
   const closed = l.length > 2 && l[0]![0] === l[l.length - 1]![0] && l[0]![1] === l[l.length - 1]![1];
   const n = pts.length - 1;
   return pts.map(([x, y], i) => {

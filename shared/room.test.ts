@@ -56,6 +56,24 @@ describe("segredos do mestre", () => {
     ];
   };
 
+  it("mímico disfarçado de baú não se entrega na iniciativa nem ao rolar", () => {
+    const m = map();
+    const open = run(base, GM, { t: "nevoa", mapId: m.id, cells: m.rooms.flatMap((r) => r.cells), revealed: true }).state;
+    const chest = Object.values(open.tokens).find((t) => t.monster === "mimico")!;
+    expect(viewFor(open, LIA)!.tokens.find((t) => t.id === chest.id)).toMatchObject({ kind: "objeto", name: "Baú" });
+
+    const fight = run(open, GM, { t: "iniciativa.rolar", tokenIds: [chest.id, pcOf(LIA).id] });
+    const alone = run(open, GM, { t: "iniciativa.rolar", tokenIds: [chest.id] });
+    const roll = run(open, GM, { t: "rolar", formula: "1d20+5", label: "Ataque com Mordida", tokenId: chest.id });
+    for (const { state, log } of [fight, alone, roll]) {
+      const seen = JSON.stringify([viewFor(state, LIA)!.turn, log.map((e) => logFor(e, false))]);
+      expect(seen).not.toContain(chest.id);
+      expect(seen).not.toMatch(/Baú|Mordida/);
+    }
+    expect(viewFor(alone.state, LIA)!.turn!.current).toBeNull();
+    expect(viewFor(fight.state, GM)!.turn!.order).toHaveLength(2);
+  });
+
   it("mudança em coisa coberta não gera nem um byte para o jogador", () => {
     let state = base;
     for (const cmd of secretMoves()) {
@@ -139,6 +157,15 @@ describe("fichas", () => {
   });
 
   it("mestre vê todas", () => expect(viewFor(base, GM)!.sheets.every((s) => s.full)).toBe(true));
+
+  it("salvar uma ficha aberta antes do golpe não desfaz o dano", () => {
+    const s = sheetOf(TEO);
+    const hurt = run(base, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -4 }).state;
+    const saved = run(hurt, TEO, { t: "ficha.salvar", sheetId: s.id, data: { ...s.data, notes: "corda, 15 m" } }).state.sheets[s.id]!.data;
+    expect(saved).toMatchObject({ hp: s.data.hp - 4, notes: "corda, 15 m" });
+    const up = run(hurt, TEO, { t: "ficha.salvar", sheetId: s.id, data: { ...s.data, level: 2 } }).state.sheets[s.id]!.data;
+    expect(derive(up).maxHp - up.hp).toBe(4);
+  });
 
   it("dano come PV temporário primeiro e para em zero", () => {
     const s = sheetOf(TEO);

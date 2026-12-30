@@ -1,0 +1,330 @@
+@import "tailwindcss";
+
+@theme {
+  --color-mat: #14645a;
+  --color-mat-dark: #0d4a43;
+  --color-mat-line: #5fb3a1;
+  --color-paper: #fbfcff;
+  --color-paper-2: #eef3fb;
+  --color-grid: #bcd3f0;
+  --color-pen: #1b2f8f;
+  --color-pen-soft: #4c60b6;
+  --color-ink: #17204d;
+  --color-red: #c81e27;
+  --color-marker: #ffe14a;
+  --color-graphite: #5d6680;
+  --color-ok: #2f7d40;
+
+  --font-title: "Londrina Solid", "Arial Narrow", sans-serif;
+  --font-hand: "Shantell Sans Variable", "Comic Sans MS", sans-serif;
+  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-mat);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  [role="button"],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-marker);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-pen);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-title);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--color-marker);
+    color: var(--color-ink);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-grid) transparent;
+  }
+}
+
+@layer components {
+  /* Tapete de corte: régua fina a cada quadrado, forte a cada cinco. */
+  .mat {
+    background-color: var(--color-mat);
+    background-image:
+      linear-gradient(rgb(95 179 161 / 0.32) 1.5px, transparent 1.5px), linear-gradient(90deg, rgb(95 179 161 / 0.32) 1.5px, transparent 1.5px),
+      linear-gradient(rgb(95 179 161 / 0.13) 1px, transparent 1px), linear-gradient(90deg, rgb(95 179 161 / 0.13) 1px, transparent 1px);
+    background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px;
+  }
+
+  /* Papel: o fundo é uma camada cortada à tesoura; o conteúdo nunca é cortado junto. */
+  .sheet {
+    position: relative;
+    isolation: isolate;
+  }
+  .sheet > .sheet-back {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 0 rgb(3 40 36 / 0.35)) drop-shadow(0 6px 7px rgb(3 40 36 / 0.3));
+  }
+  .sheet-back > i {
+    position: absolute;
+    inset: 0;
+    background: var(--color-paper);
+  }
+  .graph > .sheet-back > i {
+    background-image: linear-gradient(rgb(188 211 240 / 0.42) 1px, transparent 1px), linear-gradient(90deg, rgb(188 211 240 / 0.42) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .tape {
+    position: absolute;
+    width: 92px;
+    height: 26px;
+    background: rgb(255 225 74 / 0.8);
+    clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 2% 100%, 98% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0);
+    pointer-events: none;
+  }
+
+  /* Botão: um pedaço de papel com contorno a caneta. */
+  .btn {
+    --face: var(--color-paper);
+    --line: var(--color-pen);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.95rem;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.15;
+    color: var(--color-pen);
+    transition: transform 0.12s ease-out;
+    user-select: none;
+  }
+  .btn::before,
+  .btn::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    clip-path: polygon(0 6%, 34% 0, 72% 4%, 100% 0, 99.4% 52%, 100% 97%, 58% 100%, 22% 96%, 0.6% 100%, 0 48%);
+  }
+  .btn::before {
+    inset: 0;
+    background: var(--line);
+  }
+  .btn::after {
+    inset: 1.8px 1.8px 2.4px;
+    background: var(--face);
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px) rotate(-0.5deg);
+    --face: #eaf0ff;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    color: var(--color-graphite);
+    --line: #9aa5bf;
+    --face: #eef1f7;
+  }
+  .btn-main {
+    --face: var(--color-marker);
+  }
+  .btn-main:hover:not(:disabled) {
+    --face: #ffe96f;
+  }
+  .btn-red {
+    color: var(--color-red);
+    --line: var(--color-red);
+  }
+  .btn-red:hover:not(:disabled) {
+    --face: #fff0ef;
+  }
+  .btn[aria-pressed="true"],
+  .btn[aria-checked="true"] {
+    --face: var(--color-marker);
+  }
+  .btn-sm {
+    min-height: 2rem;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.9rem;
+  }
+  .btn-icon {
+    width: 2.5rem;
+    padding: 0;
+  }
+  .btn-icon.btn-sm {
+    width: 2rem;
+  }
+
+  .link {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    color: var(--color-pen);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    background: linear-gradient(transparent 55%, var(--color-marker) 55%);
+  }
+
+  /* Campo: linha de caderno, preenchida a caneta. */
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.6rem;
+    background: var(--color-paper);
+    border: 1.6px solid var(--color-pen);
+    border-radius: 3px;
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+  }
+  .field::placeholder {
+    color: #6d7690;
+  }
+  .field-sm {
+    min-height: 2rem;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.95rem;
+  }
+  .label {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    color: var(--color-pen);
+    font-size: 0.98rem;
+  }
+
+  .marked {
+    background: linear-gradient(transparent 38%, var(--color-marker) 38%, var(--color-marker) 90%, transparent 90%);
+  }
+
+  /* Orelha de fichário. */
+  .tab {
+    position: relative;
+    isolation: isolate;
+    padding: 0.5rem 1rem 0.55rem;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    color: var(--color-pen);
+  }
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #d3e1f4;
+    clip-path: polygon(5% 0, 95% 3%, 100% 100%, 0 100%);
+  }
+  .tab:hover::before {
+    background: #e4edfa;
+  }
+  .tab[aria-selected="true"]::before {
+    background: var(--color-paper);
+    inset: -4px 0 0;
+  }
+
+  /* Texto direto no tapete, como caneta branca. */
+  .chalk {
+    color: #f3fbf8;
+    text-shadow: 0 1px 0 rgb(3 40 36 / 0.45);
+  }
+
+  .roll {
+    font-family: var(--font-body);
+    border-radius: 3px;
+    transition: background-color 0.1s;
+  }
+  .roll:hover:not(:disabled) {
+    background-color: rgb(255 225 74 / 0.75);
+  }
+
+  .shake {
+    animation: shake 0.32s ease-in-out;
+  }
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-3px) rotate(-1.4deg);
+  }
+  60% {
+    transform: translateX(3px) rotate(1.2deg);
+  }
+}
+/* O dado entra pela borda de baixo, quica e para. */
+@keyframes throw {
+  0% {
+    transform: translate(var(--from), 190px) rotate(calc(var(--spin) * -1));
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1);
+  }
+  42% {
+    transform: translate(calc(var(--from) * 0.35), -46px) rotate(calc(var(--spin) * -0.35));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  68% {
+    transform: translate(calc(var(--from) * 0.1), 0) rotate(calc(var(--spin) * -0.06));
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  84% {
+    transform: translate(0, -11px) rotate(0);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(0, 0) rotate(var(--rest));
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(1.5) rotate(-5deg);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-1.2deg);
+  }
+}
+@utility animate-drop-in {
+  animation: drop-in 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

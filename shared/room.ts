@@ -161,6 +161,9 @@ export function tokenVisible(state: RoomState, t: Token): boolean {
   return true;
 }
 
+/** Mímico com cara de baú: para os jogadores, objeto não rola nem entra na ordem do combate. */
+export const disguised = (t: Token): boolean => t.kind !== "objeto" && isProp(t.look);
+
 export function numberedName(state: RoomState, mapId: string, base: string): string {
   const used = new Set(Object.values(state.tokens).filter((t) => t.mapId === mapId).map((t) => t.name));
   if (!used.has(base)) return base;
@@ -367,7 +370,10 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (cmd.sheetId && (!old || old.ownerId !== userId)) return fail("Essa ficha não é sua.");
       if (!cmd.sheetId && mySheet && !gm) return fail("Você já tem uma ficha nesta mesa.");
       if (!old && Object.keys(state.sheets).length >= 60) return fail("Limite de 60 fichas por mesa.");
-      const data = { ...cmd.data, hp: Math.min(cmd.data.hp, derive(cmd.data).maxHp) };
+      const maxHp = derive(cmd.data).maxHp;
+      // PV de ficha existente só muda por dano e cura: o formulário pode ter sido aberto antes do golpe.
+      const hp = old ? old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp) : cmd.data.hp;
+      const data = { ...cmd.data, hp: Math.min(hp, maxHp) };
       const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data };
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens)) if (t.charId === sheet.id && t.name !== data.name) tokens[t.id] = { ...t, name: data.name };
@@ -394,7 +400,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : undefined;
       const label = cmd.label || "Rolagem";
       const who = token?.name ?? (gm ? me.name : (mySheet?.data.name ?? me.name));
-      const secret = token && !tokenVisible(state, token);
+      const secret = token && (!tokenVisible(state, token) || disguised(token));
       return done({}, [
         entry({
           kind: "rolagem",
@@ -418,7 +424,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         const mod = sheet ? derive(sheet.data).initiative : t.monster ? monsterOf(t.monster).dex : 0;
         const roll = rollFormula(`1d20${mod < 0 ? mod : `+${mod}`}`, ctx.rng)!;
         order.push({ tokenId: t.id, init: roll.total });
-        log.push(entry({ kind: "rolagem", who: t.name, text: "Iniciativa", roll, audience: tokenVisible(state, t) ? "todos" : "mestre", tokenId: t.id, ...(sheet ? { color: sheet.data.color } : {}) }));
+        log.push(entry({ kind: "rolagem", who: t.name, text: "Iniciativa", roll, audience: tokenVisible(state, t) && !disguised(t) ? "todos" : "mestre", tokenId: t.id, ...(sheet ? { color: sheet.data.color } : {}) }));
       }
       if (!order.length) return fail("Nenhuma criatura neste mapa para entrar na iniciativa.");
       order.sort((a, b) => b.init - a.init);

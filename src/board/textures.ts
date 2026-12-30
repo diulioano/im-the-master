@@ -1,0 +1,160 @@
+/** Chão e paredes: um punhado de desenhos por terreno, feitos uma vez e reaproveitados por toda a grade. */
+import { hash, ellipse, ink, line, makeCanvas, pathLines, pencil, poly, rng, type Line } from "../ink/ink";
+import { C } from "../ink/colors";
+import type { Terrain } from "../../shared/map";
+
+export const TEX = 128;
+const VARIANTS = 5;
+const p = (d: string): Line => pathLines(d)[0] ?? [];
+
+const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
+  ".": { top: C.paper, side: C.paper, tint: 0 },
+  g: { top: "#74b657", side: "#a87445", tint: 0.5 },
+  t: { top: "#c79a62", side: "#9c6b3f", tint: 0.5 },
+  p: { top: "#b4bbc8", side: "#8c94a5", tint: 0.5 },
+  r: { top: "#7f87a0", side: "#8a90a6", tint: 0.62 },
+  m: { top: "#c98d50", side: "#94633a", tint: 0.55 },
+  a: { top: "#4d9fdc", side: "#3a7fb8", tint: 0.55 },
+  n: { top: "#cfe6f7", side: "#9dbbd6", tint: 0.42 },
+  i: { top: "#8ed6ec", side: "#6cb9d4", tint: 0.6 },
+  s: { top: "#eccb7a", side: "#c49c52", tint: 0.55 },
+  l: { top: "#f0702c", side: "#b8452a", tint: 0.7 },
+};
+
+function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
+  const r = rng(seed);
+  const at = () => 16 + r() * (TEX - 32);
+  const pen = (l: Line, width = 2.2, color: string = C.pen, alpha = 0.75) => ink(ctx, l, { color, width, seed: hash(seed, l.length, l[0]?.[0] ?? 0), amp: 1.2, alpha });
+  const v = seed % VARIANTS;
+  switch (t) {
+    case "g":
+      for (let i = 0; i < (v < 3 ? 2 : 1); i++) {
+        const [x, y] = [at(), at()];
+        pen(line(x - 5, y - 9, x, y), 2, "#2d7a3c");
+        pen(line(x, y - 13, x + 1, y), 2, "#2d7a3c");
+        pen(line(x + 8, y - 8, x + 2, y), 2, "#2d7a3c");
+      }
+      if (v === 4) for (const [x, y] of [[40, 50], [84, 88]] as const) pencil(ctx, ellipse(x, y, 5), { color: "#f2c230", seed, tint: 1 });
+      break;
+    case "t":
+      for (let i = 0; i < 3; i++) pen(ellipse(at(), at(), 3 + r() * 3, 2 + r() * 2), 1.8, "#7a5130");
+      if (v === 1) pen(p("M20 70 Q50 60 74 74"), 2, "#7a5130");
+      break;
+    case "p":
+      if (v % 2) {
+        pen(line(4, 64, 124, 62), 1.8, C.penSoft, 0.55);
+        pen(line(v > 2 ? 44 : 74, 4, v > 2 ? 46 : 72, 63), 1.8, C.penSoft, 0.55);
+        pen(line(v > 2 ? 84 : 36, 64, v > 2 ? 82 : 38, 124), 1.8, C.penSoft, 0.55);
+      } else {
+        pen(line(64, 4, 62, 124), 1.8, C.penSoft, 0.55);
+        pen(line(4, v ? 40 : 84, 63, v ? 42 : 82), 1.8, C.penSoft, 0.55);
+      }
+      if (v === 2) pen(p("M84 30 L92 44 L88 56 L98 68"), 1.8);
+      break;
+    case "r":
+      for (let i = -3; i < 9; i++) pen(line(i * 18, 126, i * 18 + 50, 2), 1.8, C.pen, 0.3);
+      break;
+    case "m":
+      for (const y of [32, 64, 96]) pen(line(2, y, 126, y + 1), 2, "#6d4526");
+      for (const [i, y] of [16, 48, 80, 112].entries()) {
+        const x = 24 + ((i * 47 + v * 31) % 84);
+        pen(line(x, y - 14, x, y + 14), 1.9, "#6d4526");
+        pen(line(x + 8, y, x + 26, y + 1), 1.4, "#6d4526", 0.5);
+      }
+      break;
+    case "a":
+      for (let i = 0; i < 2; i++) {
+        const [x, y] = [18 + r() * 50, 30 + i * 52 + r() * 14];
+        pen(p(`M${x} ${y} Q${x + 10} ${y - 9} ${x + 20} ${y} Q${x + 30} ${y + 8} ${x + 42} ${y - 1}`), 2.4, i ? "#ffffff" : "#1f5fa8", 0.85);
+      }
+      break;
+    case "n":
+      if (v < 3) pen(p(`M${24 + v * 10} ${60 + v * 12} Q${50 + v * 8} ${46 + v * 12} ${78 + v * 6} ${62 + v * 10}`), 2, "#7fa8cc", 0.8);
+      if (v === 3) for (let i = 0; i < 4; i++) pencil(ctx, ellipse(at(), at(), 2.4), { color: "#7fa8cc", seed, tint: 1 });
+      break;
+    case "i":
+      pen(line(18 + v * 12, 24, 44 + v * 10, 54), 2, "#ffffff", 0.9);
+      pen(line(30 + v * 12, 22, 48 + v * 10, 42), 2, "#ffffff", 0.9);
+      if (v < 2) pen(p("M60 100 L76 84 L72 70 L92 58 M76 84 L96 92"), 1.8, "#2f86ad");
+      break;
+    case "s":
+      for (let i = 0; i < 5; i++) pencil(ctx, ellipse(at(), at(), 1.8), { color: "#a87a30", seed, tint: 1 });
+      if (v < 2) pen(p("M22 80 Q46 68 66 80 Q84 90 106 78"), 1.8, "#a87a30");
+      break;
+    case "l":
+      pencil(ctx, ellipse(40 + v * 9, 48, 16, 11), { color: "#ffd23e", seed, tint: 0.9 });
+      pencil(ctx, ellipse(88 - v * 5, 94, 10, 7), { color: "#ffd23e", seed, tint: 0.9 });
+      pen(ellipse(40 + v * 9, 48, 18, 12), 2, "#a3271c");
+      break;
+  }
+}
+
+const cache = new Map<string, HTMLCanvasElement>();
+function memo(key: string, paint: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  let c = cache.get(key);
+  if (!c) {
+    const [canvas, ctx] = makeCanvas(TEX, TEX);
+    paint(ctx);
+    cache.set(key, (c = canvas));
+  }
+  return c;
+}
+const full = poly(-2, -2, TEX + 2, -2, TEX + 2, TEX + 2, -2, TEX + 2);
+
+export function topTexture(t: Terrain, x: number, y: number): HTMLCanvasElement {
+  const v = hash("top", x, y) % VARIANTS;
+  return memo(`top${t}${v}`, (ctx) => {
+    const { top, tint } = COLORS[t];
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(0, 0, TEX, TEX);
+    pencil(ctx, full, { color: top, seed: hash(t, v), gap: 6, width: 4.2, tint, alpha: 0.5, angle: t === "a" || t === "i" ? 0.05 : -0.85 });
+    detail(ctx, t, hash("d", t, v) - (hash("d", t, v) % VARIANTS) + v);
+    // Quadrícula a lápis: dá para contar quadrados sem poluir.
+    ctx.strokeStyle = "rgb(27 47 143 / 0.34)";
+    ctx.lineWidth = 3.4;
+    ctx.strokeRect(0, 0, TEX, TEX);
+  });
+}
+
+/** `shade` 0 = lado claro, 1 = lado na sombra. */
+export function sideTexture(t: Terrain, shade: number): HTMLCanvasElement {
+  return memo(`side${t}${shade}`, (ctx) => {
+    const { side } = COLORS[t];
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(0, 0, TEX, TEX);
+    pencil(ctx, full, { color: side, seed: hash("side", t), gap: 7, width: 5, tint: 0.62, alpha: 0.6, angle: 1.45 });
+    if (t === "r" || t === "p") {
+      ink(ctx, line(0, 64, TEX, 63), { color: C.pen, width: 3, seed: 3, alpha: 0.5 });
+      ink(ctx, line(shade ? 40 : 80, 0, shade ? 41 : 79, 63), { color: C.pen, width: 3, seed: 4, alpha: 0.5 });
+      ink(ctx, line(shade ? 90 : 30, 64, shade ? 89 : 31, TEX), { color: C.pen, width: 3, seed: 5, alpha: 0.5 });
+    }
+    if (shade) {
+      ctx.fillStyle = "rgb(27 47 143 / 0.2)";
+      ctx.fillRect(0, 0, TEX, TEX);
+    }
+  });
+}
+
+/** Papel vegetal: só o mestre vê, por cima do que os jogadores ainda não viram. */
+export const vellum = (): HTMLCanvasElement =>
+  memo("vellum", (ctx) => {
+    ctx.fillStyle = "rgb(236 241 250 / 0.5)";
+    ctx.fillRect(0, 0, TEX, TEX);
+    ctx.strokeStyle = "rgb(74 88 128 / 0.42)";
+    ctx.lineWidth = 3;
+    for (let i = -TEX; i < TEX; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(i, TEX);
+      ctx.lineTo(i + TEX, 0);
+      ctx.stroke();
+    }
+  });
+
+/** Rabisco na beira do desconhecido: o desenho continua, só não foi feito ainda. */
+export const scribble = (v: number): HTMLCanvasElement =>
+  memo(`scribble${v % 3}`, (ctx) => {
+    const r = rng(hash("scribble", v % 3));
+    let d = "M8 40";
+    for (let i = 0; i < 9; i++) d += ` Q${18 + i * 11} ${r() * 30} ${14 + i * 12} ${44 + r() * 50}`;
+    ink(ctx, p(d), { color: C.graphite, width: 2.6, seed: v, alpha: 0.5 });
+  });

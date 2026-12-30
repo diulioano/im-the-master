@@ -7,7 +7,7 @@
  */
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
 import { FOG, type Room } from "./map";
-import { isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
+import { disguised, isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterId } from "./srd";
 
 export type TokenView = {
@@ -105,7 +105,10 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
 
   let turn: TurnView | null = null;
   if (state.turn && mapId === state.activeMapId) {
-    const canSee = (tokenId: string) => gm || (state.tokens[tokenId] ? tokenVisible(state, state.tokens[tokenId]) : false);
+    const canSee = (tokenId: string) => {
+      const t = state.tokens[tokenId];
+      return gm || (t !== undefined && tokenVisible(state, t) && !disguised(t));
+    };
     const current = state.turn.order[state.turn.at]!.tokenId;
     turn = {
       round: state.turn.round,
