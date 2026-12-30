@@ -46,7 +46,15 @@ export function Column({ tab, setTab, open, setOpen, onMake, onEdit, place, onCl
         <div role="tablist" aria-label="Caderno" className="relative z-10 flex min-w-0 flex-1 gap-1">
           {tabs.map(([id, name]) => (
             <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="fichario" className="tab" style={{ "--tab": HUE[id] } as CSSProperties} onClick={() => setTab(id)}>
-              {name}
+              {/* Em telefone estreito, o nome inteiro empurraria o X de fechar para fora. */}
+              {name.startsWith("Minha ") ? (
+                <>
+                  <span className="max-[380px]:hidden">Minha ficha</span>
+                  <span className="min-[381px]:hidden">Ficha</span>
+                </>
+              ) : (
+                name
+              )}
             </button>
           ))}
         </div>

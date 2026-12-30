@@ -1,5 +1,5 @@
 /** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
-import { Dices, Smile, type LucideIcon } from "lucide-react";
+import { Dices, Search, Smile, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CharacterSummary } from "../../shared/character";
 import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
@@ -40,7 +40,7 @@ const STEPS: Record<Side, Step[]> = {
     {
       title: "Ande pelo mapa",
       art: icon("bota"),
-      text: "O mestre põe sua peça na mesa e você arrasta. Um tracejado conta os metros. O que está coberto, seu personagem ainda não viu.",
+      text: "Clique na sua peça e o mapa marca até onde ela chega. Clique num lugar e ela vai, contornando as paredes e contando os metros. No celular, o primeiro toque mostra o caminho e o segundo confirma. Arrastar também vale.",
     },
     {
       title: "Role pela ficha",
@@ -70,9 +70,22 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
-      title: "Fique de olho no varal",
+      title: "Jogue a sua vez",
       art: icon("raio"),
-      text: "No combate, os papéis pendurados no alto são a ordem de quem joga. Quando chega em você, a tela avisa.",
+      text: (
+        <>
+          Os papéis pendurados no alto são a ordem do combate. Quando chega em você, sobe um bilhete com quanto falta andar, seus ataques e <On>Passar a vez</On>. A seta volta a peça para onde a vez começou. Está em outra aba? O nome dela avisa.
+        </>
+      ),
+    },
+    {
+      title: "Ache pelo nome",
+      art: button(Search),
+      text: (
+        <>
+          Na lupa, escreva <On>furtiv</On> e role a perícia, ou <On>caído</On> e leia o que a condição faz. As ações do combate também estão lá, explicadas em duas frases.
+        </>
+      ),
     },
     {
       title: "Reaja sem interromper",
@@ -144,7 +157,16 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("impacto"),
       text: (
         <>
-          <On>Combate</On>, as espadas no alto, rola a iniciativa de quem está à vista. <On>Próximo</On> passa a vez. Clique num monstro para atacar com ele. Quando o dano cai, aparece um papel para tirar os PV com um toque.
+          <On>Combate</On>, as espadas no alto, rola a iniciativa de quem está à vista. Cada jogador passa a própria vez. A dos monstros vem para o bilhete de baixo, com os ataques prontos. Quando o dano cai, aparece um papel para tirar os PV com um toque.
+        </>
+      ),
+    },
+    {
+      title: "Ache pelo nome",
+      art: button(Search),
+      text: (
+        <>
+          <Key>Ctrl K</Key> ou a lupa. Escreva <On>gob</On> e ponha goblins no mapa, <On>refeit</On> e revele o refeitório, <On>agarrar</On> e leia a regra. No celular, ela está no nome da mesa.
         </>
       ),
     },
@@ -180,7 +202,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("mover"),
       text: (
         <>
-          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
         </>
       ),
     },
@@ -188,9 +210,13 @@ const STEPS: Record<Side, Step[]> = {
 };
 
 const KEYS: { keys: string; does: string; gm?: true }[] = [
+  { keys: "Ctrl K", does: "Achar peça, ataque, perícia ou regra" },
+  { keys: "← ↑ ↓ →", does: "Andar um quadrado; duas juntas, na diagonal" },
+  { keys: "N", does: "Passar a vez" },
+  { keys: "Shift N", does: "Voltar uma vez", gm: true },
+  { keys: "G", does: "Ir até a sua peça" },
   { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", gm: true },
   { keys: "V segurado", does: "Ver como os jogadores", gm: true },
-  { keys: "N", does: "Passar a vez", gm: true },
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },
   { keys: "F + −", does: "Enquadrar, aproximar, afastar" },

@@ -76,6 +76,57 @@ O que o tabuleiro não pode contar:
 
 Como foi feito: o servidor manda no diário quem atacou, como e em quem (`fx` em `shared/room.ts`), e cada tela encena. `src/board/fx.ts` só tem tempo e traço. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
 
+## A vez, o caminho e o bilhete
+
+Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha para achar o ataque e esperava o mestre clicar em "Próximo". Agora o que ela precisa está num papel só, perto da mão, e o mapa mostra o resto.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| O caminho desvia de quem está escondido | O desvio num quadrado vazio denuncia a emboscada | A conta usa só o que está na tela de quem move. O escondido não entra nela |
+| Um clique no mapa anda | Dedo e mouse erram, e o movimento se gasta | No toque, o primeiro mostra e o segundo confirma. Voltar devolve a peça e os metros ao começo da vez |
+| Passou do deslocamento | Proibir atrapalha magia, montaria e regra da casa | O bilhete diz quanto passou, em vermelho. Arrastar continua livre |
+| Contar os metros em linha reta | Dar a volta na parede sairia de graça | O comando leva o caminho, e o servidor conta os passos. Caminho que não encaixa vale como linha reta |
+| Andar por lava, morro ou terreno difícil | O site não sabe o que atrapalha cada um | O clique não leva ninguém para a lava nem sobe parede; quem quiser, arrasta. Terreno difícil é com o mestre |
+| Só o mestre passa a vez | Todos esperam ele voltar do livro | Quem joga passa a própria. Se os dois clicam juntos, passa uma vez só |
+| Quem caiu da conexão na própria vez | A mesa para | A vez dele aparece na mão do mestre, e o papel no varal diz "fora" |
+| Metros que o monstro andou | Contam o que o mestre faz com quem está escondido | Só o mestre e o dono da peça recebem |
+| Condição muda a conta sozinha | Ver "Condições sem regra automática", no começo | O bilhete mostra a condição e a regra. Os números não mudam |
+| Mapa inteiro no celular | A peça fica do tamanho de uma formiga | Na vez da pessoa a câmera chega perto dela, e volta quando a vez acaba |
+
+`shared/walk.ts` acha o caminho; `src/table/hand.ts` diz o que cada pessoa tem na mão. Quem está na mira ou respondendo ao dano usa o mesmo lugar do bilhete: um papel por vez.
+
+## Chamar quem está longe
+
+A mesa joga à distância. Quem espera a vez abre outra aba, e o combate parava até alguém chamar por voz.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Pedir permissão de aviso ao entrar | Quem nega sem entender não é perguntado de novo pelo navegador | O nome e o ícone da aba chamam todos, sem permissão. O aviso do sistema só liga quando a pessoa pede, no menu da mesa |
+| O nome da aba aparece em tela compartilhada | Conta segredo para quem assiste | Sai só do que a tela da pessoa já mostra. De bilhete, diz de quem é, e não o que está escrito |
+| Vários chamados juntos | A aba pisca | Um por vez. O que faz a mesa esperar vem antes |
+| Celular apaga a tela no meio da cena | Ao voltar, a conexão caiu | A tela fica acesa enquanto a sessão está aberta |
+
+## Achar pelo nome
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| A busca acha o que o jogador não devia saber | Digitar "gob" revelaria a emboscada | Ela lê a mesma visão que desenha a tela. Nome de mapa, de sala e de escondido nem chega ao navegador de quem joga |
+| Enter apressado | Apaga ou encerra sem querer | Nada na busca apaga nem encerra. Regra é só para ler |
+| Perdoar erro de digitação | Com perdão sempre, "cor" traz "Medicina" | Só vale quando nada combinou de verdade |
+| Peça escolhida na busca | A gaveta de peças abriria por cima do lugar dela | Uma tira diz onde clicar, e o mapa fica livre |
+| Mais um botão no celular do mestre | Já não cabia nenhum | A lupa fica no menu do nome da mesa |
+
+As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 230 letras cada: cabem na ficha sem rolar.
+
+## Avisos e esperas
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Vários avisos ao mesmo tempo | No celular cobriam o mapa, e o botão do último ficava fora da tela | Um monte: os mais urgentes à vista, os outros embaixo, com o nome na beirada. Resolvido o de cima, o próximo sobe |
+| Aviso que some sozinho | Embaixo do monte ninguém o veria | Está sempre à vista, e não tira o lugar de quem espera resposta |
+| Ficha comprida | Rolar até as perícias tirava os PV da tela | Uma fita no alto acompanha: nome, vida e um atalho para cada parte. Nada desce quando ela entra |
+| Tela vazia enquanto carrega | Parece que travou | O d20 rola no lugar. Só aparece se demorar, para a espera curta não piscar |
+
 ## Desfazer, morte, portas, bilhetes, sinal e sons
 
 A mesa joga normalmente on-line. Por isso não há modo de digitar dado físico, e o que chama a atenção de alguém (vez, bilhete, sinal) toca mesmo com a aba em segundo plano.

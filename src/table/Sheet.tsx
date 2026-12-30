@@ -6,6 +6,7 @@ import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
 import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
+import { SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
@@ -274,7 +275,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       <Title part="Perícias">Perícias</Title>
       <div className="columns-2 gap-x-4">
         {SKILL_IDS.map((s) => (
-          <Check key={s} on={d.skills[s].proficient} twice={d.skills[s].expert} label={SKILLS[s].name} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
+          <Check key={s} on={d.skills[s].proficient} twice={d.skills[s].expert} label={SKILLS[s].name} about={SKILL_RULES[s].text} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
         ))}
       </div>
       <p className="mt-1 text-sm text-graphite">Bolinha cheia: tem proficiência ({signed(d.proficiency)}).{c.expertise?.length ? " Com anel: em dobro." : ""}</p>
@@ -337,11 +338,11 @@ function download(c: Character) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function Check({ on, twice, label, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; mod: number; onClick: () => void; disabled: boolean }) {
+function Check({ on, twice, label, about, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; about: string; mod: number; onClick: () => void; disabled: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}`}>
+    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}. ${about}`}>
       <i aria-hidden className={`size-2.5 shrink-0 rounded-full border-[1.6px] border-pen ${on ? "bg-pen" : ""} ${twice ? "outline-[1.6px] outline-offset-[1.6px] outline-pen" : ""}`} />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 leading-[1.15] hyphens-auto">{label}</span>
       <span className="font-semibold tabular-nums">{signed(mod)}</span>
     </button>
   );

@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, reforço no
- * combate, gastos e descanso, resumo, cair e voltar.
+ * combate, a vez de quem joga, gastos e descanso, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -250,6 +250,47 @@ await settle();
 assert.deepEqual([g.view.turn.round, g.view.turn.current, g.view.turn.order.length], [round, playing, 3], "reforço entra sem mexer na rodada nem na vez");
 await g.send({ t: "iniciativa.encerrar" });
 console.log("ok  reforço no combate");
+
+const turnTo = async (tokenId) => {
+  for (let i = 0; i < 4 && g.view.turn.current !== tokenId; i++) await g.send({ t: "iniciativa.proximo" });
+  await settle();
+  assert.equal(p.view.turn.current, tokenId);
+};
+const placeOf = (s, id) => (({ x, y }) => [x, y])(s.view.tokens.find((t) => t.id === id));
+await g.send({ t: "iniciativa.rolar", tokenIds: [me.id, foe.id] });
+await turnTo(foe.id);
+const den = placeOf(g, foe.id);
+await g.send({ t: "peca.mover", tokenId: foe.id, x: den[0] + 1, y: den[1] });
+await settle();
+assert.equal(g.view.turn.walk.meters, 1.5);
+assert.equal(p.view.turn.walk, undefined, "quanto o monstro andou é só do mestre");
+assert.equal((await p.send({ t: "iniciativa.proximo" })).t, "erro", "fora da própria vez ninguém passa");
+await g.send({ t: "peca.voltar", tokenId: foe.id });
+await settle();
+assert.deepEqual([placeOf(g, foe.id), g.view.turn.walk], [den, undefined], "volta a peça e os metros");
+await turnTo(me.id);
+const start = placeOf(p, me.id);
+const [sx, sy] = start;
+const step = (x, y) => map.w * y + x;
+await p.send({ t: "peca.mover", tokenId: me.id, x: sx - 2, y: sy, via: [step(sx - 1, sy - 1), step(sx - 2, sy - 1), step(sx - 2, sy)] });
+await settle();
+assert.deepEqual([g.view.turn.walk.meters, p.view.turn.walk.meters], [4.5, 4.5], "quem dá a volta anda a volta inteira");
+await p.send({ t: "peca.voltar", tokenId: me.id });
+await settle();
+assert.deepEqual(placeOf(g, me.id), start, "o jogador volta ao começo da própria vez");
+await p.send({ t: "peca.mover", tokenId: me.id, x: sx - 2, y: sy, via: [step(sx - 2, sy)] });
+await settle();
+assert.equal(p.view.turn.walk.meters, 3, "caminho que não encaixa vale como linha reta");
+await p.send({ t: "peca.voltar", tokenId: me.id });
+await Promise.all([p, g].map((s) => s.send({ t: "iniciativa.proximo", from: me.id })));
+await settle();
+assert.equal(g.view.turn.current, foe.id, "os dois passaram juntos: vale uma vez só");
+assert.equal((await p.send({ t: "iniciativa.anterior" })).t, "erro", "quem volta a vez é o mestre");
+await g.send({ t: "iniciativa.anterior" });
+await settle();
+assert.equal(p.view.turn.current, me.id);
+await g.send({ t: "iniciativa.encerrar" });
+console.log("ok  a vez de quem joga: caminho, voltar e passar");
 
 const own = () => p.view.sheets.find((s) => s.ownerId === p.view.you.userId);
 const full = own().data.hp;

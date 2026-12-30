@@ -6,7 +6,7 @@ O que cada escolha tem por trás está em [docs/decisoes.md](docs/decisoes.md).
 
 ## Como se joga
 
-A página [/comecar](https://mesa.diuliano.com/comecar) explica em sete passos, para quem joga e para quem mestra, e abre sem entrar. [/treino](https://mesa.diuliano.com/treino) é uma mesa de mentira, só no navegador, para mexer à vontade. Dentro da mesa, o mesmo folheto abre com `?` ou pelo nome da mesa.
+A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, para quem joga e para quem mestra, e abre sem entrar. [/treino](https://mesa.diuliano.com/treino) é uma mesa de mentira, só no navegador, para mexer à vontade. Dentro da mesa, o mesmo folheto abre com `?` ou pelo nome da mesa.
 
 ## Fichas
 
@@ -65,9 +65,13 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 | Tecla | Faz |
 |---|---|
+| Ctrl+K ou / | Abre a busca: peça, ataque, perícia, sala, mapa ou regra |
+| Setas | Andam um quadrado; duas juntas, na diagonal |
+| N | Passa a vez (quem joga passa a própria) |
+| Shift+N | Volta uma vez (mestre) |
+| G | Leva a vista até a sua peça; para o mestre, a escolhida ou a da vez |
 | M, T, A, R, L, P | Mover, Terreno, Altura, Revelar, Luz, Peças (mestre) |
 | V segurado | Mostra o que os jogadores veem (mestre) |
-| N | Próximo na iniciativa (mestre) |
 | C | Alterna entre visto de cima e em pé |
 | Q, E | Gira o mapa |
 | F, +, − | Enquadra, aproxima, afasta |
@@ -84,6 +88,34 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 - **Tira, à esquerda:** as ferramentas do mestre.
 - **Caderno, à direita:** ficha, grupo e diário. Sem nada selecionado, o mestre vê a planta do mapa: clique numa sala, na planta ou na lista, para revelar ou cobrir.
 - **Tampa da caixa, embaixo:** os dados. "vant." e "desv." valem para o próximo d20. No celular, os outros dados ficam em "Dados".
+- **Bilhete da vez, preso na tampa:** só aparece para quem está jogando a vez.
+- **Avisos, no alto do mapa:** teste pedido, descanso, bilhete, dano por tirar. Quando são muitos, os que esperam ficam embaixo do monte, com o nome escrito na beirada.
+
+## Andar e jogar a vez
+
+Clique na sua peça e o mapa marca até onde ela chega. O caminho contorna parede, porta fechada e lava, conta os metros, e o clique anda. Na vez da peça não é preciso nem selecionar. No toque, o primeiro mostra o caminho e o segundo confirma. As setas do teclado e o arrastar continuam valendo.
+
+Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
+
+O mestre joga os monstros pelo mesmo bilhete, e também a vez de quem está fora agora, que o varal marca com "fora". "Próximo" e a seta ao lado dele passam e voltam a vez.
+
+O site conta, mas não proíbe: quem arrasta a peça para mais longe só vê quantos metros passou.
+
+## Achar
+
+`Ctrl+K`, `/` ou a lupa. Escreva o começo do nome, sem se preocupar com acento, e o Enter faz.
+
+- **Quem joga** acha os próprios ataques, perícias e resistências, e a ficha dos colegas.
+- **O mestre** acha as peças do mapa, salas para revelar, mapas, testes para pedir, condições e tudo que dá para pôr na mesa.
+- **Todos** acham as regras: o que cada condição faz e as ações do combate, em poucas frases.
+
+A busca só mostra o que a pessoa já podia ver, e nada nela apaga ou encerra. No celular do mestre, ela fica no nome da mesa.
+
+## Quando a mesa chama
+
+O nome da aba muda, e o ícone ganha um selo vermelho, quando é a vez da pessoa, quando ela é a próxima, quando o mestre pede um teste ou manda um bilhete. O mestre é chamado por mão levantada, bilhete, teste que todos já rolaram e vez de monstro.
+
+Para ser chamado fora do navegador, ligue "Avisar também fora desta aba" no menu da mesa, clicando no nome dela. No Android a opção é "Vibrar quando me chamarem". Vale por aparelho e vem desligado. Durante a sessão, a tela do celular não apaga sozinha.
 
 ## Atacar
 
@@ -105,6 +137,7 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
+- **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
