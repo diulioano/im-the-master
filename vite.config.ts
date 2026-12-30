@@ -9,7 +9,7 @@ const demoMeta: Plugin = {
   transformIndexHtml: (html) =>
     html.replace(
       "</title>",
-      `</title>\n    <meta name="claude:search" content="Demonstração do I'm the Master, mesa de D&amp;D 5e no navegador: mapa desenhado à mão em 2D e isométrico, névoa, fichas SRD, dados, ataques animados, portas, bilhetes e diário, como mestre ou jogador." />`,
+      `</title>\n    <meta name="claude:search" content="Demonstração do I'm the Master, mesa de D&amp;D 5e no navegador: a tela é uma mesa de jogo desenhada à mão, com mapa em 2D e isométrico sobre tapete de corte, varal com o grupo e a iniciativa, caderno de fichas SRD, planta das salas, dados, ataques animados, portas, bilhetes e diário, como mestre ou jogador." />`,
     ),
 };
 

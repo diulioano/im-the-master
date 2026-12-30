@@ -1,11 +1,12 @@
 /** A ficha: tudo que dá para rolar é um botão, e o resto o site calcula. */
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Shield } from "lucide-react";
 import { derive, type Character } from "../../shared/character";
 import { signed, withMod } from "../../shared/dice";
 import { formatMeters } from "../../shared/map";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
-import { Btn, Cutout } from "../ui/kit";
+import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { Attacks, SpellForm } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { parseDelta, useDraft, useTable } from "./ctx";
@@ -14,49 +15,74 @@ export type FullSheet = Extract<SheetView, { full: true }>;
 
 const Title = ({ children }: { children: ReactNode }) => <h3 className="mt-6 mb-1.5 text-[1.45rem] text-pen">{children}</h3>;
 
-/** Barra riscada a lápis. */
-export function HpBar({ hp, maxHp, temp = 0, h = 14 }: { hp: number; maxHp: number; temp?: number; h?: number }) {
+/** Barra riscada a lápis. `bare`: sem moldura, para dentro de um papel que já tem uma. */
+export function HpBar({ hp, maxHp, temp = 0, h = 14, bare }: { hp: number; maxHp: number; temp?: number; h?: number; bare?: boolean }) {
   const k = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
   const color = k > 0.5 ? "#3f9b52" : k > 0.25 ? "#f08a24" : "#d8262f";
   return (
-    <div className="relative overflow-hidden rounded-[2px] border-[1.6px] border-pen bg-paper" style={{ height: h }} role="img" aria-label={`${hp} de ${maxHp} pontos de vida${temp ? `, mais ${temp} temporários` : ""}`}>
+    <div className={`relative w-full overflow-hidden bg-paper-2 ${bare ? "border-b-[1.4px] border-pen" : "rounded-[3px] border-[1.8px] border-pen"}`} style={{ height: h }} role="img" aria-label={`${hp} de ${maxHp} pontos de vida${temp ? `, mais ${temp} temporários` : ""}`}>
       <i className="absolute inset-y-0 left-0 transition-[width] duration-300" style={{ width: `${k * 100}%`, background: `repeating-linear-gradient(112deg, ${color} 0 5px, color-mix(in oklab, ${color} 72%, white) 5px 7px)` }} />
     </div>
   );
 }
 
-/** Aceita "-7", "7" (dano) e "+5" (cura). */
-export function HpInput({ onDelta, autoFocus, id }: { onDelta: (delta: number) => void; autoFocus?: boolean; id?: string }) {
+/**
+ * Um número e dois botões. Pelo teclado continua valendo o sinal: "7" e "-7"
+ * com Enter tiram, "+5" devolve.
+ */
+export function HpInput({ onDelta, id, full }: { onDelta: (delta: number) => void; id?: string; full?: boolean }) {
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const send = (as?: 1 | -1) => {
     const d = parseDelta(text);
     if (d === null) return setBad(true);
-    onDelta(d);
+    onDelta(as ? as * Math.abs(d) : d);
     setText("");
   };
+  const submit = (e: FormEvent) => (e.preventDefault(), send());
   return (
-    <form onSubmit={submit} className="flex gap-1.5">
+    <form onSubmit={submit} className={`flex gap-1.5 ${full ? "w-full" : ""}`}>
       <input
         id={id}
-        className={`field field-sm w-24 ${bad ? "border-red" : ""}`}
-        placeholder="−7 ou +5"
-        aria-label="Dano ou cura: menos 7 tira, mais 5 devolve"
+        className={`field field-sm min-w-0 text-center tabular-nums ${full ? "flex-1" : "w-14"} ${bad ? "border-red" : ""}`}
+        placeholder="quanto"
+        aria-label="Quantos pontos de vida. Enter tira; com + na frente, devolve."
+        title="Enter tira. Com + na frente, devolve."
         value={text}
-        autoFocus={autoFocus}
         autoComplete="off"
+        inputMode="text"
+        enterKeyHint="done"
         aria-invalid={bad || undefined}
         onChange={(e) => (setText(e.target.value), setBad(false))}
       />
-      <Btn small type="submit">
-        Aplicar
-      </Btn>
+      <button type="button" className="btn btn-sm btn-hurt" onClick={() => send(-1)}>
+        Dano
+      </button>
+      <button type="button" className="btn btn-sm btn-heal" onClick={() => send(1)}>
+        Cura
+      </button>
     </form>
   );
 }
 
-export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode }) {
+/** A vida, do mesmo jeito na ficha, na peça e onde mais precisar. */
+export function HpBlock({ hp, maxHp, temp = 0, onDelta }: { hp: number; maxHp: number; temp?: number; onDelta?: ((delta: number) => void) | undefined }) {
+  return (
+    <section className="mt-4" aria-label="Pontos de vida">
+      <p className="flex items-baseline gap-1.5 leading-none">
+        <span className="font-title text-[3.4rem] leading-[0.9] font-black text-pen tabular-nums">{hp}</span>
+        <span className="text-lg text-graphite">de {maxHp} PV</span>
+        {temp > 0 && <span className="marked ml-auto px-1.5 font-hand font-semibold text-pen">+{temp} temporários</span>}
+      </p>
+      <div className="mt-1.5 mb-2.5">
+        <HpBar hp={hp} maxHp={maxHp} temp={temp} h={20} />
+      </div>
+      {onDelta && <HpInput full onDelta={onDelta} />}
+    </section>
+  );
+}
+
+export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode; footer?: ReactNode }) {
   const { view, run, roll, attack, gm, writeTo } = useTable();
   const c = sheet.data;
   const d = derive(c);
@@ -70,17 +96,15 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
   const cls = classOf(c.cls);
 
   return (
-    <article className="px-5 pt-4 pb-8">
-      <header className="flex items-end gap-4">
-        <div className="graph sheet shrink-0">
-          <span className="block border-[1.6px] border-pen bg-[linear-gradient(rgb(188_211_240/.42)_1px,transparent_1px),linear-gradient(90deg,rgb(188_211_240/.42)_1px,transparent_1px)] bg-[size:14px_14px] px-2 pt-1.5">
-            <Cutout of={c} h={112} maxW={96} down={c.hp === 0} label={`Recorte de ${c.name}`} />
-          </span>
-        </div>
+    <article className="px-4 pt-4 pb-8">
+      <header className="flex items-end gap-3.5">
+        <span className="portrait shrink-0" style={{ "--hue": c.color } as CSSProperties}>
+          <Cutout of={c} h={118} maxW={98} down={c.hp === 0} label={`Recorte de ${c.name}`} />
+        </span>
         <div className="min-w-0 flex-1 pb-1">
-          <h2 className="text-[2rem] break-words text-pen">{c.name}</h2>
-          <p>
-            {race.name}, {cls.name.toLowerCase()} de nível {c.level}
+          <h2 className="text-[2.1rem] leading-[0.98] break-words text-pen">{c.name}</h2>
+          <p className="mt-1 leading-snug">
+            {race.name}, {cls.name.toLowerCase()} <span className="whitespace-nowrap">de nível {c.level}</span>
           </p>
           {!mine && (
             <p className="text-sm text-graphite">
@@ -93,44 +117,42 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
             </p>
           )}
           {mine && onEdit && (
-            <button type="button" className="link mt-1 text-sm" onClick={onEdit}>
+            <button type="button" className="link mt-0.5 text-sm" onClick={onEdit}>
               Editar ficha
             </button>
           )}
         </div>
       </header>
+
+      <HpBlock hp={c.hp} maxHp={d.maxHp} temp={c.tempHp} onDelta={canHurt ? (delta) => void run({ t: "ficha.pv", sheetId: sheet.id, delta }) : undefined} />
+      <DeathPanel sheet={sheet} canRoll={canRoll} />
       {extra}
 
-      <section className="mt-5" aria-label="Pontos de vida">
-        <div className="flex items-end justify-between gap-3">
-          <p className="leading-none">
-            <span className="font-title text-5xl font-black text-pen tabular-nums">{c.hp}</span>
-            <span className="text-xl text-graphite"> / {d.maxHp} PV</span>
-            {c.tempHp > 0 && <span className="ml-2 font-hand font-semibold text-pen">+{c.tempHp} temp.</span>}
-          </p>
-          {canHurt && <HpInput onDelta={(delta) => void run({ t: "ficha.pv", sheetId: sheet.id, delta })} />}
-        </div>
-        <div className="mt-2">
-          <HpBar hp={c.hp} maxHp={d.maxHp} temp={c.tempHp} />
-        </div>
-      </section>
-      <DeathPanel sheet={sheet} canRoll={canRoll} />
+      <div className="mt-4 grid grid-cols-4 gap-0.5 border-y-[1.6px] border-pen py-1.5 text-center">
+        <Stat icon="escudo" label="CA" title="Classe de armadura" value={String(d.ac)} />
+        <Stat icon="raio" label="Iniciativa" title="Rolar iniciativa" value={signed(d.initiative)} onClick={canRoll ? () => go(withMod("1d20", d.initiative), "Iniciativa") : undefined} />
+        <Stat icon="bota" label="Anda" title="Deslocamento por turno" value={formatMeters(d.speed)} />
+        <Stat icon="revelar" label="Percepção" title="Percepção passiva" value={String(d.passivePerception)} />
+      </div>
 
-      <dl className="mt-4 grid grid-cols-4 border-y-[1.6px] border-pen py-2 text-center">
-        <Stat label="CA" value={String(d.ac)} />
-        <Stat label="Iniciativa" value={signed(d.initiative)} onClick={canRoll ? () => go(withMod("1d20", d.initiative), "Iniciativa") : undefined} />
-        <Stat label="Anda" value={formatMeters(d.speed)} />
-        <Stat label="Percep. pass." value={String(d.passivePerception)} />
-      </dl>
-
-      <div className="mt-4 grid grid-cols-6 gap-1.5">
-        {ABILITIES.map((a) => (
-          <button key={a} type="button" disabled={!canRoll} onClick={() => go(withMod("1d20", d.mods[a]), `Teste de ${ABILITY_NAME[a]}`)} title={`Rolar teste de ${ABILITY_NAME[a]}`} className="roll flex flex-col items-center border-[1.6px] border-pen py-1.5">
-            <span className="font-hand text-sm font-semibold text-pen uppercase">{a}</span>
-            <span className="font-title text-[1.75rem] leading-none font-black text-ink">{signed(d.mods[a])}</span>
-            <span className="text-sm text-graphite tabular-nums">{d.abilities[a]}</span>
-          </button>
-        ))}
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {ABILITIES.map((a) => {
+          const sv = d.saves[a];
+          return (
+            <div key={a} className="overflow-hidden rounded-[4px] border-[1.8px] border-pen">
+              <button type="button" disabled={!canRoll} onClick={() => go(withMod("1d20", d.mods[a]), `Teste de ${ABILITY_NAME[a]}`)} title={`Rolar teste de ${ABILITY_NAME[a]}`} className="roll flex w-full flex-col items-center !rounded-none pt-1 pb-0.5">
+                <span className="font-hand text-[0.8rem] leading-tight font-semibold text-pen">{ABILITY_NAME[a]}</span>
+                <span className="flex items-baseline gap-1">
+                  <span className="font-title text-[2.1rem] leading-none font-black text-ink">{signed(d.mods[a])}</span>
+                  <span className="text-xs text-graphite tabular-nums">{d.abilities[a]}</span>
+                </span>
+              </button>
+              <button type="button" disabled={!canRoll} onClick={() => go(withMod("1d20", sv.mod), `Resistência de ${ABILITY_NAME[a]}`)} title={`Rolar resistência de ${ABILITY_NAME[a]}${sv.proficient ? " (com proficiência)" : ""}`} className={`roll flex min-h-7 w-full items-center justify-center gap-1 !rounded-none border-t-[1.4px] border-grid text-[0.82rem] ${sv.proficient ? "bg-paper-2 font-semibold text-pen" : "text-graphite"}`}>
+                <Shield size={12} strokeWidth={2.6} fill={sv.proficient ? "currentColor" : "none"} aria-hidden /> resiste {signed(sv.mod)}
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       <Title>Ataques</Title>
@@ -150,13 +172,6 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
           {canRoll && <SpellForm tokenId={tokenId} dc={d.spell.dc} />}
         </>
       )}
-
-      <Title>Resistências</Title>
-      <div className="grid grid-cols-2 gap-x-4">
-        {ABILITIES.map((a) => (
-          <Check key={a} on={d.saves[a].proficient} label={ABILITY_NAME[a]} mod={d.saves[a].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.saves[a].mod), `Resistência de ${ABILITY_NAME[a]}`)} />
-        ))}
-      </div>
 
       <Title>Perícias</Title>
       <div className="columns-2 gap-x-4">
@@ -186,23 +201,31 @@ export function Sheet({ sheet, onEdit, extra }: { sheet: FullSheet; onEdit?: (()
         <NumberDraft label="PV temporários" value={c.tempHp} max={999} readOnly={!mine} onSave={(tempHp) => save({ tempHp })} />
       </div>
       <Notes value={c.notes} readOnly={!mine} onSave={(notes) => save({ notes })} />
+      {footer}
     </article>
   );
 }
 
-function Stat({ label, value, onClick }: { label: string; value: string; onClick?: (() => void) | undefined }) {
+/** Emblema desenhado e o número, como na ficha de papel. */
+function Stat({ icon, label, title, value, onClick }: { icon: string; label: string; title: string; value: string; onClick?: (() => void) | undefined }) {
   const body = (
     <>
-      <dt className="font-hand text-[0.82rem] leading-tight font-semibold text-pen">{label}</dt>
-      <dd className="font-title text-[1.7rem] leading-tight font-black text-ink">{value}</dd>
+      <span className="flex h-8 items-center gap-1">
+        <InkIcon name={icon} size={value.length > 4 ? 22 : 27} />
+        <span className={`font-title leading-none font-black whitespace-nowrap text-ink ${value.length > 4 ? "text-[1.3rem]" : "text-[1.75rem]"}`}>{value}</span>
+      </span>
+      <span className="font-hand text-[0.85rem] leading-tight font-semibold text-pen">{label}</span>
     </>
   );
+  const box = "flex min-w-0 flex-col items-center gap-0.5 py-0.5";
   return onClick ? (
-    <button type="button" className="roll" onClick={onClick} title={`Rolar ${label.toLowerCase()}`}>
+    <button type="button" className={`roll ${box}`} onClick={onClick} title={title}>
       {body}
     </button>
   ) : (
-    <div>{body}</div>
+    <div className={box} title={title}>
+      {body}
+    </div>
   );
 }
 

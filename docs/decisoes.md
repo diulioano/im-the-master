@@ -32,6 +32,28 @@ O briefing deixou a stack em aberto. Estas decisões saíram de duas rodadas de 
 | Sem iniciativa | A primeira missão precisa | Iniciativa mínima: rolar, próximo, encerrar. Condições sem regra automática |
 | Transmitir o tamanho do mapa | Entrega quanto falta explorar | **Mantido.** A folha está na mesa e o tamanho dela é visível, como numa mesa física |
 
+## A tela é a noite de jogo
+
+Antes, tudo que não era mapa era um retângulo branco de mesmo peso. Agora cada parte da tela é um objeto que estaria em cima da mesa, e o objeto diz para que serve antes de alguém ler.
+
+| Objeto | O que é | Por quê |
+|---|---|---|
+| Escrivaninha e tapete de corte | O fundo do mapa | O tapete tem fim e régua na beira: dá escala e diz onde o mundo acaba |
+| Etiqueta escolar | Nome da mesa, mapa, sessão e trava | Texto sobre papel continua legível com o mapa aproximado por baixo |
+| Varal | O grupo; no combate, a ordem de iniciativa | A vida do grupo não aparecia em lugar nenhum. Sai de `view`, então mostra a cada um só o que ele já podia ver |
+| Lápis de cor | As cinco ferramentas do mestre | O que está em uso sai do estojo. Os nomes continuam sendo verbos |
+| Tampa da caixa | Os dados, com o d20 em destaque | É o dado de quase toda rolagem. Vantagem e desvantagem ficam encostadas nele, e com elas o botão mostra dois |
+| Caderno espiral | Ficha, grupo e diário | Capa azul para quem joga, vermelha para quem mestra: dá para saber em que papel se está |
+| Caixas de jogo | A lista de mesas | Cada mesa tem capa e cor próprias |
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| O mestre sem peça selecionada via uma folha quase vazia | Metade da tela sem uso | Planta em miniatura com as salas numeradas e quem está em cada uma. Clicar revela ou cobre, com Ctrl+Z |
+| Um campo só para dano e cura, com sinal | Quem esquece o "+" machuca em vez de curar | Botões Dano e Cura. Pelo teclado o sinal continua valendo: 7 tira, +5 devolve |
+| Resistências numa lista separada | Repetia os seis atributos | Cada atributo tem o teste em cima e a resistência embaixo |
+| Aviso novo empurra o mapa | O tabuleiro pula no meio da jogada | O enquadramento segue o formato da tela e o caderno aberto ou fechado; aviso que entra e sai não mexe nele |
+| A mesma tela no celular | Botões demais em volta de um mapa pequeno | Barra embaixo com o d20 no meio; o caderno abre por cima. Deitado, o varal só aparece no combate |
+
 ## Ataques, mira e animações
 
 As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área.

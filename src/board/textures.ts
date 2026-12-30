@@ -21,6 +21,9 @@ const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
   l: { top: "#f0702c", side: "#b8452a", tint: 0.7 },
 };
 
+/** A cor chapada do terreno, para a planta em miniatura. */
+export const terrainColor = (t: Terrain): string => COLORS[t].top;
+
 function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
   const r = rng(seed);
   const at = () => 16 + r() * (TEX - 32);

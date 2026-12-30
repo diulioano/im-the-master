@@ -35,7 +35,7 @@ export function Invite({ code }: { code: string }) {
         </div>
       </Entry>
     );
-  if (!invite) return <div className="mat h-full" aria-busy="true" />;
+  if (!invite) return <div className="desk h-full" aria-busy="true" />;
 
   const about = `${invite.master} chamou você para a mesa “${invite.table.name}”${invite.table.campaign ? `, na campanha ${invite.table.campaign}` : ""}.`;
   return (

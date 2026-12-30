@@ -1,46 +1,39 @@
-/** A régua do mestre: cinco verbos à esquerda e, ao lado, só as opções do verbo em uso. */
-import { useState, type ReactNode } from "react";
+/** O estojo do mestre: cinco lápis saindo da borda e, ao lado, só as opções do que está em uso. */
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
 import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
 import { topTexture } from "../board/textures";
-import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
+import { Btn, Cutout, InkIcon, Paper, PencilShape, Swatch } from "../ui/kit";
 import { useTable } from "./ctx";
 
 export type What = Extract<Command, { t: "peca.por" }>["what"];
 export type Placing = { what: What; name: string };
 
+/** O nome escrito no lápis é o que ele faz: "borracha" sugeriria apagar, e revelar não apaga. */
 export const VERBS = [
-  { id: "mover", name: "Mover", key: "M" },
-  { id: "terreno", name: "Terreno", key: "T" },
-  { id: "altura", name: "Altura", key: "A" },
-  { id: "revelar", name: "Revelar", key: "R" },
-  { id: "pecas", name: "Peças", key: "P" },
+  { id: "mover", name: "Mover", key: "M", color: "#ffd23f", on: "#1b2f8f" },
+  { id: "terreno", name: "Terreno", key: "T", color: "#2f7d40", on: "#fff" },
+  { id: "altura", name: "Altura", key: "A", color: "#b8501a", on: "#fff" },
+  { id: "revelar", name: "Revelar", key: "R", color: "#2456b8", on: "#fff" },
+  { id: "pecas", name: "Peças", key: "P", color: "#c0242d", on: "#fff" },
 ] as const;
 export type Verb = (typeof VERBS)[number]["id"];
 
-const TICKS = Array.from({ length: 60 }, (_, i) => i);
-
-export function Ruler({ verb, setVerb }: { verb: Verb; setVerb: (v: Verb) => void }) {
+export function Pencils({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: Verb) => void; slim: boolean; low: boolean }) {
   return (
-    <div className="sheet pointer-events-auto relative w-[74px] shrink-0 py-3 max-sm:w-[52px]" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
-      <span className="sheet-back" aria-hidden>
-        <i className="!bg-[#ffe98a]" />
-        <svg className="absolute inset-y-0 right-0 h-full w-3" preserveAspectRatio="none" viewBox="0 0 12 600">
-          {TICKS.map((i) => (
-            <line key={i} x1={i % 5 ? 7 : 2} x2="12" y1={i * 10 + 5} y2={i * 10 + 5} stroke="#1b2f8f" strokeWidth="1.2" />
-          ))}
-        </svg>
-      </span>
+    <div className={`pointer-events-auto relative -ml-3 flex shrink-0 flex-col ${low ? "gap-0.5" : "gap-1.5 pt-1"} ${slim ? "w-[70px]" : "w-[112px]"}`} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       {VERBS.map((v) => (
-        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`flex w-[62px] flex-col items-center gap-0.5 py-1.5 transition-transform max-sm:w-[42px] ${verb === v.id ? "translate-x-1 bg-paper shadow-[0_0_0_1.8px_var(--color-pen)]" : "hover:translate-x-0.5"}`}>
-          <InkIcon name={v.id} size={32} />
-          <span className="font-hand text-[0.84rem] leading-none font-semibold text-pen max-sm:sr-only">{v.name}</span>
-          <span aria-hidden className="font-hand text-[0.7rem] leading-none text-pen max-sm:hidden">
-            {v.key}
-          </span>
+        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className="pencil" style={{ "--on": v.on, ...(slim ? { marginLeft: -78, paddingLeft: 86, height: low ? 34 : 42 } : {}) } as CSSProperties}>
+          <PencilShape color={v.color} />
+          <span className={`relative flex items-baseline gap-1.5 font-hand leading-none font-bold ${slim ? "sr-only" : "pl-3.5 text-[0.98rem]"}`}>{v.name}</span>
+          {slim && (
+            <span aria-hidden className="relative rounded-full bg-paper p-[3px] shadow-[0_0_0_1.6px_var(--color-pen)]">
+              <InkIcon name={v.id} size={20} />
+            </span>
+          )}
         </button>
       ))}
     </div>

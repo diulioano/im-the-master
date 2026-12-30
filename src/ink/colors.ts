@@ -1,5 +1,8 @@
 /** Material escolar. As mesmas cores vivem em CSS no `index.css`. */
 export const C = {
+  desk: "#7b4a2d",
+  deskDark: "#5a331d",
+  deskLight: "#9a6440",
   mat: "#14645a",
   matDark: "#0d4a43",
   matLine: "#5fb3a1",

@@ -20,7 +20,7 @@ function Letters({ text, from, size }: { text: string; from: number; size: numbe
               rotate: `${TILT[(i + from) % TILT.length]}deg`,
               translate: `0 ${((i * 7 + from) % 5) - 2}px`,
               marginInline: size * 0.018,
-              filter: "drop-shadow(0 2px 1px rgb(3 40 36 / 0.45))",
+              filter: "drop-shadow(0 2px 1px rgb(40 18 6 / 0.5))",
             }}
           >
             {ch}

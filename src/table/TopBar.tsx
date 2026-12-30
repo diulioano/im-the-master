@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, Eye, Grid3x3, Lock, LockOpen, Maximize, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { Board } from "../board/board";
@@ -29,12 +29,12 @@ export function Pop({ label, children, className = "", title }: { label: ReactNo
     };
   }, [open]);
   return (
-    <div ref={box} className="relative">
-      <button type="button" className={className} aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
+    <div ref={box} className="min-w-0">
+      <button type="button" className={`max-w-full ${className}`} aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
         {label}
       </button>
       {open && (
-        <Paper seed={44} className="animate-drop-in absolute top-full left-0 z-40 mt-2 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-2rem))] overflow-y-auto p-4">
+        <Paper seed={44} className="animate-drop-in absolute top-full left-0 z-40 mt-3 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-2rem))] overflow-y-auto p-4">
           {children(() => setOpen(false))}
         </Paper>
       )}
@@ -59,151 +59,161 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
   const { table, session, map } = view;
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
-  const chalkLink = "chalk inline-flex items-center gap-1 font-hand font-semibold underline decoration-mat-line decoration-[1.5px] underline-offset-4 hover:decoration-marker";
+  const word = "flex min-w-0 items-center gap-1 text-left hover:text-red";
 
   return (
-    <div className="pointer-events-auto flex min-w-0 flex-col items-start gap-0.5">
-      <div className="flex max-w-full items-center gap-2">
-        {onLeave && (
-          <button type="button" onClick={onLeave} aria-label="Voltar para as mesas" title="Voltar para as mesas" className="chalk grid size-9 shrink-0 place-items-center hover:text-marker">
-            <ArrowLeft size={24} strokeWidth={2.8} />
-          </button>
-        )}
-        <Pop
-          title="Mesa, sessão e pessoas"
-          className="chalk flex min-w-0 items-center gap-1.5 text-left hover:text-marker"
-          label={
-            <>
-              <h1 className="max-w-[340px] truncate text-[2.1rem]">{table.name}</h1>
-              <ChevronDown size={20} strokeWidth={3} className="shrink-0" />
-            </>
-          }
-        >
-          {(close) => (
-            <div className="flex flex-col gap-4">
-              {table.campaign && <p className="font-hand font-semibold text-pen">{table.campaign}</p>}
-              {gm && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Btn small look={live ? "plain" : "main"} onClick={() => void run({ t: live ? "sessao.encerrar" : "sessao.abrir" }).then(close)}>
-                    {live ? `Encerrar a sessão ${session.number}` : `Abrir a sessão ${(session?.number ?? 0) + 1}`}
-                  </Btn>
-                  {onInvite && (
-                    <Btn small onClick={() => (close(), onInvite())}>
-                      <UserPlus size={16} strokeWidth={2.6} /> Convidar
-                    </Btn>
-                  )}
-                </div>
-              )}
-              <ul>
-                {table.members.map((m) => (
-                  <li key={m.userId} className="flex items-center gap-2 border-b border-grid py-1.5">
-                    <i aria-hidden className={`size-2.5 rounded-full border-[1.6px] border-pen ${online.includes(m.userId) ? "bg-[#3f9b52]" : ""}`} />
-                    <span className="min-w-0 flex-1 truncate">
-                      <strong>{m.name}</strong>
-                      <span className="text-sm text-graphite">
-                        {m.role === "mestre" ? ", mestre" : ""}
-                        {online.includes(m.userId) ? "" : " (fora agora)"}
-                      </span>
-                    </span>
-                    {gm && m.role === "jogador" && (
-                      <button type="button" className="link text-sm" onClick={() => (close(), writeTo(m.userId))}>
-                        Bilhete
-                      </button>
-                    )}
-                    {gm && kick && m.role === "jogador" && (
-                      <button type="button" className="link text-sm" onClick={() => void kick(m.userId).then((e) => say(e ?? `${m.name} saiu da mesa. A ficha ficou com você.`))}>
-                        Tirar
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="size-4 accent-pen" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
-                Animações neste aparelho
-              </label>
-              <div className="-mt-2 flex flex-wrap items-center gap-x-3">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" className="size-4 accent-pen" checked={volume > 0} onChange={(e) => (setSound(e.target.checked), setTimeout(() => play("vez"), 120))} />
-                  Sons neste aparelho
-                </label>
-                {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
-              </div>
-              <p className="text-xs leading-snug text-graphite">{SRD_ATTRIBUTION}</p>
-            </div>
+    <div className="pointer-events-auto flex min-w-0 flex-col items-start gap-2 max-sm:flex-1">
+      <div className="tag z-10 w-[264px] max-w-full max-sm:w-full">
+        <div className="tag-line items-center px-2">
+          {onLeave && (
+            <button type="button" onClick={onLeave} aria-label="Voltar para as mesas" title="Voltar para as mesas" className="-ml-1.5 grid size-8 shrink-0 place-items-center text-pen hover:text-red">
+              <ArrowLeft size={20} strokeWidth={2.8} />
+            </button>
           )}
-        </Pop>
-      </div>
-      <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.95rem] ${onLeave ? "pl-11" : ""}`}>
-        <span className="chalk font-hand">{live ? `Sessão ${session.number}` : session ? `Sessão ${session.number} encerrada` : "Sessão ainda não aberta"}</span>
-        {gm && (
           <Pop
-            title="Trocar, criar e ajustar mapas"
-            className={chalkLink}
+            title="Mesa, sessão e pessoas"
+            className={`${word} text-pen`}
             label={
               <>
-                {map ? map.name : "Criar um mapa"} <ChevronDown size={15} strokeWidth={3} />
+                <h1 className="truncate text-[1.7rem] leading-[1.25]">{table.name}</h1>
+                <ChevronDown size={17} strokeWidth={3} className="shrink-0" />
               </>
             }
           >
             {(close) => (
-              <div>
+              <div className="flex flex-col gap-4">
+                {table.campaign && <p className="font-hand font-semibold text-pen">{table.campaign}</p>}
+                {gm && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Btn small look={live ? "plain" : "main"} onClick={() => void run({ t: live ? "sessao.encerrar" : "sessao.abrir" }).then(close)}>
+                      {live ? `Encerrar a sessão ${session.number}` : `Abrir a sessão ${(session?.number ?? 0) + 1}`}
+                    </Btn>
+                    {onInvite && (
+                      <Btn small onClick={() => (close(), onInvite())}>
+                        <UserPlus size={16} strokeWidth={2.6} /> Convidar
+                      </Btn>
+                    )}
+                  </div>
+                )}
                 <ul>
-                  {view.maps.map((m) => (
-                    <li key={m.id} className="flex items-center gap-2 border-b border-grid py-1.5">
-                      <button type="button" className={`roll min-w-0 flex-1 truncate px-1 text-left ${m.id === map?.id ? "font-semibold text-pen" : ""}`} onClick={() => (lookAt(m.active ? null : m.id), close())}>
-                        {m.name}
-                      </button>
-                      {m.active ? (
-                        <span className="marked px-1 font-hand text-sm font-semibold text-pen">na mesa</span>
-                      ) : (
-                        <Btn small onClick={() => void run({ t: "mapa.abrir", mapId: m.id }).then((ok) => ok && (lookAt(null), close()))}>
-                          Pôr na mesa
-                        </Btn>
+                  {table.members.map((m) => (
+                    <li key={m.userId} className="flex items-center gap-2 border-b border-grid py-1.5">
+                      <i aria-hidden className={`size-2.5 rounded-full border-[1.6px] border-pen ${online.includes(m.userId) ? "bg-[#3f9b52]" : ""}`} />
+                      <span className="min-w-0 flex-1 truncate">
+                        <strong>{m.name}</strong>
+                        <span className="text-sm text-graphite">
+                          {m.role === "mestre" ? ", mestre" : ""}
+                          {online.includes(m.userId) ? "" : " (fora agora)"}
+                        </span>
+                      </span>
+                      {gm && m.role === "jogador" && (
+                        <button type="button" className="link text-sm" onClick={() => (close(), writeTo(m.userId))}>
+                          Bilhete
+                        </button>
+                      )}
+                      {gm && kick && m.role === "jogador" && (
+                        <button type="button" className="link text-sm" onClick={() => void kick(m.userId).then((e) => say(e ?? `${m.name} saiu da mesa. A ficha ficou com você.`))}>
+                          Tirar
+                        </button>
                       )}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-sm text-graphite">Clique no nome para preparar o mapa sem ninguém ver.</p>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Btn small onClick={() => (close(), setMaking(true))}>
-                    Folha nova
-                  </Btn>
-                  {map && (
-                    <button type="button" className="link text-sm" onClick={() => (close(), setSizing(true))}>
-                      Nome e tamanho
-                    </button>
-                  )}
-                  {map && (
-                    <button type="button" className="link text-sm" onClick={() => (close(), setDoomed({ id: map.id, name: map.name }))}>
-                      Apagar este
-                    </button>
-                  )}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-pen" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
+                  Animações neste aparelho
+                </label>
+                <div className="-mt-2 flex flex-wrap items-center gap-x-3">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-pen" checked={volume > 0} onChange={(e) => (setSound(e.target.checked), setTimeout(() => play("vez"), 120))} />
+                    Sons neste aparelho
+                  </label>
+                  {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                <p className="text-xs leading-snug text-graphite">{SRD_ATTRIBUTION}</p>
               </div>
             )}
           </Pop>
-        )}
-        {gm && map && here && !here.active && (
-          <span className="bg-marker px-2 font-hand font-semibold text-pen">
-            Só você está vendo este mapa.{" "}
-            <button type="button" className="underline underline-offset-2" onClick={() => lookAt(null)}>
-              Voltar para a mesa
+        </div>
+        <div className="flex min-h-7 items-center gap-2 px-2 font-hand text-[0.95rem] font-semibold">
+          {gm ? (
+            <Pop
+              title="Trocar, criar e ajustar mapas"
+              className={word}
+              label={
+                <>
+                  <span className="truncate">{map ? map.name : "Criar um mapa"}</span> <ChevronDown size={14} strokeWidth={3} className="shrink-0 text-pen" />
+                </>
+              }
+            >
+              {(close) => (
+                <div>
+                  <ul>
+                    {view.maps.map((m) => (
+                      <li key={m.id} className="flex items-center gap-2 border-b border-grid py-1.5">
+                        <button type="button" className={`roll min-w-0 flex-1 truncate px-1 text-left font-body font-normal ${m.id === map?.id ? "!font-semibold text-pen" : ""}`} onClick={() => (lookAt(m.active ? null : m.id), close())}>
+                          {m.name}
+                        </button>
+                        {m.active ? (
+                          <span className="marked px-1 text-sm text-pen">na mesa</span>
+                        ) : (
+                          <Btn small onClick={() => void run({ t: "mapa.abrir", mapId: m.id }).then((ok) => ok && (lookAt(null), close()))}>
+                            Pôr na mesa
+                          </Btn>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 font-body text-sm font-normal text-graphite">Clique no nome para preparar o mapa sem ninguém ver.</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Btn small onClick={() => (close(), setMaking(true))}>
+                      Folha nova
+                    </Btn>
+                    {map && (
+                      <button type="button" className="link text-sm" onClick={() => (close(), setSizing(true))}>
+                        Nome e tamanho
+                      </button>
+                    )}
+                    {map && (
+                      <button type="button" className="link text-sm" onClick={() => (close(), setDoomed({ id: map.id, name: map.name }))}>
+                        Apagar este
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </Pop>
+          ) : (
+            table.campaign && <span className="truncate">{table.campaign}</span>
+          )}
+          <span className="ml-auto shrink-0 text-sm font-normal text-graphite">{live ? `sessão ${session.number}` : session ? "encerrada" : "sem sessão"}</span>
+          {gm && (
+            <button
+              type="button"
+              className={`-mr-1 grid size-7 shrink-0 place-items-center rounded-[3px] ${table.locked ? "bg-marker text-red" : "text-pen hover:bg-marker"}`}
+              aria-pressed={table.locked}
+              aria-label="Travar o movimento dos jogadores"
+              title={table.locked ? "Movimento travado: só você move as peças. Clique para soltar." : "Travar o movimento dos jogadores enquanto você narra"}
+              onClick={() => void run({ t: "mesa.editar", locked: !table.locked })}
+            >
+              {table.locked ? <Lock size={16} strokeWidth={2.8} /> : <LockOpen size={16} strokeWidth={2.4} />}
             </button>
-          </span>
-        )}
-        {gm && (
-          <button type="button" className={chalkLink} aria-pressed={table.locked} title="Segura as peças dos jogadores enquanto você narra" onClick={() => void run({ t: "mesa.editar", locked: !table.locked })}>
-            {table.locked ? <Lock size={15} strokeWidth={2.8} className="text-marker" /> : <LockOpen size={15} strokeWidth={2.6} />}
-            {table.locked ? "Movimento travado" : "Travar movimento"}
-          </button>
-        )}
-        {!gm && table.locked && view.you.role !== "mestre" && (
-          <span className="flex items-center gap-1 bg-marker px-2 font-hand font-semibold text-pen">
-            <Lock size={14} strokeWidth={2.8} /> movimento travado
-          </span>
-        )}
+          )}
+        </div>
       </div>
+      {gm && map && here && !here.active && (
+        <span className="bg-marker px-2 py-0.5 font-hand font-semibold text-pen">
+          Só você está vendo este mapa.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => lookAt(null)}>
+            Voltar para a mesa
+          </button>
+        </span>
+      )}
+      {table.locked && (gm || view.you.role !== "mestre") && (
+        <span className="flex items-center gap-1 bg-marker px-2 py-0.5 font-hand font-semibold text-pen">
+          <Lock size={14} strokeWidth={2.8} /> movimento travado
+        </span>
+      )}
       <MapForm key={making ? "a" : "b"} open={making} onClose={() => setMaking(false)} />
       {map && <MapForm key={`${map.id}${sizing}`} open={sizing} onClose={() => setSizing(false)} current={map} />}
       <Dialog open={doomed !== null} onClose={() => setDoomed(null)} title={`Apagar “${doomed?.name ?? ""}”?`}>
@@ -273,32 +283,40 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
   );
 }
 
-/** Câmera: 2D ou perspectiva, girar e enquadrar. */
-type ViewToolsProps = { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void };
-export function ViewTools({ board, flat, setFlat, peek, setPeek, pointing, setPointing }: ViewToolsProps) {
+/** O que é da mesa, não da câmera: espiar como jogador e apontar um lugar. */
+type ActionsProps = { peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
+export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
   return (
-    <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
+    <>
       {setPeek && (
         <Btn small aria-pressed={peek} onClick={() => setPeek(!peek)} title="Ver a mesa como um jogador vê. Segure V para uma espiada.">
-          <Eye size={17} strokeWidth={2.5} /> <span className="max-[1180px]:sr-only">Ver como jogador</span>
+          <Eye size={17} strokeWidth={2.5} /> <span className={roomy ? "" : "sr-only"}>Ver como jogador</span>
         </Btn>
       )}
-      <Btn small aria-pressed={pointing} onClick={() => setPointing(!pointing)} title="Mostrar um lugar do mapa para todo mundo. Também dá para segurar o clique no lugar, ou apertar O.">
-        <Pointer size={17} strokeWidth={2.5} /> <span className="max-[1180px]:sr-only">Olha aqui</span>
-      </Btn>
-      <Btn small onClick={() => setFlat(!flat)} title="Trocar a vista (C)">
-        {flat ? <Box size={17} strokeWidth={2.4} /> : <Grid3x3 size={17} strokeWidth={2.4} />}
-        <span className="max-[1180px]:sr-only">{flat ? "Ver em pé" : "Ver de cima"}</span>
-      </Btn>
-      <Btn small icon className="max-sm:hidden" onClick={() => board()?.rotate(-1)} title="Girar (Q)" aria-label="Girar para a esquerda">
-        <RotateCcw size={17} strokeWidth={2.6} />
-      </Btn>
-      <Btn small icon onClick={() => board()?.rotate(1)} title="Girar (E)" aria-label="Girar para a direita">
-        <RotateCw size={17} strokeWidth={2.6} />
-      </Btn>
-      <Btn small icon onClick={() => board()?.fit()} title="Enquadrar o mapa (F)" aria-label="Enquadrar o mapa">
-        <Maximize size={17} strokeWidth={2.6} />
-      </Btn>
+      {!slim && (
+        <Btn small aria-pressed={pointing} onClick={() => setPointing(!pointing)} title="Mostrar um lugar do mapa para todo mundo. Também dá para segurar o clique no lugar, ou apertar O.">
+          <Pointer size={17} strokeWidth={2.5} /> <span className={roomy ? "" : "sr-only"}>Olha aqui</span>
+        </Btn>
+      )}
+    </>
+  );
+}
+
+/** A câmera numa tira só, no canto do mapa. */
+export function Camera({ board, flat, setFlat, slim }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean }) {
+  const item = (label: string, title: string, icon: ReactNode, onClick: () => void) => (
+    <button key={label} type="button" className="strip-btn" aria-label={label} title={title} onClick={onClick}>
+      {icon}
+    </button>
+  );
+  return (
+    <div className="strip pointer-events-auto flex shrink-0 flex-col overflow-hidden" role="toolbar" aria-label="Câmera" aria-orientation="vertical">
+      {item(flat ? "Ver em pé" : "Ver de cima", `${flat ? "Ver em pé" : "Ver de cima"} (C)`, flat ? <Box size={19} strokeWidth={2.3} /> : <Grid3x3 size={19} strokeWidth={2.3} />, () => setFlat(!flat))}
+      {!slim && item("Girar para a esquerda", "Girar (Q)", <RotateCcw size={18} strokeWidth={2.5} />, () => board()?.rotate(-1))}
+      {item("Girar para a direita", "Girar (E)", <RotateCw size={18} strokeWidth={2.5} />, () => board()?.rotate(1))}
+      {!slim && item("Aproximar", "Aproximar (+)", <Plus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1.25))}
+      {!slim && item("Afastar", "Afastar (−)", <Minus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1 / 1.25))}
+      {item("Enquadrar o mapa", "Enquadrar o mapa (F)", <Maximize size={18} strokeWidth={2.5} />, () => board()?.fit())}
     </div>
   );
 }
