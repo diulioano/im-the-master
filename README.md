@@ -20,17 +20,22 @@ pnpm install
 pnpm dev:cf          # http://localhost:8787, com banco local
 ```
 
-Sem a chave do Resend, o servidor local mostra o link de entrada na própria tela. Fora de `localhost` ele recusa o login em vez de mostrar o link.
+O servidor local mostra o link de entrada na própria tela e não envia e-mail. Fora de `localhost` o link só vai por e-mail.
 
 Para mexer na tela com recarga automática, deixe `pnpm dev:worker` num terminal e `pnpm dev` em outro.
 
 ## Colocar no ar
 
-1. `pnpm wrangler d1 create im-the-master-db` e copie o id para `database_id` em `wrangler.jsonc` (hoje está zerado).
-2. `pnpm db:migrate:remote`
-3. `pnpm wrangler secret put RESEND_API_KEY`
-4. `pnpm wrangler secret put EMAIL_FROM`, com um remetente de domínio verificado no Resend. Exemplo: `I'm the Master <entrar@seu-dominio>`
-5. `pnpm run deploy`
+O site fica em [mesa.diuliano.com](https://mesa.diuliano.com). Todo merge na `main` publica sozinho (`.github/workflows/deploy.yml`): roda os testes, cria o banco se for a primeira vez, aplica as migrações e envia para o Cloudflare.
+
+Só é preciso uma chave, uma vez:
+
+1. No Cloudflare, em **My Profile > API Tokens > Create Token**, use o modelo **Edit Cloudflare Workers** e acrescente a permissão **Account > D1 > Edit**. Em **Zone Resources**, inclua `diuliano.com`.
+2. No GitHub, em **Settings > Secrets and variables > Actions** deste repositório, crie o segredo `CLOUDFLARE_API_TOKEN` com essa chave.
+
+Se a primeira publicação aconteceu antes de a chave existir, rode de novo em **Actions > Deploy > Run workflow**.
+
+O link de entrada sai pelo e-mail do próprio Cloudflare, com o remetente `entrar@bet.diuliano.com`, que já está verificado na conta. Para usar outro endereço, troque `EMAIL_FROM` e `allowed_sender_addresses` em `wrangler.jsonc`. Para enviar pelo Resend, cadastre a chave com `pnpm wrangler secret put RESEND_API_KEY`: ela passa a ter preferência.
 
 ## Testes
 

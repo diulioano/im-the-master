@@ -24,7 +24,7 @@ export const StartLoginSchema = z.object({ email: EmailSchema, next: NextSchema.
 export const VerifyLoginSchema = z.object({ token: z.string().min(20).max(100) });
 
 export type UserDTO = { id: string; email: string; name: string | null };
-export type StartLoginDTO = { email: string; resendAt: number; expiresAt: number; /** Só no servidor local, sem Resend. */ devLink?: string };
+export type StartLoginDTO = { email: string; resendAt: number; expiresAt: number; /** Só no servidor local. */ devLink?: string };
 export type SessionDTO = { user: UserDTO; next?: string };
 export type TableDTO = { id: string; name: string; campaign: string; role: "mestre" | "jogador"; master: string; players: number; updatedAt: number };
 export type InviteDTO = { code: string; table: { name: string; campaign: string }; master: string; tableId?: string };

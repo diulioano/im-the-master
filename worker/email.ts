@@ -1,8 +1,16 @@
 export type EmailMessage = { to: string; subject: string; html: string; text: string };
 export type EmailSender = (message: EmailMessage) => Promise<void>;
 
+const NAME = "I'm the Master";
+
+/** O e-mail do próprio Cloudflare: usa o domínio que a conta já tem verificado, sem outra chave. */
+export function cloudflareSender(binding: Pick<SendEmail, "send">, address: string): EmailSender {
+  return async (m) => void (await binding.send({ from: { email: address, name: NAME }, ...m }));
+}
+
 /** https://resend.com/docs/api-reference/emails/send-email */
-export function resendSender(apiKey: string, from: string, fetchFn: typeof fetch = fetch): EmailSender {
+export function resendSender(apiKey: string, address: string, fetchFn: typeof fetch = fetch): EmailSender {
+  const from = `${NAME} <${address}>`;
   return async (m) => {
     const res = await fetchFn("https://api.resend.com/emails", {
       method: "POST",

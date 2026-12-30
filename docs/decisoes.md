@@ -79,4 +79,6 @@ Os sons são sintetizados em `src/ui/sound.ts`, sem arquivo para baixar.
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.
 
+O briefing cita o Resend. Como no No Bet No Life, ele é usado se houver chave; sem ela, o envio é do próprio Cloudflare, que já tem o domínio verificado.
+
 Abrir o link não entra direto: a página pede um clique. Antivírus de e-mail abrem links sozinhos e queimariam o uso único.

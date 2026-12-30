@@ -3,6 +3,7 @@
 	"name": "im-the-master",
 	"main": "./worker/index.ts",
 	"compatibility_date": "2025-10-01",
+	"routes": [{ "pattern": "mesa.diuliano.com", "custom_domain": true }],
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
@@ -13,11 +14,14 @@
 		"bindings": [{ "name": "TABLE", "class_name": "TableRoom" }]
 	},
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["TableRoom"] }],
+	// Mesmo remetente do No Bet No Life, que já está verificado nesta conta. Para trocar, mude nos dois lugares.
+	"vars": { "EMAIL_FROM": "entrar@bet.diuliano.com" },
+	"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["entrar@bet.diuliano.com"] }],
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "im-the-master-db",
-			// Troque pelo id que `wrangler d1 create im-the-master-db` devolver.
+			// O deploy automático cria o banco e troca este id na hora. Ver scripts/banco.sh.
 			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "./migrations"
 		}
