@@ -21,6 +21,13 @@ const fail = (error: string): ImportResult => ({ ok: false, error });
 
 export const plain = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const key = (s: string): string => plain(s).replace(/[^a-z0-9]/g, "");
+/**
+ * Todo texto entra por aqui: espaço repetido vira um só. As buscas daqui para baixo
+ * contam com isso e usam repetição limitada; com `\s*` solto, um arquivo torto (ou
+ * feito de propósito) prendia o navegador por minutos.
+ */
+const tidy = (s: string): string =>
+  s.slice(0, 60_000).replace(/[^\S\n]+/g, (x) => (x.includes("\t") ? "\t" : " ")).replace(/\n[ \t]?(?:\n[ \t]?)+/g, "\n\n").trim();
 
 /** A primeira que casar vale: do nome mais específico para o mais solto. */
 type Words<T> = readonly (readonly [RegExp, T])[];
@@ -183,7 +190,7 @@ const list = (items: string[]): string => (items.length < 2 ? (items[0] ?? "") :
  * na ficha oficial. O par se explica sozinho: 16 e +3, em qualquer ordem.
  */
 function abilityFrom(texts: string[]): { score?: number; mod?: number } {
-  const found = texts.flatMap((t) => [...t.matchAll(/([+\-−–])?\s*(\d+)/g)].map((m) => ({ sign: Boolean(m[1]), n: (m[1] && m[1] !== "+" ? -1 : 1) * Number(m[2]) })));
+  const found = texts.flatMap((t) => [...t.slice(0, 40).matchAll(/([+\-−–])? ?(\d{1,4})/g)].map((m) => ({ sign: Boolean(m[1]), n: (m[1] && m[1] !== "+" ? -1 : 1) * Number(m[2]) })));
   const free = found.filter((f) => !f.sign && f.n >= 1 && f.n <= 30).map((f) => f.n);
   const pair = free.find((a) => found.some((b) => b.n !== a && b.n === modOf(a)));
   if (pair !== undefined) return { score: pair };
@@ -199,7 +206,7 @@ function classFrom(text: string): { cls?: ClassId; level?: number; subclass?: st
   let subclass: string | undefined;
   let unknown = "";
   let total = 0;
-  for (const raw of text.split(/[/,;&\n]|\s+e\s+/)) {
+  for (const raw of text.split(/[/,;&\n]| e /)) {
     const part = plain(raw);
     if (!part) continue;
     const cls = find(CLASS_WORDS, part);
@@ -222,6 +229,8 @@ function assemble(l: Loose, color: Character["color"]): ImportResult {
   const read: string[] = [];
   const check: string[] = [];
   const own: [string, string][] = [];
+  // Nome, raça e classe aparecem nos avisos: um campo trocado não pode virar um parágrafo.
+  for (const k of ["name", "race", "cls", "subclass", "background"] as const) if (l[k]) l[k] = l[k].slice(0, 120);
 
   const kls = classFrom(l.cls ?? "");
   const race = l.race ? find(RACE_WORDS, plain(l.race)) : undefined;
@@ -381,7 +390,7 @@ function assemble(l: Loose, color: Character["color"]): ImportResult {
 
   const seen = new Set<string>();
   const notes = [...own, ...l.notes]
-    .map(([title, text]) => `${title}: ${text.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()}`)
+    .map(([title, text]) => `${title}: ${tidy(text).replace(/[ \t]\n/g, "\n")}`)
     .filter((t) => !/: ?$/.test(t) && !seen.has(t) && seen.add(t))
     .join("\n\n");
   if (l.notes.some(([, t]) => t.trim())) read.push("anotações");
@@ -465,13 +474,13 @@ function readFields(fields: SheetField[], from: string): Loose {
       if (f.value) ticked.add(k);
       continue;
     }
-    const v = f.value.trim();
+    const v = tidy(f.value);
     if (!v || /^[-–—]+$/.test(v)) continue;
     // O D&D Beyond repete os nomes das magias em cada página: aqui vale a ordem, não o nome.
-    const head = /^spellheader\d+$/.test(k) && /=+\s*(\w+)/.exec(v)?.[1];
-    if (head) circle = SPELL_LEVEL[head.toLowerCase()] ?? `${parseInt(head, 10)}º círculo`;
+    const head = /^spellheader\d+$/.test(k) && /= ?(\w+)/.exec(v)?.[1];
+    if (head) circle = SPELL_LEVEL[head.toLowerCase()] ?? `${Number.parseInt(head, 10)}º círculo`;
     else if (/^spellname\d+$/.test(k) || /^spells\d{3,}$/.test(k)) {
-      const name = v.replace(/\s*(\[R\]|<C>)/g, "").trim();
+      const name = v.replace(/ ?(\[R\]|<C>)/g, "").trim();
       const have = spells.get(circle) ?? [];
       // "spell" é o exemplo que vem escrito em alguns formulários.
       if (!/^spell$/i.test(name) && !have.includes(name)) spells.set(circle, [...have, name]);
@@ -494,7 +503,7 @@ function readFields(fields: SheetField[], from: string): Loose {
   put("maxHp", numberIn(get("maxHp")));
   const hp = get("hp");
   // "28/31" ou "28 de 31".
-  const both = hp && /(\d+)\s*(?:\/|de|of)\s*(\d+)/.exec(hp);
+  const both = hp && /(\d{1,4}) ?(?:\/|de|of) ?(\d{1,4})/.exec(hp);
   if (both) (l.hp = Number(both[1])), (l.maxHp ??= Number(both[2]));
   else put("hp", numberIn(hp));
 
@@ -513,7 +522,7 @@ function readFields(fields: SheetField[], from: string): Loose {
     else if (names.some((w) => ticked.has(`${w}prof`))) l.marks[s] = "x";
   }
   for (const w of (get("skills") ?? "").split(/[,;\n]| e /)) {
-    const s = skillOf(w.replace(/[(+\-−–\d].*$/, ""));
+    const s = skillOf(w.split(/[(+\-−–\d]/)[0]!);
     if (s) l.marks[s] ??= /especiali|expert/i.test(w) ? 2 : "x", (l.totals[s] ??= numberIn(w));
     if (s && l.totals[s] === undefined) delete l.totals[s];
   }
@@ -529,9 +538,9 @@ function readFields(fields: SheetField[], from: string): Loose {
     if (name) l.weapons.push({ name, ...(hit === undefined ? {} : { hit }), ...(damage ? { damage } : {}) });
   }
   for (const w of (get("weapons") ?? "").split(/[,;\n]| e /)) {
-    const name = w.replace(/[(:]?\s*[+−–]\s*\d.*$|\(.*$/, "").trim();
-    const hit = /(?:^|\s)([+−–-]\s*\d+)(?!\s*d)/.exec(w)?.[1]?.replace(/\s/g, "");
-    const damage = /\d+d\d+(?:\s*[+−–-]\s*\d+)?/.exec(w)?.[0];
+    const name = w.split(/[(:]? ?[+−–] ?\d|\(/)[0]!.trim();
+    const hit = /(?:^|\s)([+−–-] ?\d{1,3})(?!\d| ?d)/.exec(w)?.[1]?.replace(/\s/g, "");
+    const damage = /\d{1,3}d\d{1,3}(?: ?[+−–-] ?\d{1,3})?/.exec(w)?.[0];
     if (name) l.weapons.push({ name, ...(hit ? { hit: numberIn(hit)! } : {}), ...(damage ? { damage } : {}) });
   }
 
@@ -541,7 +550,7 @@ function readFields(fields: SheetField[], from: string): Loose {
     const n = text.get(`eqqty${i}`);
     if (name) bag.push(n && n !== "1" ? `${name} (${n})` : name);
   }
-  bag.push(...(get("gear") ?? "").split(/[,;\n]/).map((x) => x.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean));
+  bag.push(...(get("gear") ?? "").split(/[,;\n]/).map((x) => x.trim().replace(/^[-•*]/, "").trim()).filter(Boolean));
   const worn = (get("armor") ?? "").split(/[,;\n+]| e /).map((x) => x.trim()).filter(Boolean);
   l.gear = [...worn, ...bag];
 
@@ -555,18 +564,18 @@ function readFields(fields: SheetField[], from: string): Loose {
   let traits = "";
   for (let i = 1; text.has(`featurestraits${i}`); i++) traits += `${text.get(`featurestraits${i}`)!}\n`;
   if (traits) {
-    const lines = traits.split("\n").map((x) => x.replace(/•.*$/, "").trim()).filter(Boolean);
+    const lines = traits.split("\n").map((x) => x.split("•")[0]!.trim()).filter(Boolean);
     const at = lines.findIndex((x) => /^\*.*(subclass|primal path|bard college|divine domain|druid circle|martial archetype|monastic tradition|sacred oath|ranger archetype|roguish archetype|sorcerous origin|otherworldly patron|arcane tradition)/i.test(x));
-    const pick = at < 0 ? undefined : (/\|\s*(.+)$/.exec(lines[at]!)?.[1] ?? lines.slice(at + 1, at + 4).find((x) => x.startsWith("|"))?.slice(1));
+    const pick = at < 0 ? undefined : lines.slice(at, at + 4).find((x, i) => (i ? x.startsWith("|") : x.includes("|")))?.split("|")[1];
     if (pick) l.subclass ??= pick.trim();
     const from = lines.findIndex((x) => /^=+\s*feats/i.test(x));
     const feats = from < 0 ? [] : lines.slice(from + 1).slice(0, (lines.slice(from + 1).findIndex((x) => x.startsWith("===")) + 1 || Infinity) - 1);
-    const names = feats.filter((x) => x.startsWith("*")).map((x) => x.replace(/^\*\s*/, "").trim());
+    const names = feats.filter((x) => x.startsWith("*")).map((x) => x.slice(1).trim());
     if (names.length) l.notes.push(["Talentos", names.join(", ")]);
   }
   for (const [title, labels] of NOTES) {
     const v = [...new Set(labels.map((x) => text.get(x)).filter((x) => x !== undefined))].join("\n");
-    if (v) l.notes.push([title, v.replace(/===\s*(.+?)\s*===\s*/g, "$1: ")]);
+    if (v) l.notes.push([title, v.replace(/===([^=\n]{1,80})===\s*/g, (_, t: string) => `${t.trim()}: `)]);
   }
   return l;
 }
@@ -582,17 +591,18 @@ const ALL_LABELS = new Set<string>([...Object.values(LABELS).flat(), ...NOTES.fl
 
 /** "Classe: Guerreiro 3" vira campo; o que não tem rótulo é procurado no texto inteiro. */
 export function fromText(raw: string, color: Character["color"], from = "texto colado"): ImportResult {
-  const text = raw.replace(/\r/g, "").slice(0, 60_000);
-  if (!text.trim()) return fail("Cole o texto da ficha primeiro.");
-  if (/^\s*\{/.test(text)) return fromJson(text, color);
+  const text = tidy(raw);
+  if (!text) return fail("Cole o texto da ficha primeiro.");
+  if (text.startsWith("{")) return fromJson(raw, color);
 
   const fields: SheetField[] = [];
   const loners: string[] = [];
   let open: { name: string; value: string } | null = null;
   for (const line of text.split("\n")) {
-    const m = /^\s*[-•*#]*\s*([^:=\t\d]{1,40}?)\s*(?::|=|\t)\s*(.*)$/.exec(line);
-    if (m && ALL_LABELS.has(key(m[1]!))) {
-      open = { name: m[1]!, value: m[2]! };
+    const said = line.replace(/^[-•*#\s]+/, "");
+    const at = said.search(/[:=\t]/);
+    if (at > 0 && at <= 41 && ALL_LABELS.has(key(said.slice(0, at)))) {
+      open = { name: said.slice(0, at), value: said.slice(at + 1).trim() };
       fields.push(open);
     } else if (!line.trim()) open = null;
     else if (ALL_LABELS.has(key(line)) && key(line).length > 3) {
@@ -609,18 +619,18 @@ export function fromText(raw: string, color: Character["color"], from = "texto c
   for (const a of ABILITIES) {
     if (l.scores[a] !== undefined) continue;
     // "FOR 16 (+3)", "Força: 16". Só número logo depois: "for" e "con" também são palavras.
-    const m = new RegExp(`(?:^|[^a-z])(?:${ABILITY_WORDS[a].join("|")})\\s*[:=–-]?\\s*(\\d{1,2})(?!\\d|\\s*d\\d)`).exec(flat);
+    const m = new RegExp(`(?:^|[^a-z])(?:${ABILITY_WORDS[a].join("|")}) ?[:=–-]? ?(\\d{1,2})(?!\\d| ?d\\d)`).exec(flat);
     if (m) loneScores[a] = clamp(Number(m[1]), 1, 30);
   }
   // Um só no meio do texto é frase ("for 1 ou 2 dias"); atributo anda em bando.
   if (Object.keys(loneScores).length + Object.keys(l.scores).length >= 3) Object.assign(l.scores, loneScores);
   // Tabela: os seis nomes numa linha, os seis números na outra.
-  const table = /(?:for|str)\W+(?:des|dex)\W+con\W+int\W+(?:sab|wis)\W+(?:car|cha)\W+((?:\d{1,2}(?:\s*\([^)]*\))?\s*[|,/]?\s*){6})/.exec(flat);
-  if (table) table[1]!.replace(/\([^)]*\)/g, " ").match(/\d{1,2}/g)!.slice(0, 6).forEach((n, i) => (l.scores[ABILITIES[i]!] = clamp(Number(n), 1, 30)));
+  const table = /(?:for|str)\W{1,5}(?:des|dex)\W{1,5}con\W{1,5}int\W{1,5}(?:sab|wis)\W{1,5}(?:car|cha)\W{1,5}((?:\d{1,2}(?: ?\([^)]{0,8}\))?(?: ?[|,/])? ?){6})/.exec(flat);
+  if (table) table[1]!.replace(/\([^)]{0,8}\)/g, " ").match(/\d{1,2}/g)!.slice(0, 6).forEach((n, i) => (l.scores[ABILITIES[i]!] = clamp(Number(n), 1, 30)));
 
   for (const s of SKILL_IDS) {
     if (l.totals[s] !== undefined || l.marks[s]) continue;
-    const m = new RegExp(`(?:${SKILL_WORDS[s].filter((w) => w.length > 5).join("|")})\\s*[:(]?\\s*([+−–-]\\s*\\d+)`).exec(flat);
+    const m = new RegExp(`(?:${SKILL_WORDS[s].filter((w) => w.length > 5).join("|")}) ?[:(]? ?([+−–-] ?\\d{1,3})`).exec(flat);
     if (m) l.totals[s] = numberIn(m[1]!.replace(/\s/g, ""))!;
   }
 
@@ -629,17 +639,19 @@ export function fromText(raw: string, color: Character["color"], from = "texto c
   if (!l.cls) {
     const said = CLASS_WORDS.map(([re]) => re.exec(plain(short))?.[0]).find(Boolean);
     // "Tabaxi Artífice 3": o site não tem, mas diz o que leu em vez de fingir que não viu.
-    const line = loners.slice(1, 3).find((x) => /^[^\d:]{3,40}\s\d{1,2}$/.test(x) && !ALL_LABELS.has(key(x.replace(/\d+$/, ""))));
+    const line = loners.slice(1, 3).find((x) => /^[^\d:]{3,40}\s\d{1,2}$/.test(x) && !ALL_LABELS.has(key(x.replace(/\d{1,2}$/, ""))));
     if (said ?? line) l.cls = said ?? line!;
   }
   if (l.cls && l.level === undefined && !/\d/.test(l.cls)) {
-    const m = /(?:nivel|level|lvl|nv)\.?\s*:?\s*(\d{1,2})|(\d{1,2})\s*(?:º|o|°)?\s*nivel/.exec(flat) ?? new RegExp(`${plain(l.cls).split(" ")[0]!}\\s+(\\d{1,2})(?!\\d)`).exec(flat);
+    // Só letras: o que a pessoa escreveu não pode entrar cru numa expressão.
+    const word = /[a-z]{3,30}/.exec(plain(l.cls))?.[0];
+    const m = /(?:nivel|level|lvl|nv)\.? ?:? ?(\d{1,2})|(\d{1,2}) ?[ºo°]? ?nivel/.exec(flat) ?? (word ? new RegExp(`${word} (\\d{1,2})(?!\\d)`).exec(flat) : null);
     if (m) l.level = Number(m[1] ?? m[2]);
   }
-  if (l.ac === undefined) l.ac = numberIn(/(?:^|[^a-z])(?:ca|ac)\s*[:=]?\s*(\d{1,2})(?!\d)/.exec(flat)?.[1]);
+  if (l.ac === undefined) l.ac = numberIn(/(?:^|[^a-z])(?:ca|ac) ?[:=]? ?(\d{1,2})(?!\d)/.exec(flat)?.[1]);
   if (l.ac === undefined) delete l.ac;
   if (l.maxHp === undefined && l.hp === undefined) {
-    const m = /(?:^|[^a-z])(?:pv|hp)\s*[:=]?\s*(\d{1,3})(?:\s*\/\s*(\d{1,3}))?/.exec(flat);
+    const m = /(?:^|[^a-z])(?:pv|hp) ?[:=]? ?(\d{1,3})(?: ?\/ ?(\d{1,3}))?/.exec(flat);
     if (m) (l.hp = Number(m[1])), (l.maxHp = Number(m[2] ?? m[1]));
   } else if (l.maxHp === undefined && l.hp !== undefined) l.maxHp = l.hp;
   // Primeira linha curta, sem número e sem rótulo: é o nome.
@@ -658,8 +670,8 @@ const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null 
 /** Caminho seguro num JSON que ninguém garantiu. */
 const dig = (o: unknown, path: string): unknown => path.split(".").reduce<unknown>((x, k) => (isObject(x) && Object.hasOwn(x, k) ? x[k] : undefined), o);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" ? numberIn(v) : undefined);
-const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-const unhtml = (s: string): string => s.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").trim();
+const str = (v: unknown): string | undefined => (typeof v === "string" ? tidy(v) || undefined : undefined);
+const unhtml = (s: string): string => s.replace(/<\/(p|div|li|h\d)>|<br ?\/?>/gi, "\n").replace(/<[^<>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").trim();
 
 /** O arquivo que este site baixa. */
 export const FILE_KIND = "im-the-master/ficha";
