@@ -97,6 +97,23 @@ O que continua sem vazar: bilhete não sai do servidor para mais ninguém; porta
 
 Os sons são sintetizados em `src/ui/sound.ts`, sem arquivo para baixar.
 
+## Fichas: classes, importador e folheto
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Consultar a dnd5eapi.co durante o jogo | Texto em inglês, e a ficha para de abrir se o serviço cair | `scripts/classes.mjs` lê a base dela uma vez e grava `shared/classes.gen.ts`. O texto em português é nosso, em `shared/classes.text.ts` |
+| Subclasse fora do SRD | Não podemos trazer as regras | Guarda o nome, tira as características da subclasse do SRD e avisa para anotar |
+| Importar e salvar direto | Leitura errada vira ficha errada sem ninguém ver | Abre o montador preenchido, com a lista do que conferir. Nada é salvo antes |
+| PV e CA diferentes da conta do site | Recalcular apaga PV rolados e item mágico | Vale o número da ficha, em `fixed`, e a tela diz quanto a conta daria |
+| Raça ou classe que o site não tem | Trocar em silêncio | Usa a mais próxima, mantém os atributos finais e avisa |
+| Enviar o PDF ao servidor | Guardar arquivo dos outros sem precisar | A leitura é no navegador. A biblioteca (`pdfjs-dist`) só é baixada quando alguém escolhe um PDF |
+| Limitar as perícias à conta da regra | Talento e mestre dão perícia a mais | Conta e avisa, mas deixa |
+| Abrir o folheto sozinho na primeira vez | Tapa a mesa de quem já sabe | Fica no `?`, no nome da mesa, na entrada e onde falta ficha |
+
+Duas correções sobre a base: os aumentos de atributo do ladino e uma característica do domínio da Vida que ela não marca como de subclasse. Estão comentadas no script.
+
+O PDF do D&D Beyond não declara formulário: os valores estão nas anotações de cada página, e por isso a leitura é por página. Na ficha oficial há quem escreva o modificador no lugar do valor; o par "16 e +3" se explica em qualquer ordem.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

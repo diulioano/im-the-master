@@ -4,6 +4,22 @@ Mesa de D&D 5e no navegador. O mestre desenha o mapa, revela sala por sala e con
 
 O que cada escolha tem por trás está em [docs/decisoes.md](docs/decisoes.md).
 
+## Como se joga
+
+A página [/comecar](https://mesa.diuliano.com/comecar) explica em sete passos, para quem joga e para quem mestra, e abre sem entrar. [/treino](https://mesa.diuliano.com/treino) é uma mesa de mentira, só no navegador, para mexer à vontade. Dentro da mesa, o mesmo folheto abre com `?` ou pelo nome da mesa.
+
+## Fichas
+
+- **Montar:** raça e classe pela figura, do nível 1 ao 20. O site calcula PV, CA, perícias, ataques, espaços de magia e os recursos da classe. PV rolados e CA de item mágico podem ser acertados à mão.
+- **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
+- **Baixar:** a ficha vira um arquivo que entra em outra mesa.
+
+Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:
+
+```bash
+node scripts/classes.mjs
+```
+
 ## Ver sem instalar nada
 
 ```bash
@@ -57,6 +73,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | F, +, − | Enquadra, aproxima, afasta |
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
+| ? | Abre o folheto de como usar a mesa |
 | Ctrl+Z | Desfaz a última pincelada, sala revelada, dano ou cura |
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |

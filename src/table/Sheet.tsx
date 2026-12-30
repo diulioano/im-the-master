@@ -2,7 +2,9 @@
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Shield } from "lucide-react";
 import { derive, type Character } from "../../shared/character";
+import { SUBCLASSES, countersOf, featuresOf, magicOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
+import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
@@ -94,6 +96,9 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
   const save = (part: Partial<Character>) => run({ t: "ficha.salvar", sheetId: sheet.id, data: { ...c, ...part } });
   const race = raceOf(c.race);
   const cls = classOf(c.cls);
+  const sub = SUBCLASSES[c.cls];
+  const magic = magicOf(c);
+  const about = [c.level >= sub.level && `${sub.kind}: ${c.subclass ?? sub.name}`, c.background && `Antecedente: ${c.background}`].filter(Boolean);
 
   return (
     <article className="px-4 pt-4 pb-8">
@@ -106,6 +111,11 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
           <p className="mt-1 leading-snug">
             {race.name}, {cls.name.toLowerCase()} <span className="whitespace-nowrap">de nível {c.level}</span>
           </p>
+          {about.map((t) => (
+            <p key={String(t)} className="text-sm leading-snug text-graphite">
+              {t}
+            </p>
+          ))}
           {!mine && (
             <p className="text-sm text-graphite">
               Ficha de {sheet.owner}
@@ -116,11 +126,18 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
               )}
             </p>
           )}
-          {mine && onEdit && (
-            <button type="button" className="link mt-0.5 text-sm" onClick={onEdit}>
-              Editar ficha
-            </button>
-          )}
+          <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm">
+            {mine && onEdit && (
+              <button type="button" className="link" onClick={onEdit}>
+                Editar ficha
+              </button>
+            )}
+            {canRoll && (
+              <button type="button" className="link" title="Guardar a ficha num arquivo, para levar a outra mesa" onClick={() => download(c)}>
+                Baixar
+              </button>
+            )}
+          </p>
         </div>
       </header>
 
@@ -172,23 +189,44 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
           {canRoll && <SpellForm tokenId={tokenId} dc={d.spell.dc} />}
         </>
       )}
+      {magic && (
+        <p className="mt-2 leading-snug">
+          {magic.slots.some(Boolean) && (
+            <>
+              Espaços por descanso:{" "}
+              {magic.slots.flatMap((n, i) =>
+                n
+                  ? [
+                      <span key={i} className="mr-2.5 inline-block whitespace-nowrap">
+                        {i + 1}º <strong>×{n}</strong>
+                      </span>,
+                    ]
+                  : [],
+              )}
+            </>
+          )}
+          <span className="block text-sm text-graphite">{[magic.cantrips && `${magic.cantrips} truques`, magic.known ? `${magic.known} magias conhecidas` : magic.slots.some(Boolean) && "prepara as magias a cada dia"].filter(Boolean).join(", ")}</span>
+        </p>
+      )}
+      <Counters c={c} onRoll={canRoll ? go : undefined} />
 
       <Title>Perícias</Title>
       <div className="columns-2 gap-x-4">
         {SKILL_IDS.map((s) => (
-          <Check key={s} on={d.skills[s].proficient} label={SKILLS[s].name} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
+          <Check key={s} on={d.skills[s].proficient} twice={d.skills[s].expert} label={SKILLS[s].name} mod={d.skills[s].mod} disabled={!canRoll} onClick={() => go(withMod("1d20", d.skills[s].mod), SKILLS[s].name)} />
         ))}
       </div>
-      <p className="mt-1 text-sm text-graphite">Bolinha cheia: tem proficiência ({signed(d.proficiency)}).</p>
+      <p className="mt-1 text-sm text-graphite">Bolinha cheia: tem proficiência ({signed(d.proficiency)}).{c.expertise?.length ? " Com anel: em dobro." : ""}</p>
 
       <Title>Talentos de {race.name.toLowerCase()} e {cls.name.toLowerCase()}</Title>
       <ul className="space-y-1.5">
-        {[...race.traits.map((t) => ({ ...t, level: 0 })), ...cls.features.filter((f) => f.level <= c.level)].map((f) => (
-          <li key={f.name} className="leading-snug">
+        {[...race.traits, ...featuresOf(c)].map((f, i) => (
+          <li key={i} className="leading-snug">
             <strong>{f.name}.</strong> {f.text}
           </li>
         ))}
       </ul>
+      {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 
       <Title>Mochila e anotações</Title>
       <p>
@@ -229,10 +267,39 @@ function Stat({ icon, label, title, value, onClick }: { icon: string; label: str
   );
 }
 
-function Check({ on, label, mod, onClick, disabled }: { on: boolean; label: string; mod: number; onClick: () => void; disabled: boolean }) {
+/** Fúrias, ki, dados de furtivo. O que for dado, rola. */
+function Counters({ c, onRoll }: { c: Character; onRoll: ((formula: string, label: string) => void) | undefined }) {
+  const list = countersOf(c);
+  if (!list.length) return null;
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}`}>
-      <i aria-hidden className={`size-2.5 shrink-0 rounded-full border-[1.6px] border-pen ${on ? "bg-pen" : ""}`} />
+    <ul className="mt-3 grid grid-cols-2 gap-x-4 border-t-[1.4px] border-grid pt-2" aria-label={`Recursos de ${classOf(c.cls).name.toLowerCase()}`}>
+      {list.map(({ label, value }) => (
+        <li key={label} className="flex min-h-7 items-center justify-between gap-2 text-[0.95rem] leading-tight">
+          <span>{label}</span>
+          {/^\d+d\d+$/.test(value) && onRoll ? (
+            <button type="button" className="roll px-1.5 font-semibold text-pen underline underline-offset-2" title={`Rolar ${label}`} onClick={() => onRoll(value, label)}>
+              {value}
+            </button>
+          ) : (
+            <strong className="shrink-0 text-right">{value}</strong>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function download(c: Character) {
+  const url = URL.createObjectURL(new Blob([toFile(c)], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: fileName(c) });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Check({ on, twice, label, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; mod: number; onClick: () => void; disabled: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}`}>
+      <i aria-hidden className={`size-2.5 shrink-0 rounded-full border-[1.6px] border-pen ${on ? "bg-pen" : ""} ${twice ? "outline-[1.6px] outline-offset-[1.6px] outline-pen" : ""}`} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="font-semibold tabular-nums">{signed(mod)}</span>
     </button>
