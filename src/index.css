@@ -148,9 +148,12 @@
     inset: 1.8px 1.8px 2.4px;
     background: var(--face);
   }
-  .btn:hover:not(:disabled) {
-    transform: translateY(-1px) rotate(-0.5deg);
-    --face: #eaf0ff;
+  /* No toque o "passar por cima" não solta: o botão ficaria aceso depois de apertado. */
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px) rotate(-0.5deg);
+      --face: #eaf0ff;
+    }
   }
   .btn:active:not(:disabled) {
     transform: translateY(1px);
@@ -163,15 +166,19 @@
   .btn-main {
     --face: var(--color-marker);
   }
-  .btn-main:hover:not(:disabled) {
-    --face: #ffe96f;
+  @media (hover: hover) {
+    .btn-main:hover:not(:disabled) {
+      --face: #ffe96f;
+    }
   }
   .btn-red {
     color: var(--color-red);
     --line: var(--color-red);
   }
-  .btn-red:hover:not(:disabled) {
-    --face: #fff0ef;
+  @media (hover: hover) {
+    .btn-red:hover:not(:disabled) {
+      --face: #fff0ef;
+    }
   }
   /* Vermelho tira, verde devolve: os dois únicos botões pintados inteiros. */
   .btn-hurt,
@@ -181,14 +188,18 @@
   .btn-hurt {
     --face: var(--color-red);
   }
-  .btn-hurt:hover:not(:disabled) {
-    --face: #dc333c;
+  @media (hover: hover) {
+    .btn-hurt:hover:not(:disabled) {
+      --face: #dc333c;
+    }
   }
   .btn-heal {
     --face: var(--color-ok);
   }
-  .btn-heal:hover:not(:disabled) {
-    --face: #39914b;
+  @media (hover: hover) {
+    .btn-heal:hover:not(:disabled) {
+      --face: #39914b;
+    }
   }
   .btn[aria-pressed="true"],
   .btn[aria-checked="true"] {
@@ -215,8 +226,10 @@
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
   }
-  .link:hover {
-    background: linear-gradient(transparent 55%, var(--color-marker) 55%);
+  @media (hover: hover) {
+    .link:hover {
+      background: linear-gradient(transparent 55%, var(--color-marker) 55%);
+    }
   }
 
   /* Campo: linha de caderno, preenchida a caneta. */
@@ -318,8 +331,10 @@
     border-radius: 9px 9px 0 0;
     transition: inset 0.14s ease-out;
   }
-  .tab:hover::before {
-    inset: 0;
+  @media (hover: hover) {
+    .tab:hover::before {
+      inset: 0;
+    }
   }
   .tab[aria-selected="true"]::before {
     inset: -3px 0 -2px;
@@ -351,7 +366,7 @@
     align-items: flex-start;
     justify-content: safe center;
     gap: 7px;
-    padding: 0 10px 12px;
+    padding: 0 10px 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -510,9 +525,59 @@
       width: 2.25rem;
     }
   }
-  .strip-btn:hover,
+  @media (hover: hover) {
+    .strip-btn:hover {
+      background: var(--color-marker);
+    }
+  }
   .strip-btn[aria-pressed="true"] {
     background: var(--color-marker);
+  }
+
+  /* ---------- bilhete da vez ---------- */
+  /* Quadradinho de caderno: cada um é um quadrado do mapa. */
+  .pace {
+    width: 13px;
+    height: 13px;
+    margin-right: -1.5px;
+    border: 1.5px solid var(--color-pen);
+    background: var(--color-marker);
+  }
+  .pace[data-tight] {
+    width: 9px;
+  }
+  .pace[data-used] {
+    background:
+      linear-gradient(45deg, transparent 44%, var(--color-pen-soft) 44% 56%, transparent 56%),
+      linear-gradient(-45deg, transparent 44%, var(--color-pen-soft) 44% 56%, transparent 56%),
+      var(--color-paper);
+  }
+  .pace[data-over] {
+    position: relative;
+    border-color: var(--color-red);
+    background:
+      linear-gradient(45deg, transparent 42%, var(--color-red) 42% 58%, transparent 58%),
+      linear-gradient(-45deg, transparent 42%, var(--color-red) 42% 58%, transparent 58%),
+      var(--color-paper);
+  }
+  /* Percevejo: prende o bilhete na borda da tampa. */
+  .tray-pin {
+    position: absolute;
+    bottom: -4px;
+    z-index: 1;
+    width: 13px;
+    height: 13px;
+    border: 1.6px solid var(--color-pen);
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, #ff8a86 0 22%, var(--color-red) 24%);
+    box-shadow: 0 2px 2px rgb(40 20 8 / 0.4);
+  }
+  /* Fileira que rola de lado, sem barra. */
+  .no-bar {
+    scrollbar-width: none;
+  }
+  .no-bar::-webkit-scrollbar {
+    display: none;
   }
 
   /* ---------- caixa de jogo: cada mesa na prateleira ---------- */
@@ -558,8 +623,10 @@
     border-radius: 3px;
     transition: background-color 0.1s;
   }
-  .roll:hover:not(:disabled) {
-    background-color: rgb(255 225 74 / 0.75);
+  @media (hover: hover) {
+    .roll:hover:not(:disabled) {
+      background-color: rgb(255 225 74 / 0.75);
+    }
   }
 
   .shake {

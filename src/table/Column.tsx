@@ -4,12 +4,13 @@ import { Dices, Eye, EyeOff, Swords, Trash2, X } from "lucide-react";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
-import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, reachOf, type ConditionId } from "../../shared/srd";
+import { CONDITIONS, CONDITION_IDS, PROPS, PROP_IDS, classOf, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { deathText } from "./Death";
+import { monsterRows } from "./hand";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { Plan } from "./Plan";
@@ -445,10 +446,7 @@ function Piece({ t }: { t: TokenView }) {
       {m && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
-          <Attacks
-            tokenId={t.id}
-            rows={m.attacks.map(({ dmg, type, ...k }) => ({ ...k, tokenId: t.id, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }) }))}
-          />
+          <Attacks tokenId={t.id} rows={monsterRows(t.monster!, t.id)} />
           {m.note && <p className="mt-2">{m.note}</p>}
         </>
       )}

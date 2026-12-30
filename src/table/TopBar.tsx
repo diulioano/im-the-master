@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
+import type { TokenView } from "../../shared/view";
 import type { Board } from "../board/board";
-import { Btn, Dialog, Field, Paper } from "../ui/kit";
+import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
@@ -327,7 +328,7 @@ export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy
 }
 
 /** A câmera numa tira só, no canto do mapa. */
-export function Camera({ board, flat, setFlat, slim }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean }) {
+export function Camera({ board, flat, setFlat, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
   const item = (label: string, title: string, icon: ReactNode, onClick: () => void) => (
     <button key={label} type="button" className="strip-btn" aria-label={label} title={title} onClick={onClick}>
       {icon}
@@ -340,7 +341,8 @@ export function Camera({ board, flat, setFlat, slim }: { board: () => Board | nu
       {item("Girar para a direita", "Girar (E)", <RotateCw size={18} strokeWidth={2.5} />, () => board()?.rotate(1))}
       {!slim && item("Aproximar", "Aproximar (+)", <Plus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1.25))}
       {!slim && item("Afastar", "Afastar (−)", <Minus size={19} strokeWidth={2.7} />, () => board()?.zoomBy(1 / 1.25))}
-      {item("Enquadrar o mapa", "Enquadrar o mapa (F)", <Maximize size={18} strokeWidth={2.5} />, () => board()?.fit())}
+      {item("Enquadrar o mapa", "Enquadrar o mapa (F)", <Maximize size={18} strokeWidth={2.5} />, () => board()?.whole())}
+      {seek && item(`Ir até ${seek.name}`, `Ir até ${seek.name} (G)`, seek.doll ? <Cutout of={seek.doll} h={slim ? 34 : 30} maxW={slim ? 34 : 30} /> : <Cutout look={seek.look} h={slim ? 32 : 28} maxW={slim ? 34 : 30} />, () => board()?.focus(seek.id))}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
-import { MAX_HEIGHT, MAX_SIDE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, type GameMap } from "./map";
+import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap } from "./map";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type SkillId, type Strike } from "./srd";
@@ -43,7 +43,10 @@ export type Token = {
 /** `death` (testes contra a morte) e `spent` ficam fora de `data`, que o jogador salva inteira. */
 export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent };
 export type TurnEntry = { tokenId: string; init: number };
-export type Turn = { order: TurnEntry[]; at: number; round: number };
+/** De onde a peça da vez saiu e quanto já andou. */
+export type Walk = { x: number; y: number; meters: number };
+/** `walk` só existe depois do primeiro passo, e some quando a vez passa. */
+export type Turn = { order: TurnEntry[]; at: number; round: number; walk?: Walk };
 export type Session = { id: string; number: number; startedAt: number; endedAt: number | null };
 
 /** Um perigo que enche aos poucos, à vista de todos ou só do mestre. */
@@ -108,7 +111,8 @@ export type LogEntry = {
 };
 
 const id = z.string().min(1).max(64);
-const cells = z.array(z.number().int().min(0).max(MAX_SIDE * MAX_SIDE - 1)).min(1).max(MAX_SIDE * MAX_SIDE);
+const cell = z.number().int().min(0).max(MAX_SIDE * MAX_SIDE - 1);
+const cells = z.array(cell).min(1).max(MAX_SIDE * MAX_SIDE);
 const side = z.number().int().min(MIN_SIDE).max(MAX_SIDE);
 const coord = z.number().int().min(0).max(MAX_SIDE - 1);
 const half = z.number().min(-1).max(MAX_SIDE + 1).multipleOf(0.5);
@@ -143,7 +147,10 @@ export const CommandSchema = z.discriminatedUnion("t", [
     ]),
     hidden: z.boolean().optional(),
   }),
-  z.object({ t: z.literal("peca.mover"), tokenId: id, x: coord, y: coord }),
+  /** `via`: os quadrados pisados, até o destino. Sem ele, vale a linha reta. */
+  z.object({ t: z.literal("peca.mover"), tokenId: id, x: coord, y: coord, via: z.array(cell).max(200).optional() }),
+  /** Desfaz os passos desta vez: a peça volta para onde a vez começou. */
+  z.object({ t: z.literal("peca.voltar"), tokenId: id }),
   z.object({
     t: z.literal("peca.editar"),
     tokenId: id,
@@ -192,7 +199,9 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("iniciativa.rolar"), tokenIds: z.array(id).min(1).max(60) }),
   /** Reforço: entra na ordem sem mexer na rodada nem em quem está jogando. */
   z.object({ t: z.literal("iniciativa.entrar"), tokenIds: z.array(id).min(1).max(60) }),
-  z.object({ t: z.literal("iniciativa.proximo") }),
+  /** `from`: a peça que estava jogando na tela de quem clicou. Dois cliques na mesma vez passam uma só. */
+  z.object({ t: z.literal("iniciativa.proximo"), from: id.optional() }),
+  z.object({ t: z.literal("iniciativa.anterior") }),
   z.object({ t: z.literal("iniciativa.encerrar") }),
   /** `ids`: fichas; em resistência, também peças, e as dos monstros o site rola na hora. */
   z.object({
@@ -281,11 +290,13 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 /** Um erro só para tudo que o jogador não pode alcançar, para não dar pista. */
 const OUT_OF_REACH = "Não dá para ir até ali.";
+const HELD = "O mestre travou o movimento por enquanto.";
+const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
 
 export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx): Outcome {
@@ -304,6 +315,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
   const done = (next: Partial<RoomState>, log: LogEntry[] = []): Outcome => ({ ok: true, state: { ...state, ...next }, log });
   const putMap = (m: GameMap) => ({ maps: { ...state.maps, [m.id]: m } });
   const mySheet = Object.values(state.sheets).find((s) => s.ownerId === userId);
+  const owns = (t: Token | undefined): boolean => t?.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
   const remember = (fresh: Change[]) => ({ recent: [...state.recent, ...fresh].slice(-RECENT_KEPT) });
 
   /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
@@ -442,9 +454,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const map = t && state.maps[t.mapId];
       if (!t || !map) return fail(OUT_OF_REACH);
       if (!gm) {
-        const mine = t.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
-        if (!mine || t.mapId !== state.activeMapId) return fail(OUT_OF_REACH);
-        if (state.table.locked) return fail("O mestre travou o movimento por enquanto.");
+        if (!owns(t) || t.mapId !== state.activeMapId) return fail(OUT_OF_REACH);
+        if (state.table.locked) return fail(HELD);
         const at = inside(map, cmd.x, cmd.y) ? cellOf(map, cmd.x, cmd.y) : -1;
         if (at < 0 || map.revealed[at] !== "1" || map.terrain[at] === ".") return fail(OUT_OF_REACH);
       }
@@ -455,12 +466,30 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (t.kind === "objeto") return done({ tokens: next.tokens });
       const before = publicly(state, t);
       const after = publicly(next, moved);
-      const far = formatMeters(metersBetween(t.x, t.y, cmd.x, cmd.y));
+      const meters = pacesOf(map, t, cmd);
+      const far = formatMeters(meters);
       // Quem sai da névoa "aparece": o trajeto só existe para o mestre.
       const text = before && after ? `andou ${far}.` : after ? "apareceu." : before ? "sumiu de vista." : `andou ${far}.`;
-      return done({ tokens: next.tokens }, [
+      const { turn } = state;
+      const walk: Walk | null = playing(turn) === t.id ? { ...(turn!.walk ?? { x: t.x, y: t.y }), meters: (turn!.walk?.meters ?? 0) + meters } : null;
+      return done({ tokens: next.tokens, ...(walk ? { turn: { ...turn!, walk } } : {}) }, [
         entry({ kind: "movimento", who: t.name, text, audience: before || after ? "todos" : "mestre", tokenId: t.id, ...(before !== after ? { gm: { text: `andou ${far}.` } } : {}) }),
       ]);
+    }
+
+    case "peca.voltar": {
+      const { turn } = state;
+      const t = state.tokens[cmd.tokenId];
+      const map = t && state.maps[t.mapId];
+      if (!t || !map || !turn?.walk || playing(turn) !== t.id || (!gm && !owns(t))) return fail("Não tem passo para desfazer.");
+      if (!gm && state.table.locked) return fail(HELD);
+      const { walk, ...fresh } = turn;
+      const at = inside(map, walk.x, walk.y) ? cellOf(map, walk.x, walk.y) : -1;
+      if (at < 0 || (!gm && map.revealed[at] !== "1")) return fail(OUT_OF_REACH);
+      const back = { ...t, x: walk.x, y: walk.y };
+      const next = { ...state, tokens: { ...state.tokens, [t.id]: back } };
+      const open = publicly(state, t) && publicly(next, back);
+      return done({ tokens: next.tokens, turn: fresh }, [entry({ kind: "movimento", who: t.name, text: "voltou para onde a vez começou.", audience: open ? "todos" : "mestre", tokenId: t.id })]);
     }
 
     case "peca.editar": {
@@ -533,8 +562,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
 
     case "tocha": {
       const t = state.tokens[cmd.tokenId];
-      const own = t?.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
-      if (!t || (!gm && !own)) return fail("Essa tocha não é sua.");
+      if (!t || (!gm && !owns(t))) return fail("Essa tocha não é sua.");
       if (t.kind === "objeto" && !isLamp(t.look)) return fail("Isso não acende.");
       if (isLit(t) === cmd.lit) return done({});
       const { lit: _, ...rest } = t;
@@ -710,7 +738,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "iniciativa.rolar":
     case "iniciativa.entrar": {
       const joining = cmd.t === "iniciativa.entrar" ? state.turn : null;
-      if (cmd.t === "iniciativa.entrar" && !joining) return fail("Ninguém rolou iniciativa.");
+      if (cmd.t === "iniciativa.entrar" && !joining) return fail(NO_FIGHT);
       const log: LogEntry[] = [];
       const fresh: TurnEntry[] = [];
       for (const tokenId of new Set(cmd.tokenIds)) {
@@ -726,18 +754,31 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Empate: quem já estava na ordem joga antes de quem chegou.
       const order = [...(joining?.order ?? []), ...fresh].sort((a, b) => b.init - a.init);
       const now = joining?.order[joining.at];
-      return done({ turn: { order, at: now ? order.indexOf(now) : 0, round: joining?.round ?? 1 } }, log);
+      return done({ turn: { order, at: now ? order.indexOf(now) : 0, round: joining?.round ?? 1, ...(joining?.walk ? { walk: joining.walk } : {}) } }, log);
     }
     case "iniciativa.proximo": {
-      if (!state.turn) return fail("Ninguém rolou iniciativa.");
+      const now = playing(state.turn);
+      // Mestre e jogador passaram a mesma vez ao mesmo tempo, ou o combate acabou no meio: a pessoa já tem o que queria.
+      if (cmd.from && cmd.from !== now) return done({});
+      if (!state.turn || !now) return fail(NO_FIGHT);
+      if (!gm && !owns(state.tokens[now])) return fail("Ainda não é a sua vez.");
       const { order } = state.turn;
       let { at, round } = state.turn;
-      // Monstro caído não joga. Personagem a 0 PV, sim: é na vez dele que rola contra a morte.
       for (let i = 0; i < order.length; i++) {
         at = (at + 1) % order.length;
         if (at === 0) round++;
-        const t = state.tokens[order[at]!.tokenId];
-        if (t && (t.charId || t.hp !== 0)) break;
+        if (plays(state, order[at]!)) break;
+      }
+      return done({ turn: { order, at, round } });
+    }
+    case "iniciativa.anterior": {
+      if (!state.turn) return fail(NO_FIGHT);
+      const { order } = state.turn;
+      let { at, round } = state.turn;
+      for (let i = 0; i < order.length; i++) {
+        if (at === 0 && --round < 1) return fail("O combate começou nesta vez.");
+        at = (at + order.length - 1) % order.length;
+        if (plays(state, order[at]!)) break;
       }
       return done({ turn: { order, at, round } });
     }
@@ -879,7 +920,27 @@ function dropFromTurn(turn: Turn | null, gone: Set<string>): Turn | null {
   const order = turn.order.filter((e) => !gone.has(e.tokenId));
   if (!order.length) return null;
   const before = turn.order.slice(0, turn.at).filter((e) => !gone.has(e.tokenId)).length;
-  return { ...turn, order, at: before % order.length };
+  // Saiu quem estava jogando: os passos eram dele, não de quem joga agora.
+  const { walk, ...rest } = turn;
+  return { ...rest, order, at: before % order.length, ...(walk && !gone.has(playing(turn)!) ? { walk } : {}) };
+}
+/** A peça da vez. */
+const playing = (turn: Turn | null): string | null => turn?.order[turn.at]?.tokenId ?? null;
+/** Monstro caído não joga. Personagem a 0 PV, sim: é na vez dele que rola contra a morte. */
+const plays = (state: RoomState, e: TurnEntry): boolean => {
+  const t = state.tokens[e.tokenId];
+  return t !== undefined && (t.charId !== undefined || t.hp !== 0);
+};
+
+/** Quanto a peça andou, conferindo passo a passo. Caminho que não fecha não conta: fica a linha reta. */
+function pacesOf(map: GameMap, t: Token, to: { x: number; y: number; via?: number[] | undefined }): number {
+  let [x, y] = [t.x, t.y];
+  for (const c of to.via ?? []) {
+    const [nx, ny] = xyOf(map, c);
+    if (!inside(map, nx, ny) || Math.max(Math.abs(nx - x), Math.abs(ny - y)) !== 1) return metersBetween(t.x, t.y, to.x, to.y);
+    [x, y] = [nx, ny];
+  }
+  return x === to.x && y === to.y ? to.via!.length * METERS_PER_TILE : metersBetween(t.x, t.y, to.x, to.y);
 }
 
 /* ---------- membros (só o servidor chama) ---------- */

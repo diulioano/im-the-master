@@ -8,10 +8,9 @@ import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/s
 import type { TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { CloseX } from "./Notices";
+import { byFinger } from "../ui/touch";
 import { Await, Verdict } from "./Trial";
-import { useTable, type AttackAsk } from "./ctx";
-
-export type AttackRow = AttackAsk & { detail: string };
+import { useTable, type AttackAsk, type AttackRow } from "./ctx";
 
 const reachText = (a: AttackRow): string => {
   if (a.area) return areaName(a.area);
@@ -181,12 +180,13 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
 
 /* ---------- a mira ---------- */
 
-export type Aiming = { ask: AttackAsk; part: "golpe" | "dano"; from: TokenView };
+/** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. */
+export type Aiming = { ask: AttackAsk; part: "golpe" | "dano"; from: TokenView; back: boolean };
 
-type BannerProps = { aiming: Aiming; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
+type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
 
 /** O caminho sem mouse: os mais próximos viram botões, e Enter rola sem alvo. */
-export function AimBanner({ aiming, onPick, onArea, onPoint, onCancel }: BannerProps) {
+export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel }: BannerProps) {
   const { view, farHurts, setFarHurts } = useTable();
   const { ask, part, from: start } = aiming;
   const from = view.tokens.find((t) => t.id === start.id) ?? start;
@@ -210,68 +210,107 @@ export function AimBanner({ aiming, onPick, onArea, onPoint, onCancel }: BannerP
     const mid = (v: number) => (ask.area!.shape === "circulo" ? Math.round(v + t.size / 2) : v + t.size / 2);
     onArea({ x: mid(t.x), y: mid(t.y) });
   };
+  /** Só pergunta da desvantagem quem tem alguém longe para atingir. */
+  const long = part === "golpe" && near.some(({ meters }) => bandOf(ask, meters) === "longe");
+  const what = (
+    <>
+      <strong className="text-pen">{ask.name}</strong>
+      {!ask.area
+        ? byFinger() ? ": toque no alvo." : ": clique no alvo."
+        : byFinger()
+          ? `: toque ${ask.area.shape === "circulo" ? "no centro" : "para onde ela vai"}. O primeiro toque mostra, o segundo confirma.`
+          : `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.`}
+    </>
+  );
+  const none = (
+    <button ref={free} type="button" className={`btn btn-sm whitespace-nowrap ${slim ? "!min-h-9" : ""}`} onClick={() => onPick(null)}>
+      {ask.area ? "Rolar sem apontar" : "Rolar sem alvo"}
+    </button>
+  );
+  const cancel = (
+    <button type="button" className="link shrink-0 text-sm" onClick={onCancel} title="Esc">
+      Cancelar
+    </button>
+  );
+  const list = (near.length > 0 || slim) && (
+    <ul className={`flex items-center gap-1.5 ${slim ? "no-bar overflow-x-auto" : "mt-1.5 flex-wrap justify-center"} ${low ? "min-w-0 flex-1" : slim ? "-mx-2.5 mt-1.5 px-2.5" : ""}`}>
+      {near.map(({ t, meters }) => (
+        <li key={t.id} className="shrink-0">
+          <button
+            type="button"
+            className={`roll flex items-center gap-1.5 border-[1.6px] px-2 text-sm ${slim ? "py-1.5" : "py-0.5"} ${bandOf(ask, meters) === "fora" ? "border-dashed border-grid text-graphite" : "border-pen-soft"}`}
+            onClick={() => pick(t)}
+            onPointerEnter={() => onPoint(t.id)}
+            onPointerLeave={() => onPoint(null)}
+            onFocus={() => onPoint(t.id)}
+            onBlur={() => onPoint(null)}
+          >
+            {t.doll ? <Cutout of={t.doll} h={22} maxW={24} /> : <Cutout look={t.look} h={22} maxW={24} />}
+            <span>
+              <strong>{t.name}</strong> · {formatMeters(meters)}
+            </span>
+          </button>
+        </li>
+      ))}
+      {slim && <li className="shrink-0">{none}</li>}
+    </ul>
+  );
   return (
-    <Paper seed={83} className="animate-drop-in pointer-events-auto max-w-[820px] px-4 py-2" role="region" aria-label="Escolher o alvo">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-        <p>
-          <strong className="text-pen">{ask.name}</strong>
-          {ask.area ? `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.` : ": clique no alvo."}
-          {ask.area && <span className="hidden text-graphite [@media(pointer:coarse)]:inline"> O primeiro toque mostra, o segundo confirma.</span>}
-        </p>
-        <button ref={free} type="button" className="btn btn-sm" onClick={() => onPick(null)}>
-          {ask.area ? "Rolar sem apontar" : "Rolar sem alvo"}
-        </button>
-        <button type="button" className="link text-sm" onClick={onCancel} title="Esc">
-          Cancelar
-        </button>
-        {part === "golpe" && ask.range && <FarSwitch on={farHurts} set={setFarHurts} />}
-      </div>
-      {near.length > 0 && (
-        <ul className="mt-1.5 flex flex-wrap justify-center gap-1.5">
-          {near.map(({ t, meters }) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                className={`roll flex items-center gap-1.5 border-[1.6px] px-2 py-0.5 text-sm ${bandOf(ask, meters) === "fora" ? "border-dashed border-grid text-graphite" : "border-pen-soft"}`}
-                onClick={() => pick(t)}
-                onPointerEnter={() => onPoint(t.id)}
-                onPointerLeave={() => onPoint(null)}
-                onFocus={() => onPoint(t.id)}
-                onBlur={() => onPoint(null)}
-              >
-                {t.doll ? <Cutout of={t.doll} h={22} maxW={24} /> : <Cutout look={t.look} h={22} maxW={24} />}
-                <span>
-                  <strong>{t.name}</strong> · {formatMeters(meters)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+    <Paper seed={83} className={`animate-drop-in pointer-events-auto max-w-[820px] ${slim ? `w-full px-2.5 pb-3.5 ${low ? "pt-1.5" : "pt-2"}` : "px-4 py-2"}`} role="region" aria-label="Escolher o alvo">
+      {slim ? (
+        <div className="flex items-center gap-3">
+          <p className={`leading-tight ${low ? "max-w-[230px] shrink-0 text-sm" : "min-w-0 flex-1"}`}>{what}</p>
+          {low && list}
+          {cancel}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+          <p>{what}</p>
+          {none}
+          {cancel}
+        </div>
       )}
+      {long && (
+        <div className={`mt-1 flex ${slim ? "" : "justify-center"}`}>
+          <FarSwitch on={farHurts} set={setFarHurts} />
+        </div>
+      )}
+      {!low && list}
     </Paper>
   );
 }
 
-/** Com o caderno fechado (no celular, sempre), o dano vem até a pessoa. */
-export function FollowUp({ ask, target, onDone }: { ask: AttackAsk; target: string | null; onDone: () => void }) {
+/** O ataque que acabou de rolar. `hint` é a conta com a CA, e só o mestre recebe. */
+export type Follow = { ask: AttackAsk; target: string | null; total?: number | undefined; crit?: boolean | undefined; hint?: string | undefined };
+
+/** O dano vem até a pessoa. O 20 no dado já puxa o crítico; o resto quem sabe é a mesa. */
+export function FollowRow({ follow: { ask, target, total, crit, hint }, slim, onDone }: { follow: Follow; slim: boolean; onDone: () => void }) {
   const { attack } = useTable();
-  const go = (crit: boolean) => (onDone(), attack(crit ? { ...ask, crit } : ask, "dano"));
+  const go = (double: boolean) => (onDone(), attack(double ? { ...ask, crit: true } : ask, "dano"));
   return (
-    <Paper seed={85} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2" role="status">
-      <span>
-        {ask.name}
-        {target && ` em ${target}`}. Acertou?
+    <span className={`flex items-center gap-y-1.5 ${slim ? "gap-x-2" : "flex-wrap gap-x-2.5"}`} role="status">
+      <span className={slim ? "min-w-0 flex-1 leading-tight" : ""}>
+        {total !== undefined && <strong className="mr-1.5 font-title text-2xl leading-none font-black text-pen">{total}</strong>}
+        {/* No celular o papel do dado, logo acima, já diz em quem foi. */}
+        <span className={slim && total !== undefined ? "sr-only" : ""}>{target ? `em ${target}. ` : `com ${ask.name}. `}</span>
+        {crit ? "Crítico!" : (hint ?? "Acertou?")}
       </span>
-      <Btn small look="main" onClick={() => go(false)}>
+      <Btn small look={crit || hint?.endsWith("erra") ? "plain" : "main"} onClick={() => go(false)}>
         Dano {ask.damage}
       </Btn>
-      <Btn small onClick={() => go(true)}>
+      <Btn small look={crit ? "main" : "plain"} onClick={() => go(true)}>
         Crítico
       </Btn>
       <CloseX onClick={onDone} />
-    </Paper>
+    </span>
   );
 }
+/** Sem bilhete da vez (fora do combate, ou atacando fora de hora), a mesma pergunta num papel só dela. */
+export const FollowUp = ({ follow, slim, onDone }: { follow: Follow; slim: boolean; onDone: () => void }) => (
+  <Paper seed={85} className={`animate-drop-in pointer-events-auto ${slim ? "w-full px-2.5 pt-2 pb-3.5" : "px-4 py-2"}`}>
+    <FollowRow follow={follow} slim={slim} onDone={onDone} />
+  </Paper>
+);
 
 /* ---------- bilhete do mestre ---------- */
 

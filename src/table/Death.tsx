@@ -12,7 +12,7 @@ export const deathText = (d: Death): string => {
 };
 
 /** Um clique, uma rolagem: o segundo clique do susto não pode custar uma falha. */
-function useDeathRoll(sheetId: string): [busy: boolean, roll: () => Promise<boolean>] {
+export function useDeathRoll(sheetId: string): [busy: boolean, roll: () => Promise<boolean>] {
   const { run, advantage, setAdvantage } = useTable();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);

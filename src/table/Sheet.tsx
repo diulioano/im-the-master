@@ -12,6 +12,7 @@ import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { Attacks, SpellForm } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { Resources } from "./Rest";
+import { sheetRows } from "./hand";
 import { parseDelta, useDraft, useTable } from "./ctx";
 
 export type FullSheet = Extract<SheetView, { full: true }>;
@@ -176,7 +177,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       <Attacks
         disabled={!canRoll}
         tokenId={tokenId}
-        rows={d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }))}
+        rows={sheetRows(d, tokenId)}
       />
       {d.spell && (
         <>

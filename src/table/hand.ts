@@ -1,0 +1,80 @@
+/** O que a pessoa tem na mão agora: a peça da vez, quanto ela anda, com o que ataca e quem vem depois. */
+import { derive, type Derived } from "../../shared/character";
+import { monsterOf, reachOf, type MonsterId } from "../../shared/srd";
+import type { TokenView, View } from "../../shared/view";
+import { onFoot } from "../../shared/walk";
+import type { AttackRow } from "./ctx";
+
+/** Quem não está no bestiário anda como gente. */
+const USUAL = 9;
+
+/** Uma vez é a rodada e quem joga nela. Vazio fora do combate. */
+export const momentOf = (view: View | null): string => (view?.turn ? `${view.turn.round}|${view.turn.current}` : "");
+
+/** Deslocamento em metros. Sem a ficha inteira à vista, o site não sabe e não opina. */
+export function speedOf(view: View, t: TokenView): number | undefined {
+  if (t.kind === "objeto") return undefined;
+  if (t.charId) {
+    const s = view.sheets.find((q) => q.id === t.charId);
+    return s?.full ? derive(s.data).speed : undefined;
+  }
+  return t.monster ? onFoot(monsterOf(t.monster).speed) : USUAL;
+}
+
+export const sheetRows = (d: Derived, tokenId?: string): AttackRow[] =>
+  d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }));
+export const monsterRows = (id: MonsterId, tokenId: string): AttackRow[] =>
+  monsterOf(id).attacks.map(({ dmg, type, ...k }) => ({ ...k, tokenId, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }) }));
+
+/** Tudo com que a peça ataca. Quem conjura ganha o ataque de magia no fim. */
+export function rowsOf(view: View, t: TokenView): AttackRow[] {
+  const s = view.sheets.find((q) => q.id === t.charId);
+  if (s?.full) {
+    const d = derive(s.data);
+    return [...sheetRows(d, t.id), ...(d.spell ? [{ tokenId: t.id, name: "Magia", strike: "magia" as const, hit: d.spell.attack, damage: "", detail: `CD ${d.spell.dc}` }] : [])];
+  }
+  return t.monster ? monsterRows(t.monster, t.id) : [];
+}
+
+/**
+ * A peça da vez, se é esta pessoa quem joga com ela. O mestre tem os monstros;
+ * a de um jogador, só quando a escolhe: quem faltou ainda joga pela mão dele.
+ */
+export function handOf(view: View, gm: boolean, selection: readonly TokenView[]): TokenView | null {
+  const t = view.tokens.find((q) => q.id === view.turn?.current);
+  if (!t) return null;
+  if (!gm) return view.you.role === "jogador" && t.mine ? t : null;
+  return t.kind !== "personagem" || t.mine || (selection.length === 1 && selection[0]!.id === t.id) ? t : null;
+}
+
+export type Pace = { token: TokenView; speed: number; walked: number; left: number; /** Falso = ainda não é a vez: só planeja. */ go: boolean };
+
+/** Quem um clique no chão leva andando, e até onde. */
+export function paceOf(view: View, gm: boolean, selection: readonly TokenView[], dash: boolean): Pace | null {
+  const { turn, table } = view;
+  if (!gm && (table.locked || view.you.role !== "jogador")) return null;
+  const one = selection.length === 1 ? selection[0]! : null;
+  const now = handOf(view, gm, selection);
+  // Com outra peça escolhida, o mestre está cuidando de outra coisa: o clique dele no chão é para largar a seleção.
+  const mine = now && (!gm || !selection.length || one?.id === now.id) ? now : null;
+  const t = mine ?? (!gm && one?.mine ? one : null);
+  if (!t || t.down) return null;
+  const base = speedOf(view, t);
+  if (!base) return null;
+  const speed = base * (mine && dash ? 2 : 1);
+  const walked = mine ? (turn?.walk?.meters ?? 0) : 0;
+  return { token: t, speed, walked, left: Math.max(0, speed - walked), go: !turn || mine !== null };
+}
+
+/** Quem joga depois desta vez, do que a tela mostra. Se quem joga agora está escondido, não dá para saber. */
+export function nextUp(view: View): TokenView | null {
+  const { turn, tokens } = view;
+  const at = turn?.order.findIndex((e) => e.tokenId === turn.current) ?? -1;
+  if (!turn || at < 0) return null;
+  for (let i = 1; i < turn.order.length; i++) {
+    const t = tokens.find((q) => q.id === turn.order[(at + i) % turn.order.length]!.tokenId);
+    // Monstro caído é pulado; personagem no chão, não: é quando ele rola contra a morte.
+    if (t && (t.charId || !t.down)) return t;
+  }
+  return null;
+}

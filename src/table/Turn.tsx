@@ -4,11 +4,12 @@
  * grupo está sempre à vista, e só mostra o que a visão da pessoa já traz.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Hand, Swords } from "lucide-react";
+import { Hand, Swords, Undo2 } from "lucide-react";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shared/srd";
 import { STICKERS, type TokenView, type View } from "../../shared/view";
 import { Btn, Cutout, Peg } from "../ui/kit";
+import { nextUp } from "./hand";
 import { useTable } from "./ctx";
 import { HpBar } from "./Sheet";
 import { STICK_MS, Sticker } from "./Stickers";
@@ -42,6 +43,8 @@ type Clip = {
   down: boolean;
   away?: boolean;
   now?: boolean;
+  /** Joga logo depois. */
+  soon?: boolean;
   init?: number;
   conditions: ConditionId[];
   title: string;
@@ -53,9 +56,10 @@ const HUES = { monstro: "#d8262f", npc: "#f2c230", personagem: "#2f6fde", objeto
 const STEP = { big: 91, small: 73 };
 
 export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; slim: boolean }) {
-  const { view, gm, run, select, online } = useTable();
+  const { view, gm, run, select, online, passTurn } = useTable();
   const { turn, tokens, sheets } = view;
   const { ready, start } = useStart();
+  const soon = nextUp(view)?.id;
   const line = useRef<HTMLOListElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -72,7 +76,7 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
     ? turn.order.flatMap((e): Clip[] => {
         const t = tokens.find((q) => q.id === e.tokenId);
         if (!t) return [];
-        return [{ key: t.id, owner: playing(sheets.find((s) => s.id === t.charId)?.ownerId), name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
+        return [{ key: t.id, owner: playing(sheets.find((s) => s.id === t.charId)?.ownerId), name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
       })
     : sheets.map((s) => {
         const c = s.data;
@@ -164,12 +168,17 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
         <span className="pointer-events-auto relative z-10 flex shrink-0 flex-col items-stretch gap-1 pt-1">
           {turn ? (
             <>
-              <Btn small look="main" onClick={() => void run({ t: "iniciativa.proximo" })} title="Passar a vez (N)">
+              <Btn small look="main" onClick={passTurn} title="Passar a vez (N)">
                 Próximo
               </Btn>
-              <Btn small onClick={() => void run({ t: "iniciativa.encerrar" })} title="Encerrar o combate">
-                Encerrar
-              </Btn>
+              <span className="flex gap-1">
+                <Btn small icon onClick={() => void run({ t: "iniciativa.anterior" })} title="Voltar uma vez (Shift+N)" aria-label="Voltar uma vez">
+                  <Undo2 size={16} strokeWidth={2.6} />
+                </Btn>
+                <Btn small className="flex-1 !px-2" onClick={() => void run({ t: "iniciativa.encerrar" })} title="Encerrar o combate">
+                  Encerrar
+                </Btn>
+              </span>
             </>
           ) : (
             ready && (
@@ -226,6 +235,7 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
           {c.conditions.length}
         </span>
       )}
+      {c.soon && <span className="absolute inset-x-0 bottom-[-15px] z-10 mx-auto w-fit border-[1.4px] border-pen bg-paper px-1 font-hand text-[0.7rem] leading-[1.05rem] font-semibold whitespace-nowrap text-pen">a seguir</span>}
       {c.owner && <Stuck owner={c.owner} big={big} />}
     </li>
   );

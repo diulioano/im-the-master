@@ -6,8 +6,8 @@ import type { LogView, Signal, TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
 
-export const CloseX = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" aria-label="Dispensar" title="Dispensar" onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
+export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; label?: string }) => (
+  <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
     <X size={17} strokeWidth={2.6} />
   </button>
 );

@@ -44,7 +44,14 @@ export type TokenView = {
 };
 export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
 export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
-export type TurnView = { round: number; order: { tokenId: string; init: number }[]; /** null = é a vez de alguém que você não vê. */ current: string | null };
+export type TurnView = {
+  round: number;
+  order: { tokenId: string; init: number }[];
+  /** null = é a vez de alguém que você não vê. */
+  current: string | null;
+  /** Os passos de quem joga agora: só para quem move a peça. */
+  walk?: { x: number; y: number; meters: number };
+};
 
 /** O mestre recebe todos; quem joga, só o que falta rolar com as próprias fichas. */
 export type TrialView = { id: string; what: TrialWhat; name: string; secret: boolean; dc?: number; of?: string; seats: { id: string; name: string; total?: number; crit?: "acerto" | "falha"; ok?: boolean }[] };
@@ -142,10 +149,13 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
       return gm || (t !== undefined && (me.role === "mestre" ? tokenVisible(state, t) : tokenSeenBy(state, t, userId)) && !disguised(t));
     };
     const current = state.turn.order[state.turn.at]!.tokenId;
+    const { walk } = state.turn;
+    const mine = tokens.some((t) => t.id === current && t.mine);
     turn = {
       round: state.turn.round,
       order: state.turn.order.filter((e) => canSee(e.tokenId)).map((e) => ({ tokenId: e.tokenId, init: e.init })),
       current: canSee(current) ? current : null,
+      ...(walk && (gm || mine) ? { walk: { x: walk.x, y: walk.y, meters: walk.meters } } : {}),
     };
   }
 
