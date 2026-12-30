@@ -1,0 +1,323 @@
+/** Combate com reforço, testes pedidos, luz, mão levantada, relógio e resumo. */
+import { beforeEach, describe, expect, it } from "vitest";
+import { draftCharacter } from "./character";
+import { DARKVISION, LAMP, PITCH, shadeFor } from "./light";
+import { METERS_PER_TILE, blankMap, cellOf, setCells } from "./map";
+import { CommandSchema, addMember, apply, emptyRoom, removeMember, tokenVisible, type Command, type LogEntry, type RoomState } from "./room";
+import { MONSTERS, MONSTER_IDS } from "./srd";
+import { MONSTER_SAVES } from "./trial";
+import { logFor, viewFor } from "./view";
+
+const [GM, LIA, TEO] = ["mestra", "lia", "teo"];
+let n = 0;
+let dice: number[] = [];
+let log: LogEntry[] = [];
+let state: RoomState;
+const ctx = { now: 1000, rng: (sides: number) => dice.shift() ?? Math.min(sides, 7), newId: () => `id${++n}`, history: () => log };
+
+const act = (who: string, cmd: Command): LogEntry[] => {
+  const r = apply(state, who, CommandSchema.parse(cmd), ctx);
+  if (!r.ok) throw new Error(r.error);
+  state = r.state;
+  log.push(...r.log);
+  return r.log;
+};
+const refuse = (who: string, cmd: Command): string => {
+  const r = apply(state, who, cmd, ctx);
+  if (r.ok) throw new Error(`deveria recusar ${cmd.t}`);
+  return r.error;
+};
+const W = 30;
+const put = (x: number, y: number, what: Extract<Command, { t: "peca.por" }>["what"], hidden = false): string => {
+  const before = new Set(Object.keys(state.tokens));
+  act(GM, { t: "peca.por", mapId: "m", x, y, what, hidden });
+  return Object.keys(state.tokens).find((id) => !before.has(id))!;
+};
+const sheetOf = (who: string) => Object.values(state.sheets).find((s) => s.ownerId === who)!;
+const sees = (who: string, tokenId: string) => viewFor(state, who)!.tokens.some((t) => t.id === tokenId);
+
+let lia: string;
+let teo: string;
+/** Folha lisa de 30×9, toda à vista. Lia é elfa, Téo é humano. */
+beforeEach(() => {
+  n = 0;
+  dice = [];
+  log = [];
+  state = addMember(addMember(emptyRoom("t", "Mesa", "", { userId: GM, name: "Mestra" }), LIA, "Lia"), TEO, "Téo");
+  const map = blankMap("m", "Folha", W, 9, "p");
+  state = { ...state, activeMapId: "m", maps: { m: { ...map, revealed: "1".repeat(W * 9) } } };
+  act(LIA, { t: "ficha.salvar", data: draftCharacter("Aurora", "elfo", "mago", "#2f6fde") });
+  act(TEO, { t: "ficha.salvar", data: draftCharacter("Brom", "humano", "guerreiro", "#e23b3b") });
+  lia = put(1, 4, { kind: "personagem", charId: sheetOf(LIA).id });
+  teo = put(2, 4, { kind: "personagem", charId: sheetOf(TEO).id });
+  log = [];
+});
+const darken = () => act(GM, { t: "luz", mapId: "m", cells: [...Array(W * 9).keys()], dark: true });
+
+describe("combate em andamento", () => {
+  it("reforço entra pela iniciativa dele, sem mexer na rodada nem em quem joga", () => {
+    const [a, b, c] = [put(5, 1, { kind: "monstro", monster: "goblin" }), put(6, 1, { kind: "monstro", monster: "zumbi" }), put(7, 1, { kind: "monstro", monster: "lobo" })];
+    dice = [15, 5]; // goblin 17, zumbi 3
+    act(GM, { t: "iniciativa.rolar", tokenIds: [a, b] });
+    act(GM, { t: "iniciativa.proximo" });
+    act(GM, { t: "iniciativa.proximo" });
+    act(GM, { t: "iniciativa.proximo" });
+    expect(state.turn).toMatchObject({ at: 1, round: 2 });
+    dice = [8]; // lobo 10: antes do zumbi, que está jogando
+    act(GM, { t: "iniciativa.entrar", tokenIds: [c, a] });
+    expect(state.turn!.order.map((e) => [e.tokenId, e.init])).toEqual([[a, 17], [c, 10], [b, 3]]);
+    expect(state.turn).toMatchObject({ at: 2, round: 2 });
+    expect(refuse(GM, { t: "iniciativa.entrar", tokenIds: [c] })).toMatch(/Já está/);
+  });
+  it("no empate, quem já estava joga antes", () => {
+    const [a, b] = [put(5, 1, { kind: "monstro", monster: "goblin" }), put(6, 1, { kind: "monstro", monster: "goblin" })];
+    dice = [10];
+    act(GM, { t: "iniciativa.rolar", tokenIds: [a] });
+    dice = [10];
+    act(GM, { t: "iniciativa.entrar", tokenIds: [b] });
+    expect(state.turn!.order.map((e) => e.tokenId)).toEqual([a, b]);
+    expect(state.turn!.at).toBe(0);
+  });
+  it("sem combate não há onde entrar", () => {
+    expect(refuse(GM, { t: "iniciativa.entrar", tokenIds: [lia] })).toMatch(/Ninguém rolou/);
+  });
+  it("monstro caído perde a vez; personagem a 0 PV, não", () => {
+    const foe = put(5, 1, { kind: "monstro", monster: "goblin" });
+    dice = [20, 10, 2];
+    act(GM, { t: "iniciativa.rolar", tokenIds: [lia, foe, teo] });
+    act(GM, { t: "pv", tokenIds: [foe], delta: -50 });
+    act(GM, { t: "pv", tokenIds: [teo], delta: -sheetOf(TEO).data.hp });
+    act(GM, { t: "iniciativa.proximo" });
+    expect(state.turn!.order[state.turn!.at]!.tokenId).toBe(teo);
+    act(GM, { t: "iniciativa.proximo" });
+    expect(state.turn).toMatchObject({ at: 0, round: 2 });
+  });
+  it("com todos no chão, passar a vez não trava", () => {
+    const foe = put(5, 1, { kind: "monstro", monster: "goblin" });
+    act(GM, { t: "iniciativa.rolar", tokenIds: [foe] });
+    act(GM, { t: "pv", tokenIds: [foe], delta: -50 });
+    act(GM, { t: "iniciativa.proximo" });
+    expect(state.turn).toMatchObject({ at: 0, round: 2 });
+  });
+});
+
+describe("pedir teste", () => {
+  const ask = (o: Partial<Extract<Command, { t: "teste.pedir" }>> = {}) => act(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id, sheetOf(TEO).id], ...o });
+
+  it("cada um recebe o seu, rola uma vez, e o mestre junta tudo", () => {
+    ask({ dc: 12 });
+    expect(viewFor(state, LIA)!.trial!.seats).toEqual([{ id: sheetOf(LIA).id, name: "Aurora" }]);
+    expect(JSON.stringify(viewFor(state, LIA)!.trial)).not.toContain("12");
+    expect(refuse(LIA, { t: "teste.rolar", sheetId: sheetOf(TEO).id })).toMatch(/não é sua/);
+    dice = [15];
+    const [line] = act(LIA, { t: "teste.rolar", sheetId: sheetOf(LIA).id });
+    expect(line).toMatchObject({ who: "Aurora", text: "Percepção", audience: "todos" });
+    expect(logFor(line!, false)).not.toHaveProperty("hint");
+    expect(logFor(line!, true)!.hint).toBe("CD 12: passa");
+    expect(viewFor(state, LIA)!.trial).toBeNull();
+    expect(viewFor(state, GM)!.trial!.seats.map((s) => s.ok)).toEqual([true, undefined]);
+    expect(refuse(LIA, { t: "teste.rolar", sheetId: sheetOf(LIA).id })).toMatch(/já foi rolado/);
+  });
+  it("teste escondido: quem rolou não recebe o número", () => {
+    ask({ secret: true });
+    const [line] = act(TEO, { t: "teste.rolar", sheetId: sheetOf(TEO).id });
+    expect(logFor(line!, false, TEO)).toBeNull();
+    expect(viewFor(state, GM)!.trial!.seats[1]!.total).toBe(line!.roll!.total);
+  });
+  it("na resistência o monstro rola na hora, só para o mestre", () => {
+    const foe = put(5, 4, { kind: "monstro", monster: "dragao" }, true);
+    dice = [10];
+    const lines = ask({ what: { kind: "resistencia", ability: "con" }, ids: [foe, lia], dc: 17, of: "rolagem" });
+    expect(viewFor(state, GM)!.trial).toMatchObject({ of: "rolagem", seats: [{ id: foe, total: 17, ok: true }, { id: sheetOf(LIA).id }] });
+    expect(lines.map((l) => logFor(l, false))).toEqual([null]);
+    expect(JSON.stringify(viewFor(state, LIA)!.trial)).not.toContain(foe);
+  });
+  it("perícia não chama monstro, e recolhido não rola mais", () => {
+    const foe = put(5, 4, { kind: "monstro", monster: "goblin" });
+    expect(refuse(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [foe] })).toMatch(/Escolha/);
+    ask();
+    act(GM, { t: "teste.encerrar" });
+    expect(refuse(LIA, { t: "teste.rolar", sheetId: sheetOf(LIA).id })).toMatch(/recolheu/);
+  });
+  it("a Destreza da tabela de resistências confere com a do bestiário", () => {
+    for (const m of MONSTER_IDS) expect([m, MONSTER_SAVES[m].des]).toEqual([m, m === "dragao" ? 3 : MONSTERS[m].dex]);
+  });
+});
+
+describe("luz e escuridão", () => {
+  const shade = (who: string, x: number, y: number) => viewFor(state, who)!.shade![cellOf({ w: W }, x, y)];
+  const tiles = (m: number) => m / METERS_PER_TILE;
+
+  it("mapa claro não tem sombreado nem custo", () => {
+    expect(viewFor(state, LIA)!.shade).toBeNull();
+    darken();
+    act(GM, { t: "luz", mapId: "m", cells: [...Array(W * 9).keys()], dark: false });
+    expect(state.maps["m"]).not.toHaveProperty("dark");
+  });
+  it("tocha dá 6 m de luz e 12 m de penumbra; a elfa vê 18 m, o humano nada", () => {
+    darken();
+    const at = (who: string) => Array.from({ length: W - 2 }, (_, i) => shade(who, 2 + i, 4)).join("");
+    expect(at(TEO)).toMatch(/^3+$/);
+    expect(at(LIA)).toBe("2".repeat(tiles(DARKVISION)) + "3".repeat(W - 2 - tiles(DARKVISION)));
+    act(TEO, { t: "tocha", tokenId: teo, lit: true });
+    const [lit, dim] = [tiles(LAMP.bright), tiles(LAMP.dim)];
+    expect(at(TEO)).toBe("0".repeat(lit + 1) + "1".repeat(dim - lit) + "3".repeat(W - 2 - dim - 1));
+    // Na penumbra, quem enxerga no escuro vê como se fosse claro.
+    expect(shade(LIA, 9, 4)).toBe("0");
+    act(TEO, { t: "peca.mover", tokenId: teo, x: 20, y: 4 });
+    expect(shade(TEO, 20, 4)).toBe("0");
+    expect(shade(TEO, 3, 4)).toBe(PITCH);
+  });
+  it("quem está no breu não chega nem na visão, nem na ordem, nem no diário", () => {
+    const [near, far] = [put(8, 4, { kind: "monstro", monster: "goblin" }), put(25, 4, { kind: "monstro", monster: "orc" })];
+    darken();
+    expect([sees(LIA, near), sees(TEO, near), sees(LIA, far), sees(TEO, far)]).toEqual([true, false, false, false]);
+    expect(viewFor(state, GM)!.tokens.find((t) => t.id === far)!.unseen).toBe(true);
+    const lines = act(GM, { t: "iniciativa.rolar", tokenIds: [lia, teo, near, far] });
+    expect(viewFor(state, TEO)!.turn!.order.map((e) => e.tokenId)).not.toContain(near);
+    expect(lines.filter((l) => l.audience === "mestre").map((l) => l.who)).toEqual(["Orc"]);
+    expect(JSON.stringify([viewFor(state, LIA), viewFor(state, TEO)])).not.toContain(far);
+    const [step] = act(GM, { t: "peca.mover", tokenId: far, x: 24, y: 4 });
+    expect(step!.audience).toBe("mestre");
+    // Mas os amigos nunca somem.
+    act(LIA, { t: "peca.mover", tokenId: lia, x: 29, y: 8 });
+    expect(sees(TEO, lia)).toBe(true);
+  });
+  it("parede e porta fechada seguram a luz", () => {
+    act(GM, { t: "mapa.pintar", mapId: "m", cells: Array.from({ length: 9 }, (_, y) => y * W + 5).filter((c) => c !== 4 * W + 5), terrain: "r", height: 3 });
+    const door = put(5, 4, { kind: "objeto", prop: "porta" });
+    darken();
+    act(TEO, { t: "tocha", tokenId: teo, lit: true });
+    expect([shade(TEO, 5, 4), shade(TEO, 5, 3), shade(TEO, 6, 4)]).toEqual(["0", "0", PITCH]);
+    act(GM, { t: "porta", tokenId: door, open: true });
+    expect([shade(TEO, 6, 4), shade(TEO, 7, 1)]).toEqual(["0", PITCH]);
+  });
+  it("o que está coberto não muda o sombreado de quem joga", () => {
+    darken();
+    const cover = Array.from({ length: 9 * 10 }, (_, i) => cellOf({ w: W }, 10 + (i % 10), Math.floor(i / 10)));
+    act(GM, { t: "nevoa", mapId: "m", cells: cover, revealed: false });
+    const before = viewFor(state, TEO)!.shade;
+    put(10, 4, { kind: "objeto", prop: "tocha" });
+    act(GM, { t: "mapa.pintar", mapId: "m", cells: [cover[0]!, cover[1]!], terrain: "r", height: 3 });
+    expect(viewFor(state, TEO)!.shade).toBe(before);
+    // Nem goblin escondido de tocha na mão.
+    const spy = put(4, 4, { kind: "monstro", monster: "goblin" }, true);
+    act(GM, { t: "tocha", tokenId: spy, lit: true });
+    expect(viewFor(state, TEO)!.shade).toBe(before);
+    expect(viewFor(state, GM)!.shade).not.toBe(before);
+  });
+  it("ninguém sabe que o mapa tem escuridão antes de ver o primeiro canto escuro", () => {
+    const far = [cellOf({ w: W }, 28, 4), cellOf({ w: W }, 29, 4)];
+    act(GM, { t: "nevoa", mapId: "m", cells: far, revealed: false });
+    act(GM, { t: "luz", mapId: "m", cells: far, dark: true });
+    expect(viewFor(state, TEO)!.shade).toBeNull();
+    expect(viewFor(state, GM)!.shade).not.toBeNull();
+    act(GM, { t: "nevoa", mapId: "m", cells: [far[0]!], revealed: true });
+    expect(shade(TEO, 28, 4)).toBe(PITCH);
+  });
+  it("cada um acende só a própria tocha; a do mapa é do mestre", () => {
+    const [lamp, chest] = [put(8, 4, { kind: "objeto", prop: "tocha" }), put(9, 4, { kind: "objeto", prop: "bau" })];
+    expect(refuse(LIA, { t: "tocha", tokenId: teo, lit: true })).toMatch(/não é sua/);
+    expect(refuse(LIA, { t: "tocha", tokenId: lamp, lit: false })).toMatch(/não é sua/);
+    expect(refuse(GM, { t: "tocha", tokenId: chest, lit: true })).toMatch(/não acende/);
+    darken();
+    act(GM, { t: "tocha", tokenId: lamp, lit: false });
+    expect(shade(TEO, 8, 4)).toBe(PITCH);
+    act(GM, { t: "tocha", tokenId: lamp, lit: true });
+    expect(state.tokens[lamp]).not.toHaveProperty("lit");
+    expect(shade(TEO, 8, 4)).toBe("0");
+  });
+  it("aumentar a folha leva o escuro junto", () => {
+    darken();
+    act(GM, { t: "mapa.editar", mapId: "m", w: W + 2, h: 10 });
+    const { dark, w, h } = state.maps["m"]!;
+    expect(dark).toHaveLength(w * h);
+    expect(dark![w - 1]).toBe("0");
+    expect(dark![W - 1]).toBe("1");
+  });
+  it("mapa cheio, com vinte tochas, ainda responde rápido", () => {
+    const big = blankMap("m", "Grande", 60, 60, "p");
+    state = { ...state, maps: { m: { ...big, revealed: "1".repeat(3600), dark: "1".repeat(3600) } } };
+    for (let i = 0; i < 20; i++) put((i * 7) % 60, (i * 11) % 60, { kind: "objeto", prop: "tocha" });
+    const start = performance.now();
+    for (let i = 0; i < 10; i++) shadeFor({ ...state }, "m", "grupo");
+    expect((performance.now() - start) / 10).toBeLessThan(60);
+  });
+});
+
+describe("mão levantada e relógio", () => {
+  it("fila na ordem; só o mestre abaixa a dos outros", () => {
+    act(TEO, { t: "mao", up: true });
+    act(LIA, { t: "mao", up: true });
+    expect(viewFor(state, LIA)!.hands).toEqual([TEO, LIA]);
+    expect(refuse(LIA, { t: "mao", up: false, userId: TEO })).toMatch(/Só o mestre/);
+    expect(refuse(GM, { t: "mao", up: true, userId: TEO })).toMatch(/Só o mestre/);
+    act(GM, { t: "mao", up: false, userId: TEO });
+    expect(state.hands).toEqual([LIA]);
+    expect(removeMember(state, LIA).hands).toEqual([]);
+  });
+  it("relógio à vista avisa a mesa; o secreto, ninguém", () => {
+    act(GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 4 });
+    act(GM, { t: "relogio.criar", name: "O ogro acorda", size: 6, hidden: true });
+    const [ice, ogre] = state.clocks;
+    expect(act(GM, { t: "relogio.editar", clockId: ice!.id, filled: 1 })[0]).toMatchObject({ who: "O gelo está cedendo", text: "avançou: 1 de 4." });
+    expect(act(GM, { t: "relogio.editar", clockId: ice!.id, filled: 8 })[0]!.text).toBe("encheu!");
+    expect(state.clocks[0]!.filled).toBe(4);
+    expect(act(GM, { t: "relogio.editar", clockId: ogre!.id, filled: 3 })).toEqual([]);
+    expect(JSON.stringify(viewFor(state, LIA))).not.toContain("ogro");
+    act(GM, { t: "relogio.editar", clockId: ogre!.id, hidden: false });
+    expect(viewFor(state, LIA)!.clocks[1]).toMatchObject({ name: "O ogro acorda", filled: 3 });
+  });
+});
+
+describe("na sessão passada", () => {
+  it("conta quem caiu, o maior golpe e os naturais, sem o que era segredo", () => {
+    const [foe, spy] = [put(5, 4, { kind: "monstro", monster: "goblin" }), put(9, 4, { kind: "monstro", monster: "orc" }, true)];
+    act(GM, { t: "sessao.abrir" });
+    act(GM, { t: "narrar", text: "A neve engoliu a trilha." });
+    // 20 na iniciativa não é façanha.
+    dice = [20];
+    act(GM, { t: "iniciativa.rolar", tokenIds: [lia] });
+    dice = [20];
+    act(TEO, { t: "rolar", formula: "1d20+5", label: "Ataque com Espada longa" });
+    const [hit] = act(TEO, { t: "rolar", formula: "1d8+3", label: "Dano de Espada longa", attack: { part: "dano", strike: "corte", targetId: foe } });
+    act(GM, { t: "pv", tokenIds: [foe], delta: -25, of: hit!.id });
+    act(GM, { t: "pv", tokenIds: [spy], delta: -40 });
+    const [oops] = act(GM, { t: "pv", tokenIds: [lia], delta: -30 });
+    act(GM, { t: "pv.desfazer", ids: [oops!.id] });
+    act(GM, { t: "pv", tokenIds: [teo], delta: -sheetOf(TEO).data.hp });
+    dice = [1];
+    act(LIA, { t: "rolar", formula: "1d20", label: "Furtividade" });
+    act(GM, { t: "narrar", text: "O chão tremeu." });
+    act(GM, { t: "sessao.encerrar" });
+    expect(state.recap!.text.split("\n")).toEqual([
+      "A neve engoliu a trilha.",
+      "Foi derrotado: Goblin.",
+      "Foi ao chão: Brom.",
+      "Maior golpe: Brom tirou 25 de Goblin com Espada longa.",
+      "20 natural: Brom.",
+      "1 natural: Aurora.",
+      "O chão tremeu.",
+    ]);
+    expect(state.recap!.text).not.toMatch(/Orc|30/);
+  });
+  it("só o mestre lê e corrige; a próxima sessão abre com ele", () => {
+    expect(refuse(GM, { t: "resumo.salvar", text: "x" })).toMatch(/quando a sessão termina/);
+    act(GM, { t: "sessao.abrir" });
+    act(GM, { t: "sessao.encerrar" });
+    expect(state.recap).toEqual({ session: 1, text: "" });
+    act(GM, { t: "resumo.salvar", text: "O gelo cedeu." });
+    expect(viewFor(state, LIA)!.recap).toBeNull();
+    expect(viewFor(state, GM)!.recap!.text).toBe("O gelo cedeu.");
+    const lines = act(GM, { t: "sessao.abrir" });
+    expect(lines.map((l) => [l.kind, l.text, l.session])).toEqual([["sessao", "Começou a sessão 2.", 2], ["resumo", "O gelo cedeu.", 2]]);
+    expect(state.recap).toBeNull();
+  });
+});
+
+it("visível para o grupo é visível para alguém dele", () => {
+  darken();
+  const ids = [3, 9, 14, 20, 28].map((x) => put(x, 2, { kind: "monstro", monster: "goblin" }));
+  state = { ...state, maps: { m: { ...state.maps["m"]!, revealed: setCells(state.maps["m"]!.revealed, [2 * W + 9], "0") } } };
+  for (const id of ids) expect(tokenVisible(state, state.tokens[id]!)).toBe(sees(LIA, id) || sees(TEO, id));
+});

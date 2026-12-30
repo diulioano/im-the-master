@@ -609,6 +609,26 @@
     transform: translateY(-10px) rotate(-1.2deg);
   }
 }
+/* A figurinha é colada, fica e descola. */
+@keyframes stick {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(14deg);
+  }
+  7% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-9deg);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) rotate(4deg);
+  }
+}
 @utility animate-drop-in {
   animation: drop-in 0.22s ease-out both;
 }

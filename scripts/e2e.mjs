@@ -1,7 +1,8 @@
 /**
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
- * sinal no mapa, cair e voltar.
+ * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, reforço no
+ * combate, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -184,6 +185,85 @@ assert.equal(signals(g).length, 2);
 assert.deepEqual([signals(p).length, signals(t).length], [1, 1], "apontar lugar coberto só aparece para o mestre");
 t.ws.close();
 console.log("ok  olha aqui");
+
+p.ws.send(JSON.stringify({ t: "figurinha", sticker: "risada" }));
+p.ws.send(JSON.stringify({ t: "figurinha", sticker: "<img>" }));
+assert.equal((await p.send({ t: "mao", up: true })).t, "mudou");
+await settle();
+assert.deepEqual(g.frames.filter((f) => f.t === "figurinha").map((f) => [f.userId, f.sticker]), [[p.view.you.userId, "risada"]], "só passa figurinha da lista");
+assert.deepEqual(g.view.hands, [p.view.you.userId]);
+await g.send({ t: "mao", up: false, userId: p.view.you.userId });
+await settle();
+assert.deepEqual(p.view.hands, []);
+console.log("ok  figurinha e quero falar");
+
+const mine = g.view.sheets.find((s) => s.ownerId === p.view.you.userId).id;
+const asked = p.frames.length;
+await g.send({ t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [mine], dc: 13, secret: true });
+await settle();
+assert.equal(p.view.trial.name, "Percepção");
+assert.equal((await g.send({ t: "teste.pedir", what: { kind: "pericia", skill: "voar" }, ids: [mine] })).t, "erro");
+await p.send({ t: "teste.rolar", sheetId: mine });
+await settle();
+assert.equal(p.view.trial, null, "rolou, o papel some");
+assert.ok(Number.isInteger(g.view.trial.seats[0].total));
+assert.ok(!/"dc"|"total"|CD 13/.test(JSON.stringify(p.frames.slice(asked))), "nem a CD nem o número chegam a quem rolou no escuro");
+await g.send({ t: "teste.encerrar" });
+console.log("ok  pedir teste");
+
+const spot = (await g.send({ t: "peca.por", mapId: map.id, x: 2, y: 2, what: { kind: "monstro", monster: "lobo" }, hidden: false })).patch.tokens.find((x) => x.monster === "lobo" && x.x === 2 && x.y === 2);
+await settle();
+assert.ok(p.view.tokens.some((x) => x.id === spot.id), "no claro, a Lia vê o lobo");
+await g.send({ t: "nevoa", mapId: map.id, cells: [map.w * 2 + 2], revealed: true });
+await g.send({ t: "mapa.pintar", mapId: map.id, cells: [map.w * 1 + 2, map.w * 1 + 3, map.w * 2 + 3, map.w * 3 + 3, map.w * 3 + 2], terrain: "r", height: 3 });
+await g.send({ t: "mapa.pintar", mapId: map.id, cells: [map.w * 1 + 1, map.w * 2 + 1, map.w * 3 + 1], terrain: "r", height: 3 });
+const lit = p.frames.length;
+await g.send({ t: "luz", mapId: map.id, cells: [map.w * 2 + 2], dark: true });
+await settle();
+assert.equal(p.view.shade[map.w * 2 + 2], "3");
+assert.ok(!p.view.tokens.some((x) => x.id === spot.id), "no breu, o lobo some da visão dela");
+assert.ok(!JSON.stringify(p.frames.slice(lit)).includes(spot.id), "e nem o identificador chega");
+assert.ok(g.view.tokens.some((x) => x.id === spot.id));
+await g.send({ t: "tocha", tokenId: spot.id, lit: true });
+await settle();
+assert.ok(p.view.tokens.some((x) => x.id === spot.id), "com tocha na mão, aparece");
+assert.equal((await p.send({ t: "luz", mapId: map.id, cells: [0], dark: true })).t, "erro");
+console.log("ok  luz e escuridão");
+
+await g.send({ t: "relogio.criar", name: "O gelo está cedendo", size: 4 });
+const hush = p.frames.length;
+await g.send({ t: "relogio.criar", name: "Reforço dos goblins", size: 6, hidden: true });
+await settle();
+assert.equal(p.frames.length, hush, "relógio secreto não manda nada ao jogador");
+await g.send({ t: "relogio.editar", clockId: g.view.clocks[0].id, filled: 3 });
+await settle();
+assert.deepEqual(p.view.clocks.map((c) => [c.name, c.filled]), [["O gelo está cedendo", 3]]);
+console.log("ok  relógio de perigo");
+
+await g.send({ t: "iniciativa.rolar", tokenIds: [me.id, foe.id] });
+await g.send({ t: "iniciativa.proximo" });
+await g.send({ t: "iniciativa.proximo" });
+await settle();
+const [round, playing] = [g.view.turn.round, g.view.turn.current];
+await g.send({ t: "iniciativa.entrar", tokenIds: [spot.id] });
+await settle();
+assert.deepEqual([g.view.turn.round, g.view.turn.current, g.view.turn.order.length], [round, playing, 3], "reforço entra sem mexer na rodada nem na vez");
+await g.send({ t: "iniciativa.encerrar" });
+console.log("ok  reforço no combate");
+
+await g.send({ t: "sessao.abrir" });
+await g.send({ t: "narrar", text: "A ponte range." });
+await g.send({ t: "pv", tokenIds: [spot.id], delta: -50 });
+await g.send({ t: "sessao.encerrar" });
+await settle();
+assert.match(g.view.recap.text, /A ponte range\.[\s\S]*Lobo/);
+assert.equal(p.view.recap, null, "o rascunho do resumo é só do mestre");
+await g.send({ t: "resumo.salvar", text: "O lobo caiu e a ponte aguentou." });
+await g.send({ t: "sessao.abrir" });
+await settle();
+assert.ok(p.log.some((e) => e.kind === "resumo" && e.text === "O lobo caiu e a ponte aguentou."));
+assert.equal(g.view.recap, null);
+console.log("ok  na sessão passada");
 
 p.ws.close();
 await g.send({ t: "nevoa", mapId: map.id, cells: map.rooms.find((r) => r.name === "Refeitório").cells, revealed: true });

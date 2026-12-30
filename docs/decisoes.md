@@ -97,6 +97,36 @@ O que continua sem vazar: bilhete não sai do servidor para mais ninguém; porta
 
 Os sons são sintetizados em `src/ui/sound.ts`, sem arquivo para baixar.
 
+## Testes, luz, figurinhas, relógio e resumo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quem chega no meio do combate | Rolar tudo de novo volta para a rodada 1 | Entra pela iniciativa que tirar; a vez e a rodada não mudam. No empate, quem já estava joga antes |
+| Monstro caído na ordem | O mestre passa a vez de quem não joga | Pulado. Personagem a 0 PV continua, porque é na vez dele que rola contra a morte |
+| Teste pedido com a CD na tela | O jogador sabe a conta antes de rolar | A CD só existe para o mestre. No teste escondido, nem o número volta para quem rolou |
+| Resistência aplica o dano sozinha | O site não conhece Evasão nem resistência a frio | Os botões de tudo e de metade continuam ali; "Aplicar em todos" é um clique do mestre |
+| O mestre recarrega a página com a resistência pela metade | O dano se perde | O bilhete volta, montado a partir do diário |
+| Escuridão esconde o terreno | Seria uma segunda névoa, com outra regra | Revelar mostra o lugar; a luz mostra quem está nele. O chão no breu fica quase preto, mas desenhado |
+| Colega no breu some do mapa | On-line, a pessoa acha que caiu da mesa | Personagem de jogador nunca some |
+| O que vale para o diário e para "quem está à vista" | Cada um lê um diário diferente | Mapa e varal são de cada pessoa; o diário é do grupo: basta um enxergar |
+| Penumbra dá desvantagem em Percepção | O site já não aplica desvantagem sozinho | Só desenha. Quem decide é o mestre |
+| Tocha acaba depois de uma hora | Contar minuto dá trabalho e a mesa esquece | Acende e apaga; o tempo fica com o mestre, que pode usar um relógio |
+| Figurinha no meio da tela | Tampa o mapa em toda piada | Cola no papel da pessoa e some em 4 segundos. Quem não tem papel aparece num bilhete pequeno |
+| "Quero falar" como figurinha | Some antes de o mestre ver | A mão fica levantada, em fila, até o mestre passar a palavra |
+| Relógio secreto | A mesa percebe que algo avançou | Não manda nada aos jogadores, nem linha no diário |
+| Resumo escrito por IA | O briefing não quer narração automática | O diário conta fatos: falas do mestre, quem caiu, maior golpe, 20 e 1 naturais. O mestre corrige antes de alguém ler |
+
+Regras do SRD 5.1 usadas: tocha dá luz plena até 6 m e penumbra por mais 6 m; visão no escuro alcança 18 m, trata penumbra como luz e escuridão como penumbra; 20 e 1 naturais não decidem teste nem resistência.
+
+O que não vaza:
+
+- Antes de ver o primeiro canto escuro, o jogador não recebe sinal de que o mapa tem escuridão.
+- Tocha e parede debaixo da névoa não mudam o sombreado de quem joga.
+- Monstro que ninguém do grupo enxerga não chega ao aparelho de nenhum jogador, nem no mapa, nem no varal, nem no diário. Se só um colega o vê, os outros o conhecem apenas pelo diário.
+- A resistência dos monstros e o resumo ainda não revisado são só do mestre.
+
+Como foi feito: `shared/light.ts` calcula uma letra por quadrado para cada pessoa (claro, penumbra, só visão no escuro, breu), no servidor, e a visão já sai filtrada. `shared/trial.ts` guarda o pedido de teste e as resistências dos monstros; `shared/recap.ts` monta o resumo.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

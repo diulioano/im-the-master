@@ -49,7 +49,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 | Tecla | Faz |
 |---|---|
-| M, T, A, R, P | Mover, Terreno, Altura, Revelar, Peças (mestre) |
+| M, T, A, R, L, P | Mover, Terreno, Altura, Revelar, Luz, Peças (mestre) |
 | V segurado | Mostra o que os jogadores veem (mestre) |
 | N | Próximo na iniciativa (mestre) |
 | C | Alterna entre visto de cima e em pé |
@@ -72,7 +72,9 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha e círculo pintam os quadrados atingidos antes de rolar.
 
-Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade.
+Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade. Se o ataque pede resistência, "Pedir resistência" chama cada jogador para rolar a sua; os monstros rolam na hora. Quando todos rolaram, "Aplicar em todos" tira tudo de quem falhou e metade de quem passou.
+
+Alguém chegou com o combate andando? Selecione a peça e clique em "Pôr no combate", ou use "Mostrar e pôr no combate" quando o site avisar que tem alguém escondido. Entra pela iniciativa que tirar, sem voltar para a rodada 1. Monstro no chão perde a vez.
 
 Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por linha.
 
@@ -80,10 +82,25 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 
 ## Durante a sessão
 
+- **Pedir teste:** o botão com os dados, no alto, ou "Pedir teste" no caderno. O mestre escolhe a perícia, a resistência ou o atributo e quem rola; cada jogador recebe um botão, já com o bônus dele. A CD é opcional e nunca aparece para os jogadores. "Só eu vejo os números" serve para Percepção e Furtividade.
+- **Figurinhas e "Quero falar":** no botão da carinha. A figurinha cola por uns segundos no papel da pessoa, no varal. "Quero falar" levanta a mão até o mestre passar a palavra.
+- **Relógio de perigo:** no caderno do mestre, sem nada selecionado. Um círculo de 4, 6 ou 8 fatias, à vista de todos ou só do mestre, que avança um pedaço por clique.
+- **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
 - **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
+
+## Luz e escuridão
+
+Com a ferramenta Luz, o mestre escurece uma sala por clique, com o pincel, ou o mapa todo. Dali em diante cada um vê o mapa pelos olhos do próprio personagem:
+
+- Tocha e fogueira iluminam até 6 m e deixam penumbra até 12 m. Parede e porta fechada seguram a luz. O mestre apaga e acende clicando nelas.
+- Elfos, anões e outras raças com visão no escuro enxergam até 18 m sem luz nenhuma.
+- Quem não enxerga acende uma tocha na própria ficha, e todos passam a ver aquele lugar.
+- Monstro no breu some da tela de quem não o enxerga. Os colegas aparecem sempre.
+
+A mina que vem de exemplo já é escura.
 
 ## Onde fica cada coisa
 

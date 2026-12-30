@@ -3,7 +3,7 @@ import { SCHEMA_VERSION, type RoomState } from "./room";
 
 export type Row = { kind: string; id: string; json: string };
 const COLLECTIONS = ["members", "maps", "tokens", "sheets"] as const;
-const SINGLES = ["schema", "table", "activeMapId", "turn", "session", "recent"] as const;
+const SINGLES = ["schema", "table", "activeMapId", "turn", "session", "recent", "trial", "hands", "clocks", "recap"] as const;
 
 export function changedRows(prev: RoomState | null, next: RoomState): { put: Row[]; del: { kind: string; id: string }[] } {
   const put: Row[] = [];
@@ -25,7 +25,11 @@ export function hydrate(rows: Row[]): RoomState | null {
   if (solo.get("schema") !== SCHEMA_VERSION) throw new Error(`Versão de mesa desconhecida: ${String(solo.get("schema"))}`);
   const state: Record<string, unknown> = Object.fromEntries(solo);
   for (const kind of COLLECTIONS) state[kind] = Object.fromEntries(rows.filter((r) => r.kind === kind).map((r) => [r.id, JSON.parse(r.json) as unknown]));
-  // Mesa gravada antes de existir o desfazer.
+  // Mesa gravada antes de estes campos existirem.
   state.recent ??= [];
+  state.trial ??= null;
+  state.hands ??= [];
+  state.clocks ??= [];
+  state.recap ??= null;
   return state as RoomState;
 }

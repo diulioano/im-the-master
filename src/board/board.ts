@@ -4,6 +4,7 @@
  */
 import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Band, type Point } from "../../shared/aim";
 import { deathState, type Death } from "../../shared/life";
+import { isLamp, type Shade } from "../../shared/light";
 import { FOG, TERRAINS, formatMeters, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
 import type { Area } from "../../shared/srd";
@@ -15,13 +16,14 @@ import { LEVEL, basisOf, depth, paintOrder, pick, project, unproject, type Basis
 import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
 import type { Cue, CueOptions } from "../ui/sound";
-import { TEX, blast, danger, scribble, sideTexture, topTexture, vellum } from "./textures";
+import { TEX, blast, danger, gloom, scribble, sideTexture, topTexture, vellum } from "./textures";
 
 export type Tool =
   | { kind: "mover" }
   | { kind: "terreno"; terrain: Terrain; brush: number }
   | { kind: "altura"; height: number; brush: number }
   | { kind: "nevoa"; mode: "sala" | "revelar" | "cobrir"; brush: number }
+  | { kind: "luz"; mode: "sala" | "escuro" | "claro"; brush: number }
   | { kind: "laco"; brush: number }
   | { kind: "peca"; size: 1 | 2 };
 
@@ -89,9 +91,9 @@ type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolea
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
 /** Qual desenho a peça usa agora: a porta tem dois. */
-export const artOf = (t: Pick<TokenView, "look" | "open">): string => (t.open ? "portaAberta" : t.look);
-const lookKey = (t: TokenView): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : artOf(t));
-export const spriteFor = (t: Pick<TokenView, "doll" | "look" | "open">): Sprite => (t.doll ? doll(t.doll) : spriteOf(artOf(t)));
+export const artOf = (t: Pick<TokenView, "look" | "open" | "lit">): string => (t.open ? "portaAberta" : t.lit === false && isLamp(t.look) ? `${t.look}Apagada` : t.look);
+const lookKey = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : artOf(t));
+export const spriteFor = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): Sprite => (t.doll ? doll(t.doll) : spriteOf(artOf(t)));
 
 export class Board {
   private ctx: CanvasRenderingContext2D;
@@ -139,7 +141,8 @@ export class Board {
   private tags: Rect[] = [];
   private rings: AimScene["rings"] | null = null;
   /** Mesa, folha e terreno prontos enquanto a câmera e o mapa não mudam. */
-  private ground: { canvas: HTMLCanvasElement; key: string; map: MapView } | null = null;
+  private ground: { canvas: HTMLCanvasElement; key: string; map: MapView; shade: Shade | null } | null = null;
+  private shade: Shade | null = null;
 
   private marks = new Set<number>();
   private hover = -1;
@@ -519,6 +522,11 @@ export class Board {
     cells.forEach((c, i) => this.reveals.set(c, now + ((dist[i]! - near) / span) * Math.min(spread, span * 90) + (hash(c) % 60)));
   }
 
+  /** Quanto cada quadrado está escuro para quem olha. */
+  setShade(shade: Shade | null): void {
+    this.shade = shade;
+    this.redraw();
+  }
   setTool(tool: Tool): void {
     this.tool = tool;
     this.dress();
@@ -687,7 +695,7 @@ export class Board {
           if (cell >= 0 && this.map) this.on.place(cell % this.map.w, Math.floor(cell / this.map.w));
           return;
         default:
-          if (this.tool.kind === "nevoa" && this.tool.mode === "sala") {
+          if ((this.tool.kind === "nevoa" || this.tool.kind === "luz") && this.tool.mode === "sala") {
             const room = this.roomAt(cell);
             if (room) this.on.room(room.id);
             return;
@@ -909,7 +917,7 @@ export class Board {
         spots.push([x, y]);
         paintFloat(ctx, f, now, x, y, scale, this.calm);
       }
-      if (this.tool.kind === "nevoa" || this.tool.kind === "laco") this.paintRoomNames(b, map);
+      if (this.tool.kind === "nevoa" || this.tool.kind === "luz" || this.tool.kind === "laco") this.paintRoomNames(b, map);
       this.paintSignals(b, now);
     }
     this.on.frame();
@@ -928,7 +936,7 @@ export class Board {
   private paintGround(b: Basis, map: MapView, cells: () => void): void {
     const { ctx, dpr } = this;
     const key = [this.canvas.width, this.canvas.height, this.gm, b.ox, b.oy, b.ux, b.uy, b.vx, b.vy].join("|");
-    if (this.ground?.key !== key || this.ground.map !== map) {
+    if (this.ground?.key !== key || this.ground.map !== map || this.ground.shade !== this.shade) {
       const canvas = this.ground?.canvas ?? document.createElement("canvas");
       canvas.width = this.canvas.width;
       canvas.height = this.canvas.height;
@@ -937,7 +945,7 @@ export class Board {
       this.paintBackdrop(b, map);
       cells();
       this.ctx = ctx;
-      this.ground = { canvas, key, map };
+      this.ground = { canvas, key, map, shade: this.shade };
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.ground.canvas, 0, 0);
@@ -1143,6 +1151,10 @@ export class Board {
       if (room) for (const c of room.cells) out.set(c, marker);
       return out;
     }
+    if (tool.kind === "luz" && tool.mode === "sala") {
+      for (const c of this.roomAt(this.hover)?.cells ?? []) out.set(c, marker);
+      return out;
+    }
     if (tool.kind === "laco") for (const c of this.marks) out.set(c, marker);
     if (drag?.kind === "stroke") for (const c of drag.cells) out.set(c, marker);
     else if (this.hover >= 0) for (const c of this.brushCells(this.hover)) out.set(c, marker);
@@ -1176,8 +1188,17 @@ export class Board {
       return Number(map.height[n]);
     };
 
+    const level = this.shade?.[c];
+    const dark = level === "1" || level === "2" || level === "3" ? gloom(level, hash(c)) : null;
     ctx.save();
     if (p < 1) ctx.globalAlpha = clamp((p - 0.15) / 0.4);
+    /** O mestre precisa ler o mapa: para ele o escuro é só um aviso. */
+    const alpha = ctx.globalAlpha;
+    const shadow = (paint: () => void) => {
+      if (this.gm) ctx.globalAlpha = alpha * 0.5;
+      paint();
+      ctx.globalAlpha = alpha;
+    };
     for (let i = 0; i < 4; i++) {
       if (!facing[i]) continue;
       const [dx, dy] = DIRS[i]!;
@@ -1193,6 +1214,7 @@ export class Board {
         const part = Math.min(1, tall - done);
         ctx.setTransform((dpr * (r[0] - l[0])) / TEX, (dpr * (r[1] - l[1])) / TEX, 0, (dpr * b.up) / TEX, dpr * l[0], dpr * (l[1] + done * b.up));
         ctx.drawImage(tex, 0, 0, TEX, part * TEX, -0.6, -0.6, TEX + 1.2, part * TEX + 1.2);
+        if (dark) shadow(() => ctx.drawImage(dark, 0, 0, TEX, part * TEX, -0.6, -0.6, TEX + 1.2, part * TEX + 1.2));
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const drop = tall * b.up;
@@ -1204,6 +1226,7 @@ export class Board {
       }
     }
     this.paintTexture(b, topTexture(t, x, y), x, y, h);
+    if (dark) shadow(() => this.paintTexture(b, dark, x, y, h));
     if (this.gm && map.revealed[c] !== "1") this.paintTexture(b, vellum(), x, y, h);
     ctx.restore();
 
@@ -1549,7 +1572,7 @@ export class Board {
       this.rects.push({ id: t.id, rect, prop: s.prop });
     }
     // O fogo treme de carona no relógio da peça da vez: sozinho ele não acorda o tabuleiro.
-    const alive = (this.turnToken === t.id || this.selected.has(t.id) || FLICKERS.has(t.look)) && !this.calm;
+    const alive = (this.turnToken === t.id || this.selected.has(t.id) || (FLICKERS.has(t.look) && t.lit !== false)) && !this.calm;
     const fall = this.falls.get(t.id);
     const crossed = fall ? (fall.down ? now - fall.at > FALL_MS * 0.6 : false) : t.down;
     const image = this.spriteImage(t, sprite, alive ? this.boil : 0, k, crossed);
@@ -1564,6 +1587,7 @@ export class Board {
       ctx.restore();
     }
     ctx.globalAlpha = 1;
+    if (ghost === 1 && t.lit && !isLamp(t.look) && !t.down) this.paintTorch(gx + w * 0.47, bottom - h * 0.32, k * 0.64);
     if (ghost === 1 && this.turnToken === t.id) {
       const bob = this.calm ? 0 : Math.sin(now / 180) * 3;
       const [ax, ay] = [gx, rect.y - 14 - bob];
@@ -1579,6 +1603,14 @@ export class Board {
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  /** Tocha na mão: diz de quem é a luz sem abrir a ficha. */
+  private paintTorch(x: number, y: number, k: number): void {
+    const sprite = spriteOf("tocha");
+    const image = this.spriteImage({ look: "tocha" }, sprite, 0, k, false);
+    const [w, h, e] = [sprite.w * k, sprite.h * k, EDGE * k];
+    this.ctx.drawImage(image, x - w / 2 - e, y - h * 0.62 - e, w + e * 2, h + e * 2);
   }
 
   private paintRing(x: number, y: number, r: number, squash: number, kind: "pode" | "longe" | "alvo"): void {
@@ -1610,7 +1642,7 @@ export class Board {
     ctx.globalAlpha = 1;
   }
 
-  private spriteImage(t: TokenView, sprite: Sprite, frame: number, k: number, down: boolean): HTMLCanvasElement {
+  private spriteImage(t: Pick<TokenView, "doll" | "look" | "open" | "lit">, sprite: Sprite, frame: number, k: number, down: boolean): HTMLCanvasElement {
     // Degraus de meia oitava: redesenha poucas vezes ao dar zoom e nunca borra.
     const scale = 2 ** (Math.ceil(Math.log2(Math.max(0.2, k * this.dpr)) * 2) / 2);
     const key = `${lookKey(t)}|${frame}|${scale}|${down ? 1 : 0}`;

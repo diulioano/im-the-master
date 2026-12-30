@@ -1,4 +1,4 @@
-/** As ferramentas do mestre: uma tira com cinco verbos e, ao lado, só as opções do que está em uso. */
+/** As ferramentas do mestre: uma tira com seis verbos e, ao lado, só as opções do que está em uso. */
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
@@ -18,6 +18,7 @@ export const VERBS = [
   { id: "terreno", name: "Terreno", key: "T" },
   { id: "altura", name: "Altura", key: "A" },
   { id: "revelar", name: "Revelar", key: "R" },
+  { id: "luz", name: "Luz", key: "L" },
   { id: "pecas", name: "Peças", key: "P" },
 ] as const;
 export type Verb = (typeof VERBS)[number]["id"];
@@ -68,9 +69,10 @@ type Props = {
   lasso: number[];
   clearLasso: () => void;
   onUndo?: (() => void) | undefined;
+  darken: (cells: number[], dark: boolean) => void;
 };
 
-export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLasso, onUndo }: Props) {
+export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLasso, onUndo, darken }: Props) {
   const { tool, setTool, view, run } = useTable();
   const [roomName, setRoomName] = useState("");
   const close = () => setVerb("mover");
@@ -85,6 +87,33 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
     </Btn>
   );
 
+  const light = (mode: Extract<Tool, { kind: "luz" }>["mode"], name: string) => (
+    <Btn small className="w-full" aria-pressed={tool.kind === "luz" && tool.mode === mode} onClick={() => setTool({ kind: "luz", mode, brush: "brush" in tool ? tool.brush : 3 })}>
+      {name}
+    </Btn>
+  );
+
+  if (verb === "luz" && tool.kind === "luz" && view.map) {
+    const { map } = view;
+    const dark = map.dark?.includes("1");
+    return (
+      <Panel title="Luz" onClose={close}>
+        <div className="min-h-0 overflow-y-auto">
+          <div className="flex flex-col gap-1.5">
+            {light("sala", "Uma sala por clique")}
+            {light("escuro", "Pincel: escurecer")}
+            {light("claro", "Pincel: clarear")}
+            <Btn small className="w-full" onClick={() => darken([...map.terrain].map((_, c) => c), !dark)}>
+              {dark ? "Clarear o mapa todo" : "Escurecer o mapa todo"}
+            </Btn>
+          </div>
+          {tool.mode !== "sala" && <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />}
+          <p className="mt-3 text-sm text-graphite">{tool.mode === "sala" && (map.rooms.length ? "Clique na sala para escurecer. De novo, para clarear. " : "Este mapa ainda não tem salas marcadas. ")}No escuro, cada um vê só até onde a luz, ou a visão no escuro dele, alcança. Tocha e fogueira ficam em Peças.</p>
+          {undo}
+        </div>
+      </Panel>
+    );
+  }
   if (verb === "terreno" && tool.kind === "terreno")
     return (
       <Panel title="Terreno" onClose={close}>

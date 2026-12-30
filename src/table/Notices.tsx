@@ -39,7 +39,7 @@ export function HpUndo({ lines, onDone }: { lines: LogView[]; onDone: () => void
             <strong className="text-pen">{one!.who}</strong> {one!.text}
           </>
         ) : (
-          `${n} de ${one!.delta! < 0 ? "dano" : "cura"} em ${lines.length} peças.`
+          `${lines.every((l) => l.delta === one!.delta) ? `${n} de ` : ""}${one!.delta! < 0 ? "dano" : "cura"} em ${lines.length} peças.`.replace(/^./, (c) => c.toUpperCase())
         )}
       </span>
       <Btn small onClick={() => undoHp(lines.map((l) => l.id))} title="Ctrl+Z">

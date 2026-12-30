@@ -33,6 +33,8 @@ export type GameMap = {
   height: string;
   /** "1" = os jogadores já viram. */
   revealed: string;
+  /** "1" = sem luz própria. Sem o campo, o mapa inteiro é claro. */
+  dark?: string;
   rooms: Room[];
 };
 
@@ -65,6 +67,7 @@ export function resizeMap(m: GameMap, w: number, h: number): GameMap {
     terrain: grow(m.terrain, "."),
     height: grow(m.height, "0"),
     revealed: grow(m.revealed, "0"),
+    ...(m.dark ? { dark: grow(m.dark, "0") } : {}),
     rooms: m.rooms
       .map((r) => ({
         ...r,

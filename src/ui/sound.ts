@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import type { Strike } from "../../shared/srd";
 
-export type Cue = Strike | "dados" | "acerto" | "falha" | "dano" | "cura" | "queda" | "levanta" | "morte" | "estavel" | "abre" | "fecha" | "revelar" | "sinal" | "vez" | "bilhete";
+export type Cue = Strike | "dados" | "acerto" | "falha" | "dano" | "cura" | "queda" | "levanta" | "morte" | "estavel" | "abre" | "fecha" | "revelar" | "sinal" | "vez" | "bilhete" | "cola" | "tique";
 export type CueOptions = { /** Espera antes de tocar, em ms. */ wait?: number; /** Quando o golpe encosta, a partir do começo. */ hit?: number; /** Quantos dados. */ dice?: number };
 
 /* ---------- escolha da pessoa ---------- */
@@ -214,6 +214,12 @@ export function score(ctx: BaseAudioContext, out: AudioNode, cue: Cue, t0: numbe
       tone(0, { from: 659, ms: 520, gain: 0.3 });
       tone(0, { from: 1318, ms: 300, gain: 0.08 });
       return tone(170, { from: 988, ms: 760, gain: 0.3 });
+    case "cola":
+      hiss(0, { from: 1400, to: 3600, ms: 60, gain: 0.3, attack: 8 });
+      return tap(70, 0.4, 0.8);
+    case "tique":
+      tap(0, 0.5, 1.4);
+      return tap(240, 0.42, 1.1);
     case "bilhete":
       for (const at of [0, 70, 165]) hiss(at, { from: 5200, to: 2800, ms: 60, gain: 0.17, attack: 10 });
       return tone(210, { from: 784, ms: 320, gain: 0.2 });

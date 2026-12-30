@@ -7,7 +7,7 @@ import { cryptoRng } from "../shared/dice";
 import { changedRows, hydrate, type Row } from "../shared/persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type LogEntry, type RoomState } from "../shared/room";
 import { withSampleMap } from "../shared/sample";
-import { logFor, patchBetween, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
+import { isSticker, logFor, patchBetween, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
 import { randomId } from "./crypto";
 import type { Env } from "./env";
 
@@ -120,6 +120,11 @@ export class TableRoom extends DurableObject<Env> {
       }
       return;
     }
+    if (msg.t === "figurinha") {
+      if (!isSticker(msg.sticker) || !this.takeToken(seat.userId)) return;
+      for (const other of this.ctx.getWebSockets()) this.send(other, { t: "figurinha", userId: seat.userId, sticker: msg.sticker });
+      return;
+    }
     if (msg.t !== "cmd" || typeof msg.cmdId !== "string" || msg.cmdId.length > 64) return this.send(ws, { t: "erro", error: "Mensagem inválida." });
 
     const cmdId = msg.cmdId;
@@ -130,7 +135,7 @@ export class TableRoom extends DurableObject<Env> {
 
     const parsed = CommandSchema.safeParse(msg.cmd);
     if (!parsed.success) return this.send(ws, { t: "erro", error: parsed.error.issues[0]?.message ?? "Comando inválido.", cmdId });
-    const result = apply(state, seat.userId, parsed.data, { now: Date.now(), rng: cryptoRng, newId: () => randomId("") });
+    const result = apply(state, seat.userId, parsed.data, { now: Date.now(), rng: cryptoRng, newId: () => randomId(""), history: () => this.sessionLog() });
     if (!result.ok) return this.send(ws, { t: "erro", error: result.error, cmdId });
     this.commit(result.state, result.log, { ws, cmdId, dedupe });
 
@@ -187,6 +192,15 @@ export class TableRoom extends DurableObject<Env> {
       if (!patch && !lines.length && !cmdId) continue;
       this.send(ws, { t: "mudou", ...(patch ? { patch } : {}), ...(lines.length ? { log: lines } : {}), ...(cmdId ? { cmdId } : {}) });
     }
+  }
+
+  /** O diário da sessão aberta, para o resumo. */
+  private sessionLog(): LogEntry[] {
+    const number = this.state?.session?.number ?? -1;
+    return this.ctx.storage.sql
+      .exec<{ json: string }>("SELECT json FROM log WHERE json_extract(json, '$.session') = ? ORDER BY seq", number)
+      .toArray()
+      .map((r) => JSON.parse(r.json) as LogEntry);
   }
 
   private visibleLog(entries: LogEntry[], view: View, opts: ViewOptions): LogView[] {

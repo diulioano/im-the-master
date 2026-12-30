@@ -7,9 +7,12 @@
  */
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
 import type { Death } from "./life";
+import { isLamp, isLit, shadeFor, type Shade } from "./light";
 import { FOG, cellOf, inside, type Room } from "./map";
-import { deathOf, disguised, isProp, tokenVisible, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
+import type { Recap } from "./recap";
+import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterId } from "./srd";
+import { passes, trialName, type TrialWhat } from "./trial";
 
 export type TokenView = {
   id: string;
@@ -29,6 +32,8 @@ export type TokenView = {
   death?: Death;
   /** Porta aberta. */
   open?: true;
+  /** Criatura com tocha na mão, ou lampião apagado. */
+  lit?: boolean;
   /** Só o mestre recebe. */
   hidden?: boolean;
   unseen?: boolean;
@@ -36,9 +41,12 @@ export type TokenView = {
   hp?: number;
   maxHp?: number;
 };
-export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[] };
+export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
 export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character } | { full: false; data: CharacterSummary });
 export type TurnView = { round: number; order: { tokenId: string; init: number }[]; /** null = é a vez de alguém que você não vê. */ current: string | null };
+
+/** O mestre recebe todos; quem joga, só o que falta rolar com as próprias fichas. */
+export type TrialView = { id: string; what: TrialWhat; name: string; secret: boolean; dc?: number; of?: string; seats: { id: string; name: string; total?: number; crit?: "acerto" | "falha"; ok?: boolean }[] };
 
 export type View = {
   you: { userId: string; role: Member["role"]; name: string };
@@ -52,6 +60,14 @@ export type View = {
   turn: TurnView | null;
   /** Linhas do diário que esta pessoa ainda pode desfazer. */
   undo: string[];
+  /** Quanto cada quadrado está escuro para esta pessoa. null = mapa claro. */
+  shade: Shade | null;
+  trial: TrialView | null;
+  /** Quem quer falar, na ordem. */
+  hands: string[];
+  clocks: Clock[];
+  /** Só o mestre: o resumo que abre a próxima sessão. */
+  recap: Recap | null;
 };
 
 export type ViewOptions = {
@@ -71,7 +87,8 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   const tokens: TokenView[] = [];
   for (const t of Object.values(state.tokens)) {
     if (t.mapId !== mapId) continue;
-    const seen = tokenVisible(state, t);
+    // O mestre pensa no grupo; cada jogador só recebe o que os próprios olhos alcançam.
+    const seen = me.role === "mestre" ? tokenVisible(state, t) : tokenSeenBy(state, t, userId);
     if (!gm && !seen) continue;
     const sheet = t.charId ? state.sheets[t.charId] : undefined;
     const view: TokenView = {
@@ -89,6 +106,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     };
     // Mímico com cara de porta nunca abre: o campo só existe na porta de verdade.
     if (t.open && t.kind === "objeto" && t.look === "porta") view.open = true;
+    if (isLamp(t.look) ? !isLit(t) : isLit(t) && (gm || !disguised(t))) view.lit = isLit(t);
     if (sheet) {
       const death = deathOf(sheet);
       if (death) view.death = death;
@@ -120,7 +138,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   if (state.turn && mapId === state.activeMapId) {
     const canSee = (tokenId: string) => {
       const t = state.tokens[tokenId];
-      return gm || (t !== undefined && tokenVisible(state, t) && !disguised(t));
+      return gm || (t !== undefined && (me.role === "mestre" ? tokenVisible(state, t) : tokenSeenBy(state, t, userId)) && !disguised(t));
     };
     const current = state.turn.order[state.turn.at]!.tokenId;
     turn = {
@@ -144,7 +162,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     maps: gm ? Object.values(state.maps).map((m) => ({ id: m.id, name: m.name, active: m.id === state.activeMapId })) : [],
     map: map
       ? gm
-        ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms }
+        ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms, ...(map.dark ? { dark: map.dark } : {}) }
         : {
             id: map.id,
             // O nome do mapa pode entregar a surpresa ("Covil do dragão").
@@ -161,7 +179,28 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     sheets,
     turn,
     undo: opts.asPlayer ? [] : state.recent.filter((c) => gm || c.by === userId).map((c) => c.id),
+    shade: map ? shadeFor(state, map.id, gm ? "mestre" : me.role === "mestre" ? "grupo" : { userId }) : null,
+    trial: trialFor(state, gm, userId),
+    hands: [...state.hands],
+    clocks: state.clocks.filter((c) => gm || !c.hidden).map((c) => ({ id: c.id, name: c.name, size: c.size, filled: c.filled, hidden: c.hidden })),
+    recap: gm && state.recap ? { session: state.recap.session, text: state.recap.text } : null,
   };
+}
+
+function trialFor(state: RoomState, gm: boolean, userId: string): TrialView | null {
+  const { trial } = state;
+  if (!trial) return null;
+  const head = { id: trial.id, what: trial.what, name: trialName(trial.what), secret: trial.secret };
+  if (!gm) {
+    const mine = trial.seats.filter((s) => s.total === undefined && state.sheets[s.id]?.ownerId === userId);
+    return mine.length ? { ...head, seats: mine.map((s) => ({ id: s.id, name: state.sheets[s.id]!.data.name })) } : null;
+  }
+  const seats = trial.seats.flatMap((s): TrialView["seats"] => {
+    const name = state.sheets[s.id]?.data.name ?? state.tokens[s.id]?.name;
+    const ok = passes(s, trial.dc);
+    return name ? [{ id: s.id, name, ...(s.total === undefined ? {} : { total: s.total }), ...(s.crit ? { crit: s.crit } : {}), ...(ok === null ? {} : { ok }) }] : [];
+  });
+  return { ...head, ...(trial.dc ? { dc: trial.dc } : {}), ...(trial.of ? { of: trial.of } : {}), seats };
 }
 
 function mask(layer: string, revealed: string, cover: string): string {
@@ -183,8 +222,8 @@ export function logFor(entry: LogEntry, gm: boolean, userId: string | null = nul
   const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx, undid } = entry;
   const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}), ...(undid ? { undid } : {}), ...(note && party ? { note } : {}) };
   if (!gm) return open;
-  const { gm: own, hint, of } = entry;
-  return { ...open, ...(own ?? {}), ...(hint ? { hint } : {}), ...(of ? { of } : {}), ...(entry.audience === "mestre" || own ? { secret: true } : {}) };
+  const { gm: own, hint, save, of } = entry;
+  return { ...open, ...(own ?? {}), ...(hint ? { hint } : {}), ...(save ? { save } : {}), ...(of ? { of } : {}), ...(entry.audience === "mestre" || own ? { secret: true } : {}) };
 }
 
 /* ---------- "olha aqui" ---------- */
@@ -207,6 +246,14 @@ export function signalFor(state: RoomState, at: { x: number; y: number }, from: 
   return { x: at.x, y: at.y, who: hero?.name ?? me.name, color: hero?.color ?? null };
 }
 
+/* ---------- figurinhas ---------- */
+
+/** Uma reação: gruda no papel da pessoa, some e não vai para o diário. */
+export const STICKERS = { risada: "Rindo", joia: "Boa!", coracao: "Amei", susto: "Susto", choro: "Chorando", raiva: "Raiva", ideia: "Ideia", caveira: "Morri" } as const;
+export type StickerId = keyof typeof STICKERS;
+export const STICKER_IDS = Object.keys(STICKERS) as StickerId[];
+export const isSticker = (v: unknown): v is StickerId => typeof v === "string" && Object.hasOwn(STICKERS, v);
+
 /* ---------- transmissão ---------- */
 
 export type Patch = { [K in keyof View]?: View[K] };
@@ -226,6 +273,7 @@ export type ServerMessage =
   | { t: "erro"; error: string; cmdId?: string }
   | { t: "presentes"; online: string[] }
   | { t: "sinal"; signal: Signal }
+  | { t: "figurinha"; userId: string; sticker: StickerId }
   | { t: "fora"; reason: string };
 
-export type ClientMessage = { t: "cmd"; cmdId: string; cmd: unknown } | { t: "ver"; asPlayer?: boolean; mapId?: string } | { t: "sinal"; x: number; y: number };
+export type ClientMessage = { t: "cmd"; cmdId: string; cmd: unknown } | { t: "ver"; asPlayer?: boolean; mapId?: string } | { t: "sinal"; x: number; y: number } | { t: "figurinha"; sticker: StickerId };

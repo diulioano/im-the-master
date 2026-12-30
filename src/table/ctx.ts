@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Advantage } from "../../shared/dice";
 import type { Command } from "../../shared/room";
 import type { Ability, Area, Strike } from "../../shared/srd";
-import type { LogView, TokenView, View } from "../../shared/view";
+import type { LogView, StickerId, TokenView, View } from "../../shared/view";
 import type { Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 
@@ -58,7 +58,13 @@ export type TableCtx = {
   writeTo: (userId: string) => void;
   /** Para quem vai o que está sendo escrito no diário; vazio = a mesa toda. */
   letterTo: string;
+  /** A figurinha colada agora no papel de cada pessoa. */
+  stickers: Readonly<Record<string, { id: StickerId; key: number }>>;
+  /** Abre o pedido de teste; com fichas, já marcadas. */
+  askTrial: (sheetIds?: string[]) => void;
   setLetterTo: (userId: string) => void;
+  /** Vários comandos de vida que voltam num Desfazer só. */
+  runAll: (cmds: Command[]) => Promise<void>;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

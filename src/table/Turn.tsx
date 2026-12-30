@@ -4,13 +4,14 @@
  * grupo está sempre à vista, e só mostra o que a visão da pessoa já traz.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Swords } from "lucide-react";
+import { Hand, Swords } from "lucide-react";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shared/srd";
-import type { TokenView } from "../../shared/view";
+import { STICKERS, type TokenView, type View } from "../../shared/view";
 import { Btn, Cutout, Peg } from "../ui/kit";
 import { useTable } from "./ctx";
 import { HpBar } from "./Sheet";
+import { STICK_MS, Sticker } from "./Stickers";
 
 /** Começar o combate com quem os jogadores estão vendo. */
 export function useStart(): { present: TokenView[]; ready: boolean; start: () => void } {
@@ -20,8 +21,18 @@ export function useStart(): { present: TokenView[]; ready: boolean; start: () =>
   return { present, ready, start: () => void run({ t: "iniciativa.rolar", tokenIds: present.map((t) => t.id) }) };
 }
 
+/** Quem joga e tem papel pendurado agora: é nele que cola a figurinha. */
+export function hungPlayers(view: View): Set<string> {
+  const players = view.table.members.filter((m) => m.role === "jogador").map((m) => m.userId);
+  if (!view.turn) return new Set(players);
+  const seen = new Set(view.turn.order.map((e) => view.tokens.find((t) => t.id === e.tokenId)?.charId));
+  return new Set(players.filter((id) => view.sheets.some((s) => s.ownerId === id && seen.has(s.id))));
+}
+
 type Clip = {
   key: string;
+  /** Quem joga com este papel. */
+  owner?: string | undefined;
   name: string;
   hue: string;
   doll?: CharacterSummary | undefined;
@@ -55,11 +66,13 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
     return () => ro.disconnect();
   }, []);
 
+  /** As fichas que ficaram com o mestre não repetem a figurinha dele. */
+  const playing = (userId: string | undefined) => (view.table.members.some((m) => m.userId === userId && m.role === "jogador") ? userId : undefined);
   const clips: Clip[] = turn
     ? turn.order.flatMap((e): Clip[] => {
         const t = tokens.find((q) => q.id === e.tokenId);
         if (!t) return [];
-        return [{ key: t.id, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
+        return [{ key: t.id, owner: playing(sheets.find((s) => s.id === t.charId)?.ownerId), name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, now: t.id === turn.current, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}`, open: () => select([t.id]) }];
       })
     : sheets.map((s) => {
         const c = s.data;
@@ -67,6 +80,7 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
         const away = !online.includes(s.ownerId);
         return {
           key: s.id,
+          owner: playing(s.ownerId),
           name: c.name,
           hue: c.color,
           doll: c,
@@ -131,6 +145,7 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
                 <span className="clip-art !border-b-0 !bg-none font-title text-3xl leading-none text-pen-soft">?</span>
                 <span className="truncate px-1 pb-1 text-xs font-semibold">{m.name}</span>
               </span>
+              <Stuck owner={m.userId} big={big} />
             </li>
           ))}
           {unseen && (
@@ -169,6 +184,27 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
   );
 }
 
+/** O que a pessoa colou no próprio papel: a figurinha, que some, e a mão, que fica até o mestre dar a palavra. */
+function Stuck({ owner, big }: { owner: string; big: boolean }) {
+  const { view, stickers } = useTable();
+  const stuck = stickers[owner];
+  const place = view.hands.indexOf(owner);
+  return (
+    <>
+      {place >= 0 && (
+        <span className="absolute bottom-7 left-[-7px] z-10 grid size-7 -rotate-12 place-items-center rounded-full border-[1.6px] border-pen bg-marker text-pen" role="img" aria-label="Quer falar" title={view.hands.length > 1 ? `Quer falar, ${place + 1}º na fila` : "Quer falar"}>
+          <Hand size={16} strokeWidth={2.6} />
+        </span>
+      )}
+      {stuck && (
+        <span key={stuck.key} className="pointer-events-none absolute inset-x-[-6px] top-7 z-20 grid place-items-center" style={{ animation: `stick ${STICK_MS}ms both` }} title={STICKERS[stuck.id]}>
+          <Sticker id={stuck.id} h={big ? 66 : 54} />
+        </span>
+      )}
+    </>
+  );
+}
+
 function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSProperties }) {
   const art: ReactNode = c.doll ? <Cutout of={c.doll} h={big ? 108 : 82} maxW={big ? 82 : 62} down={c.down} frame={c.now ? 1 : 0} /> : <Cutout look={c.look!} h={big ? 82 : 64} maxW={big ? 76 : 56} down={c.down} />;
   const known = c.hp !== undefined && c.maxHp !== undefined;
@@ -190,6 +226,7 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
           {c.conditions.length}
         </span>
       )}
+      {c.owner && <Stuck owner={c.owner} big={big} />}
     </li>
   );
 }
