@@ -1,0 +1,209 @@
+/**
+ * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
+ * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
+ * sinal no mapa, cair e voltar.
+ *   pnpm dev:cf            (num terminal)
+ *   node scripts/e2e.mjs   (em outro)
+ */
+import assert from "node:assert/strict";
+
+const BASE = process.env.BASE ?? "http://localhost:8787";
+const stamp = Date.now();
+
+async function person(name) {
+  const jar = new Map();
+  const api = async (method, path, body) => {
+    const res = await fetch(BASE + path, { method, headers: { Origin: BASE, Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    for (const c of res.headers.getSetCookie()) jar.set(...c.split(";")[0].split("="));
+    return { status: res.status, data: await res.json() };
+  };
+  const start = await api("POST", "/api/auth/start", { email: `${name}-${stamp}@exemplo.com` });
+  assert.equal(start.status, 201, JSON.stringify(start.data));
+  await api("POST", "/api/auth/verify", { token: start.data.devLink.split("#")[1] });
+  await api("PUT", "/api/me", { name });
+  return { name, api, jar };
+}
+
+function connect(who, tableId, origin = BASE) {
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/api/tables/${tableId}/ws`, { headers: { Origin: origin, Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
+  const seat = { view: null, log: [], frames: [], out: null, ws };
+  const waiting = new Map();
+  let opened;
+  seat.ready = new Promise((ok, no) => ((opened = ok), ws.addEventListener("error", () => no(new Error("recusado")))));
+  ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data);
+    seat.frames.push(m);
+    if (m.t === "tudo") (seat.view = m.view), (seat.log = m.log), opened();
+    if (m.t === "mudou") Object.assign(seat.view, m.patch), seat.log.push(...(m.log ?? []));
+    if (m.t === "fora") seat.out = m.reason;
+    if (m.cmdId) waiting.get(m.cmdId)?.(m);
+  });
+  seat.send = (cmd, cmdId = crypto.randomUUID()) =>
+    new Promise((ok) => {
+      waiting.set(cmdId, ok);
+      ws.send(JSON.stringify({ t: "cmd", cmdId, cmd }));
+    });
+  return seat;
+}
+const settle = () => new Promise((r) => setTimeout(r, 120));
+
+const gm = await person("Mestra");
+const lia = await person("Lia");
+const table = (await gm.api("POST", "/api/tables", { name: "Teste", sample: true })).data.id;
+const { code } = (await gm.api("POST", `/api/tables/${table}/invites`, {})).data;
+await assert.rejects(connect(lia, table).ready, "quem não foi convidado não conecta");
+await lia.api("POST", `/api/invites/${code}/accept`);
+await assert.rejects(connect(lia, table, "https://mau.exemplo").ready, "outra origem não conecta");
+console.log("ok  login, mesa, convite, origem");
+
+const g = connect(gm, table);
+const p = connect(lia, table);
+await Promise.all([g.ready, p.ready]);
+assert.ok(g.view.map.terrain.includes("r") && !p.view.map.terrain.includes("a"), "jogador não recebe o que está coberto");
+await settle();
+assert.equal(g.frames.findLast((f) => f.t === "presentes").online.length, 2);
+
+const sheet = { name: "Aurora", race: "elfo", cls: "mago", level: 1, color: "#2f6fde", base: { for: 8, des: 14, con: 13, int: 15, sab: 12, car: 10 }, freeBonus: [], skills: ["arcanismo", "historia"], armor: "nenhuma", shield: false, weapons: ["bordao"], hp: 7, tempHp: 0, gold: 10, notes: "" };
+assert.equal((await p.send({ t: "ficha.salvar", data: sheet })).t, "mudou");
+await settle();
+const map = g.view.map;
+await g.send({ t: "peca.por", mapId: map.id, x: 6, y: 8, what: { kind: "personagem", charId: g.view.sheets[0].id } });
+await settle();
+const me = p.view.tokens.find((t) => t.mine);
+assert.ok(me, "jogador vê o próprio recorte");
+assert.equal((await p.send({ t: "peca.mover", tokenId: me.id, x: 25, y: 14 })).t, "erro");
+await p.send({ t: "peca.mover", tokenId: me.id, x: 9, y: 8 });
+await settle();
+assert.equal(g.view.tokens.find((t) => t.id === me.id).x, 9, "mestre vê o movimento");
+console.log("ok  ficha, recorte, movimento");
+
+const quiet = p.frames.length;
+await g.send({ t: "mapa.pintar", mapId: map.id, cells: [map.w * 13 + 24], terrain: "l" });
+await settle();
+assert.equal(p.frames.length, quiet, "pintar debaixo da névoa não manda nada ao jogador");
+const room = map.rooms.find((r) => r.name === "Boca da mina");
+await g.send({ t: "nevoa", mapId: map.id, cells: room.cells, revealed: true });
+await settle();
+assert.equal(p.frames.length, quiet + 1, "revelar chega num frame só");
+console.log("ok  névoa");
+
+const cmdId = crypto.randomUUID();
+await p.send({ t: "rolar", formula: "1d20+5", label: "Ataque" }, cmdId);
+await p.send({ t: "rolar", formula: "1d20+5", label: "Ataque" }, cmdId);
+await settle();
+const rolls = g.log.filter((e) => e.kind === "rolagem");
+assert.equal(rolls.length, 1, "o mesmo comando reenviado rola uma vez só");
+assert.deepEqual(rolls[0].roll, p.log.find((e) => e.kind === "rolagem").roll, "todos veem o mesmo resultado");
+console.log("ok  dados iguais para todos, sem rolagem dupla");
+
+await g.send({ t: "peca.por", mapId: map.id, x: 10, y: 8, what: { kind: "monstro", monster: "goblin" } });
+await settle();
+const foe = g.view.tokens.find((t) => t.monster === "goblin" && t.x === 10 && t.y === 8);
+const golpe = { t: "rolar", formula: "1d20+4", label: "Ataque com Cimitarra", tokenId: foe.id, attack: { part: "golpe", strike: "corte", targetId: me.id } };
+const before = p.frames.length;
+await g.send({ t: "peca.editar", tokenId: foe.id, hidden: true });
+await settle();
+const unseen = p.frames.length;
+await g.send(golpe);
+await settle();
+assert.equal(p.frames.length, unseen, "ataque de quem está escondido não manda nada ao jogador");
+await g.send({ t: "peca.editar", tokenId: foe.id, hidden: false });
+await g.send(golpe);
+await settle();
+const [seenByGm, seenByPlayer] = [g, p].map((s) => s.log.findLast((e) => e.kind === "rolagem"));
+assert.equal(seenByPlayer.fx.at, me.id, "jogador sabe quem foi atacado");
+assert.match(seenByGm.hint, /^CA \d+: (acerta|erra)$/);
+assert.ok(!JSON.stringify(p.frames.slice(before)).includes("CA "), "a conta da CA é só do mestre");
+await g.send({ t: "pv", tokenIds: [me.id], delta: -2, of: seenByGm.id });
+await settle();
+const wound = p.log.at(-1);
+assert.equal(wound.delta, -2);
+assert.ok(!("of" in wound), "de onde veio o dano é anotação do mestre");
+console.log("ok  ataque, alvo e segredo");
+
+const hpOf = (s) => s.view.sheets.find((x) => x.ownerId === p.view.you.userId).data.hp;
+assert.equal(hpOf(g), 5);
+assert.deepEqual(p.view.undo, [], "jogador não desfaz o que o mestre fez");
+assert.equal((await p.send({ t: "pv.desfazer", ids: [wound.id] })).t, "erro");
+await g.send({ t: "pv.desfazer", ids: [wound.id] });
+await settle();
+assert.equal(hpOf(p), 7, "o dano voltou");
+assert.equal(p.log.at(-1).undid, wound.id);
+assert.equal((await g.send({ t: "pv.desfazer", ids: [wound.id] })).t, "erro", "não desfaz duas vezes");
+console.log("ok  desfazer");
+
+await g.send({ t: "pv", tokenIds: [me.id], delta: -7 });
+await settle();
+assert.deepEqual(p.view.sheets.find((s) => s.ownerId === p.view.you.userId).death, { ok: 0, fail: 0 });
+assert.equal((await p.send({ t: "morte.marcar", sheetId: g.view.sheets[0].id, ok: 3, fail: 0 })).t, "erro", "só o mestre mexe na conta");
+await p.send({ t: "morte.rolar", sheetId: g.view.sheets[0].id });
+await settle();
+const [saveG, saveP] = [g, p].map((s) => s.log.findLast((e) => e.kind === "rolagem"));
+assert.match(saveP.text, /contra a morte/);
+assert.deepEqual(saveG.roll, saveP.roll);
+await g.send({ t: "pv", tokenIds: [me.id], delta: 7 });
+await settle();
+assert.equal(p.view.sheets.find((s) => s.ownerId === p.view.you.userId).death, undefined, "curado, a contagem some");
+console.log("ok  teste contra a morte");
+
+const teo = await person("Teo");
+await teo.api("POST", `/api/invites/${code}/accept`);
+const t = connect(teo, table);
+await t.ready;
+await settle();
+const letter = "Você reconhece a letra do seu irmão";
+await g.send({ t: "bilhete", to: p.view.you.userId, text: letter });
+await settle();
+assert.equal(p.log.at(-1).text, letter);
+assert.ok(!JSON.stringify(t.frames).includes(letter), "bilhete só chega a quem foi endereçado");
+assert.equal((await p.send({ t: "bilhete", to: t.view.you.userId, text: "psiu" })).t, "erro", "jogador só escreve ao mestre");
+const late = connect(teo, table);
+await late.ready;
+assert.ok(!JSON.stringify(late.frames).includes(letter), "nem para quem entra depois");
+late.ws.close();
+await settle();
+console.log("ok  bilhete");
+
+const door = g.view.tokens.find((x) => x.look === "porta" && g.view.map.revealed[x.y * map.w + x.x] !== "1");
+const still = p.frames.length;
+await g.send({ t: "porta", tokenId: door.id, open: true });
+await settle();
+assert.equal(g.view.tokens.find((x) => x.id === door.id).open, true);
+assert.equal(p.frames.length, still, "porta aberta debaixo da névoa não manda nada ao jogador");
+assert.equal((await p.send({ t: "porta", tokenId: door.id, open: false })).t, "erro");
+console.log("ok  porta");
+
+const signals = (s) => s.frames.filter((f) => f.t === "sinal").map((f) => f.signal);
+const point = (s, x, y) => s.ws.send(JSON.stringify({ t: "sinal", x, y }));
+point(p, 9, 8);
+await settle();
+assert.deepEqual([g, p, t].map((s) => signals(s).at(-1)?.who), ["Aurora", "Aurora", "Aurora"], "todos veem quem apontou");
+point(g, door.x, door.y);
+await settle();
+assert.equal(signals(g).length, 2);
+assert.deepEqual([signals(p).length, signals(t).length], [1, 1], "apontar lugar coberto só aparece para o mestre");
+t.ws.close();
+console.log("ok  olha aqui");
+
+p.ws.close();
+await g.send({ t: "nevoa", mapId: map.id, cells: map.rooms.find((r) => r.name === "Refeitório").cells, revealed: true });
+const back = connect(lia, table);
+await back.ready;
+assert.ok(back.view.map.revealed.split("1").length > p.view.map.revealed.split("1").length, "volta já com o que perdeu");
+assert.ok(back.log.some((e) => e.kind === "rolagem"));
+console.log("ok  queda e reconexão");
+
+await gm.api("DELETE", `/api/tables/${table}/members/${back.view.you.userId}`);
+await settle();
+assert.match(back.out ?? "", /não está mais/);
+const after = back.frames.length;
+await g.send({ t: "rolar", formula: "1d20" });
+await settle();
+assert.equal(back.frames.length, after, "removido não recebe mais nada");
+assert.equal((await lia.api("GET", "/api/tables")).data.tables.length, 0);
+console.log("ok  remoção com socket aberto");
+
+if (process.argv.includes("--deixar")) console.log(JSON.stringify({ table }));
+else assert.equal((await gm.api("DELETE", `/api/tables/${table}`)).status, 200);
+g.ws.close();
+console.log("tudo certo");

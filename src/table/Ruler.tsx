@@ -1,0 +1,213 @@
+/** A régua do mestre: cinco verbos à esquerda e, ao lado, só as opções do verbo em uso. */
+import { useState, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
+import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "../../shared/srd";
+import type { Command } from "../../shared/room";
+import type { Tool } from "../board/board";
+import { topTexture } from "../board/textures";
+import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
+import { useTable } from "./ctx";
+
+export type What = Extract<Command, { t: "peca.por" }>["what"];
+export type Placing = { what: What; name: string };
+
+export const VERBS = [
+  { id: "mover", name: "Mover", key: "M" },
+  { id: "terreno", name: "Terreno", key: "T" },
+  { id: "altura", name: "Altura", key: "A" },
+  { id: "revelar", name: "Revelar", key: "R" },
+  { id: "pecas", name: "Peças", key: "P" },
+] as const;
+export type Verb = (typeof VERBS)[number]["id"];
+
+const TICKS = Array.from({ length: 60 }, (_, i) => i);
+
+export function Ruler({ verb, setVerb }: { verb: Verb; setVerb: (v: Verb) => void }) {
+  return (
+    <div className="sheet pointer-events-auto relative w-[74px] shrink-0 py-3 max-sm:w-[52px]" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
+      <span className="sheet-back" aria-hidden>
+        <i className="!bg-[#ffe98a]" />
+        <svg className="absolute inset-y-0 right-0 h-full w-3" preserveAspectRatio="none" viewBox="0 0 12 600">
+          {TICKS.map((i) => (
+            <line key={i} x1={i % 5 ? 7 : 2} x2="12" y1={i * 10 + 5} y2={i * 10 + 5} stroke="#1b2f8f" strokeWidth="1.2" />
+          ))}
+        </svg>
+      </span>
+      {VERBS.map((v) => (
+        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`flex w-[62px] flex-col items-center gap-0.5 py-1.5 transition-transform max-sm:w-[42px] ${verb === v.id ? "translate-x-1 bg-paper shadow-[0_0_0_1.8px_var(--color-pen)]" : "hover:translate-x-0.5"}`}>
+          <InkIcon name={v.id} size={32} />
+          <span className="font-hand text-[0.84rem] leading-none font-semibold text-pen max-sm:sr-only">{v.name}</span>
+          <span aria-hidden className="font-hand text-[0.7rem] leading-none text-pen max-sm:hidden">
+            {v.key}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const Panel = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
+  <Paper seed={title.length + 100} className={`animate-drop-in pointer-events-auto flex max-h-full flex-col p-3.5 ${wide ? "w-[272px]" : "w-[232px]"}`}>
+    <div className="mb-2 flex items-center justify-between">
+      <h2 className="text-2xl text-pen">{title}</h2>
+      <button type="button" className="grid size-8 place-items-center text-pen hover:text-red" aria-label="Voltar a mover (Esc)" title="Voltar a mover (Esc)" onClick={onClose}>
+        <X size={18} strokeWidth={2.6} />
+      </button>
+    </div>
+    {children}
+  </Paper>
+);
+
+function Brush({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="mt-3 flex items-center gap-1.5" role="group" aria-label="Tamanho do pincel">
+      <span className="label mr-1 text-sm">Pincel</span>
+      {[1, 2, 3, 5].map((n) => (
+        <Btn key={n} small icon aria-pressed={value === n} onClick={() => onChange(n)} title={`${n} por ${n} quadrados`}>
+          {n}
+        </Btn>
+      ))}
+    </div>
+  );
+}
+
+type Props = {
+  verb: Verb;
+  setVerb: (v: Verb) => void;
+  placing: Placing | null;
+  setPlacing: (p: Placing | null) => void;
+  lasso: number[];
+  clearLasso: () => void;
+  onUndo?: (() => void) | undefined;
+};
+
+export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLasso, onUndo }: Props) {
+  const { tool, setTool, view, run } = useTable();
+  const [roomName, setRoomName] = useState("");
+  const close = () => setVerb("mover");
+  const undo = (
+    <button type="button" className="link mt-3 w-fit text-sm disabled:text-graphite disabled:no-underline" disabled={!onUndo} onClick={onUndo} title="Ctrl+Z">
+      Desfazer
+    </button>
+  );
+  const fog = (mode: Extract<Tool, { kind: "nevoa" }>["mode"], name: string) => (
+    <Btn small className="w-full" aria-pressed={tool.kind === "nevoa" && tool.mode === mode} onClick={() => setTool({ kind: "nevoa", mode, brush: "brush" in tool ? tool.brush : 2 })}>
+      {name}
+    </Btn>
+  );
+
+  if (verb === "terreno" && tool.kind === "terreno")
+    return (
+      <Panel title="Terreno" onClose={close}>
+        <div className="grid grid-cols-3 gap-1.5">
+          {TERRAIN_KEYS.map((t: Terrain) => (
+            <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ ...tool, terrain: t })} className={`flex flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+              <span className="border border-pen-soft">
+                <Swatch size={42} source={() => topTexture(t, 1, 1)} />
+              </span>
+              <span className="text-center font-hand text-[0.78rem] leading-tight font-semibold text-pen">{t === "." ? "Apagar" : TERRAINS[t].name}</span>
+            </button>
+          ))}
+        </div>
+        <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />
+        {undo}
+      </Panel>
+    );
+  if (verb === "altura" && tool.kind === "altura")
+    return (
+      <Panel title="Altura" onClose={close}>
+        <p className="mb-2 text-sm text-graphite">0 é buraco ou água, 1 é o chão, 3 é parede.</p>
+        <div className="flex items-end gap-1" role="group" aria-label="Altura em níveis">
+          {Array.from({ length: MAX_HEIGHT + 1 }, (_, h) => (
+            <button key={h} type="button" aria-pressed={tool.height === h} aria-label={`Altura ${h}`} onClick={() => setTool({ ...tool, height: h })} className={`grid flex-1 place-items-center border-[1.6px] border-pen font-hand font-semibold text-pen ${tool.height === h ? "bg-marker" : "bg-paper-2 hover:bg-paper"}`} style={{ height: 30 + h * 11 }}>
+              {h}
+            </button>
+          ))}
+        </div>
+        <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />
+        {undo}
+      </Panel>
+    );
+  if (verb === "revelar")
+    return (
+      <Panel title="Revelar" onClose={close}>
+        <div className="flex flex-col gap-1.5">
+          {fog("sala", "Uma sala por clique")}
+          {fog("revelar", "Pincel: revelar")}
+          {fog("cobrir", "Pincel: cobrir")}
+          <Btn small className="w-full" aria-pressed={tool.kind === "laco"} onClick={() => setTool({ kind: "laco", brush: 2 })}>
+            Marcar sala nova
+          </Btn>
+        </div>
+        {tool.kind === "nevoa" && tool.mode === "sala" && <p className="mt-3 text-sm text-graphite">{view.map?.rooms.length ? "Clique na sala para revelar. De novo, para cobrir." : "Este mapa ainda não tem salas marcadas."}</p>}
+        {tool.kind === "laco" && (
+          <form
+            className="mt-3 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!view.map || !lasso.length || !roomName.trim()) return;
+              void run({ t: "sala.salvar", mapId: view.map.id, name: roomName, cells: lasso }).then((ok) => {
+                if (!ok) return;
+                setRoomName("");
+                clearLasso();
+                setTool({ kind: "nevoa", mode: "sala", brush: 2 });
+              });
+            }}
+          >
+            <p className="text-sm text-graphite">{lasso.length ? `${lasso.length} quadrados marcados.` : "Pinte os quadrados da sala no mapa."}</p>
+            <input className="field field-sm" aria-label="Nome da sala" placeholder="Nome (só você vê)" maxLength={40} value={roomName} onChange={(e) => setRoomName(e.target.value)} />
+            <div className="flex gap-2">
+              <Btn small look="main" type="submit" disabled={!lasso.length || !roomName.trim()}>
+                Salvar sala
+              </Btn>
+              {lasso.length > 0 && (
+                <button type="button" className="link text-sm" onClick={clearLasso}>
+                  Limpar
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+        {"brush" in tool && !(tool.kind === "nevoa" && tool.mode === "sala") && <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />}
+        {undo}
+      </Panel>
+    );
+  if (verb === "pecas") return <Library placing={placing} setPlacing={setPlacing} onClose={close} />;
+  return null;
+}
+
+/** A gaveta de recortes. Escolhe aqui, clica no mapa quantas vezes quiser. */
+function Library({ placing, setPlacing, onClose }: { placing: Placing | null; setPlacing: (p: Placing | null) => void; onClose: () => void }) {
+  const { view } = useTable();
+  const [q, setQ] = useState("");
+  const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const hit = (s: string) => norm(s).includes(norm(q.trim()));
+  const same = (w: What) => JSON.stringify(placing?.what) === JSON.stringify(w);
+  const item = (key: string, name: string, note: string, what: What, art: ReactNode) => (
+    <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name })} className={`flex flex-col items-center justify-end border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+      {art}
+      <span className="mt-1 text-center font-hand text-[0.8rem] leading-tight font-semibold text-pen">{name}</span>
+      {note && <span className="text-center text-[0.72rem] leading-tight text-graphite">{note}</span>}
+    </button>
+  );
+  const group = (title: string, items: ReactNode[]) =>
+    items.length > 0 && (
+      <section key={title}>
+        <h3 className="mt-3 mb-1 text-xl text-pen">{title}</h3>
+        <div className="grid grid-cols-3 gap-1">{items}</div>
+      </section>
+    );
+  return (
+    <Panel title="Peças" onClose={onClose} wide>
+      <input className="field field-sm" type="search" placeholder="Procurar" aria-label="Procurar peça" value={q} onChange={(e) => setQ(e.target.value)} />
+      <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
+      <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+        {group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
+        {group("Monstros", MONSTER_IDS.filter((m) => hit(MONSTERS[m].name)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} />)))}
+        {group("Gente", NPC_IDS.filter((n) => hit(NPCS[n])).map((n) => item(n, NPCS[n], "", { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} />)))}
+        {group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} />)))}
+      </div>
+    </Panel>
+  );
+}

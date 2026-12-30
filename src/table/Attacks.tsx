@@ -1,0 +1,323 @@
+/** Atacar: a lista de armas, a faixa que pede o alvo e o bilhete que leva o dano à peça. */
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { areaName, bandOf, metersApart, type Point } from "../../shared/aim";
+import { parseFormula, signed } from "../../shared/dice";
+import { formatMeters } from "../../shared/map";
+import { isProp } from "../../shared/room";
+import { ABILITIES, ABILITY_NAME, type Ability, type Area } from "../../shared/srd";
+import type { TokenView } from "../../shared/view";
+import { Btn, Cutout, Paper } from "../ui/kit";
+import { CloseX } from "./Notices";
+import { useTable, type AttackAsk } from "./ctx";
+
+export type AttackRow = AttackAsk & { detail: string };
+
+const reachText = (a: AttackRow): string => {
+  if (a.area) return areaName(a.area);
+  // A nota da arma já traz os metros ("arremesso 6/18 m").
+  if (a.range && !/\d m/.test(a.detail)) return `${a.range.map((m) => formatMeters(m).replace(" m", "")).join("/")} m`;
+  return a.reach && a.reach > 1.5 ? `alcance ${formatMeters(a.reach)}` : "";
+};
+
+export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenId?: string | undefined; disabled?: boolean }) {
+  const { attack, preview } = useTable();
+  // Desmontar com o ponteiro em cima não solta o "sair": a prévia ficaria presa no mapa.
+  useEffect(() => () => preview(null), []);
+  if (!rows.length) return <p className="text-graphite">Nenhuma arma na ficha.</p>;
+  return (
+    <>
+      {!disabled && tokenId && <Target tokenId={tokenId} rows={rows} />}
+      <ul>
+        {rows.map((k) => (
+          <li key={k.name} className="flex items-center gap-1.5 border-b border-grid py-1">
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="font-semibold">{k.name}</span>
+              <span className="block text-sm text-graphite">
+                {[k.detail, reachText(k), k.save && `${ABILITY_NAME[k.save.ability]} CD ${k.save.dc}`].filter(Boolean).join(", ")}
+              </span>
+            </span>
+            <span className="flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
+              {k.hit !== undefined && (
+                <Btn small disabled={disabled} title="Rolar o ataque" onClick={() => attack(k, "golpe")}>
+                  {signed(k.hit)}
+                </Btn>
+              )}
+              <Btn small disabled={disabled} title={k.area ? "Apontar no mapa e rolar o dano" : "Rolar o dano"} onClick={() => attack(k, "dano")}>
+                {k.damage}
+              </Btn>
+              {!k.area && (
+                <Btn small disabled={disabled} className="!px-2" title="Dano crítico: o dobro dos dados" aria-label={`Dano crítico de ${k.name}`} onClick={() => attack({ ...k, crit: true }, "dano")}>
+                  ×2
+                </Btn>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** O alvo fica até cair, sumir ou alguém trocar: atacar três vezes não pede três cliques a mais. */
+function Target({ tokenId, rows }: { tokenId: string; rows: AttackRow[] }) {
+  const { view, targetOf, dropTarget, farHurts, setFarHurts } = useTable();
+  const from = view.tokens.find((t) => t.id === tokenId);
+  const to = targetOf(tokenId);
+  if (!from) return null;
+  if (to === undefined) return <p className="mb-1 text-sm text-graphite">Ao atacar, o mapa pede o alvo.</p>;
+  const meters = to && metersApart(from, to);
+  const far = meters !== null && rows.some((r) => r.hit !== undefined && bandOf(r, meters) === "longe");
+  return (
+    <div className="mb-1 text-[0.95rem]">
+      <p className="flex items-baseline gap-2">
+        <span className="min-w-0 truncate">
+          Alvo: <strong className={to ? "marked px-1 text-pen" : ""}>{to ? to.name : "nenhum"}</strong>
+          {meters !== null && ` a ${formatMeters(meters)}`}
+        </span>
+        <button type="button" className="link shrink-0 text-sm" onClick={() => dropTarget(tokenId)}>
+          Trocar
+        </button>
+      </p>
+      {far && <FarSwitch on={farHurts} set={setFarHurts} />}
+    </div>
+  );
+}
+
+const FarSwitch = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => (
+  <label className="flex items-center gap-2 text-sm">
+    <input type="checkbox" className="size-4 accent-pen" checked={on} onChange={(e) => set(e.target.checked)} />
+    Desvantagem em tiro longo
+  </label>
+);
+
+/* ---------- magia ---------- */
+
+const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
+
+/** O site não tem lista de magias: quem conjura diz os dados e o que ela pega. */
+export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: number }) {
+  const { attack } = useTable();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [formula, setFormula] = useState("");
+  const [shape, setShape] = useState<Area["shape"] | "alvo">("circulo");
+  const [size, setSize] = useState(6);
+  const [save, setSave] = useState<Ability | "">("des");
+  const [bad, setBad] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!parseFormula(formula) || !/d/i.test(formula)) return setBad(true);
+    attack(
+      {
+        ...(tokenId ? { tokenId } : {}),
+        name: name.trim() || "magia",
+        strike: "magia",
+        damage: formula,
+        ...(shape === "alvo" ? {} : { area: { shape, size } }),
+        ...(save && shape !== "alvo" ? { save: { ability: save, dc } } : {}),
+      },
+      "dano",
+    );
+  };
+  return (
+    <div className="mt-1">
+      <button type="button" className="link text-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Fechar a magia de dano" : "Lançar magia de dano"}
+      </button>
+      {open && (
+        <form onSubmit={submit} className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-[1.6px] border-grid p-3">
+          <label>
+            <span className="label text-sm">Nome</span>
+            <input className="field field-sm" maxLength={30} placeholder="Bola de fogo" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            <span className="label text-sm">Dano</span>
+            <input className={`field field-sm ${bad ? "border-red" : ""}`} placeholder="8d6" autoComplete="off" value={formula} aria-invalid={bad || undefined} title={bad ? "Tente algo como 8d6" : undefined} onChange={(e) => (setFormula(e.target.value), setBad(false))} />
+          </label>
+          <label>
+            <span className="label text-sm">Pega</span>
+            <select className="field field-sm" value={shape} onChange={(e) => setShape(e.target.value as "alvo")}>
+              <option value="alvo">Um alvo</option>
+              <option value="circulo">Círculo</option>
+              <option value="cone">Cone</option>
+              <option value="linha">Linha</option>
+            </select>
+          </label>
+          {shape !== "alvo" && (
+            <>
+              <label>
+                <span className="label text-sm">{shape === "circulo" ? "Raio" : "Tamanho"}</span>
+                <select className="field field-sm" value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                  {SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {formatMeters(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="label text-sm">Resistência (CD {dc})</span>
+                <select className="field field-sm" value={save} onChange={(e) => setSave(e.target.value as Ability)}>
+                  <option value="">Sem teste</option>
+                  {ABILITIES.map((a) => (
+                    <option key={a} value={a}>
+                      {ABILITY_NAME[a]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <Btn small look="main" type="submit" className="self-end">
+            Mirar
+          </Btn>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/* ---------- a mira ---------- */
+
+export type Aiming = { ask: AttackAsk; part: "golpe" | "dano"; from: TokenView };
+
+type BannerProps = { aiming: Aiming; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
+
+/** O caminho sem mouse: os mais próximos viram botões, e Enter rola sem alvo. */
+export function AimBanner({ aiming, onPick, onArea, onPoint, onCancel }: BannerProps) {
+  const { view, farHurts, setFarHurts } = useTable();
+  const { ask, part, from: start } = aiming;
+  const from = view.tokens.find((t) => t.id === start.id) ?? start;
+  const free = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    free.current?.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const rival = (t: TokenView) => (t.kind === "monstro") !== (from.kind === "monstro");
+  const near = view.tokens
+    .filter((t) => t.id !== from.id && !t.down && !isProp(t.look))
+    .map((t) => ({ t, meters: metersApart(from, t) }))
+    .sort((a, b) => Number(rival(b.t)) - Number(rival(a.t)) || a.meters - b.meters)
+    .slice(0, 6);
+  const pick = (t: TokenView) => {
+    if (!ask.area) return onPick(t);
+    const mid = (v: number) => (ask.area!.shape === "circulo" ? Math.round(v + t.size / 2) : v + t.size / 2);
+    onArea({ x: mid(t.x), y: mid(t.y) });
+  };
+  return (
+    <Paper seed={83} className="animate-drop-in pointer-events-auto max-w-[820px] px-4 py-2" role="region" aria-label="Escolher o alvo">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+        <p>
+          <strong className="text-pen">{ask.name}</strong>
+          {ask.area ? `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.` : ": clique no alvo."}
+          {ask.area && <span className="hidden text-graphite [@media(pointer:coarse)]:inline"> O primeiro toque mostra, o segundo confirma.</span>}
+        </p>
+        <button ref={free} type="button" className="btn btn-sm" onClick={() => onPick(null)}>
+          {ask.area ? "Rolar sem apontar" : "Rolar sem alvo"}
+        </button>
+        <button type="button" className="link text-sm" onClick={onCancel} title="Esc">
+          Cancelar
+        </button>
+        {part === "golpe" && ask.range && <FarSwitch on={farHurts} set={setFarHurts} />}
+      </div>
+      {near.length > 0 && (
+        <ul className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+          {near.map(({ t, meters }) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                className={`roll flex items-center gap-1.5 border-[1.6px] px-2 py-0.5 text-sm ${bandOf(ask, meters) === "fora" ? "border-dashed border-grid text-graphite" : "border-pen-soft"}`}
+                onClick={() => pick(t)}
+                onPointerEnter={() => onPoint(t.id)}
+                onPointerLeave={() => onPoint(null)}
+                onFocus={() => onPoint(t.id)}
+                onBlur={() => onPoint(null)}
+              >
+                {t.doll ? <Cutout of={t.doll} h={22} maxW={24} /> : <Cutout look={t.look} h={22} maxW={24} />}
+                <span>
+                  <strong>{t.name}</strong> · {formatMeters(meters)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Paper>
+  );
+}
+
+/** Com o fichário fechado (no celular, sempre), o dano vem até a pessoa. */
+export function FollowUp({ ask, target, onDone }: { ask: AttackAsk; target: string | null; onDone: () => void }) {
+  const { attack } = useTable();
+  const go = (crit: boolean) => (onDone(), attack(crit ? { ...ask, crit } : ask, "dano"));
+  return (
+    <Paper seed={85} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-2.5 px-4 py-2" role="status">
+      <span>
+        {ask.name}
+        {target && ` em ${target}`}. Acertou?
+      </span>
+      <Btn small look="main" onClick={() => go(false)}>
+        Dano {ask.damage}
+      </Btn>
+      <Btn small onClick={() => go(true)}>
+        Crítico
+      </Btn>
+      <CloseX onClick={onDone} />
+    </Paper>
+  );
+}
+
+/* ---------- bilhete do mestre ---------- */
+
+/** `left`: quem ainda não levou. A lista é a de quando os dados caíram: andar depois não tira ninguém da explosão. */
+export type Note = { id: string; who: string; text: string; total: number; left: string[]; save: boolean; crit: boolean };
+
+export function DamageNotes({ notes, settle }: { notes: Note[]; settle: (id: string, tokenIds: string[]) => void }) {
+  const { view, run } = useTable();
+  const hurt = (n: Note, ids: string[], delta: number) => {
+    settle(n.id, ids);
+    if (delta) void run({ t: "pv", tokenIds: ids, delta: -delta, of: n.id, ...(n.crit ? { crit: true } : {}) });
+  };
+  return notes.slice(-3).map((n) => {
+    const left = n.left.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []);
+    if (!left.length) return null;
+    const half = Math.floor(n.total / 2);
+    const many = left.length > 1;
+    return (
+      <Paper key={n.id} seed={n.total + 7} className="animate-drop-in pointer-events-auto max-w-[460px] px-4 py-2" role="status">
+        <p className="flex items-center gap-2">
+          <span className="min-w-0 flex-1">
+            <strong className="text-pen">{n.who}</strong> {n.text}: <strong className="text-[1.15em]">{n.total}</strong>
+          </span>
+          {many && (
+            <Btn small look="red" className="shrink-0" onClick={() => hurt(n, left.map((t) => t.id), n.total)}>
+              Tirar de todos
+            </Btn>
+          )}
+          <CloseX onClick={() => settle(n.id, n.left)} />
+        </p>
+        <ul className="max-h-44 overflow-y-auto">
+          {left.map((t) => (
+            <li key={t.id} className="flex items-center gap-1.5 py-0.5">
+              <span className="min-w-0 flex-1 truncate">
+                {t.name} <span className="text-sm text-graphite tabular-nums">{t.hp}/{t.maxHp}</span>
+              </span>
+              <Btn small look="red" onClick={() => hurt(n, [t.id], n.total)}>
+                Tirar {n.total}
+              </Btn>
+              {half > 0 && (
+                <Btn small title={n.save ? "Passou na resistência" : "Resistente a esse dano"} onClick={() => hurt(n, [t.id], half)}>
+                  Metade ({half})
+                </Btn>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Paper>
+    );
+  });
+}
