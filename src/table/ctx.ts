@@ -59,6 +59,8 @@ export type TableCtx = {
   /** Para quem vai o que está sendo escrito no diário; vazio = a mesa toda. */
   letterTo: string;
   setLetterTo: (userId: string) => void;
+  /** Abre o folheto de como usar a mesa. */
+  help: () => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

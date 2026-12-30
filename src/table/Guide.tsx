@@ -1,0 +1,204 @@
+/** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
+import { useState, type ReactNode } from "react";
+import type { CharacterSummary } from "../../shared/character";
+import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
+
+export type Side = "jogador" | "mestre";
+type Step = { title: string; text: ReactNode; art: ReactNode };
+
+const Key = ({ children }: { children: ReactNode }) => <kbd className="border-[1.4px] border-pen bg-paper-2 px-1.5 font-hand text-[0.92em] font-semibold whitespace-nowrap text-pen">{children}</kbd>;
+const On = ({ children }: { children: ReactNode }) => <strong className="text-pen">{children}</strong>;
+/** Sem isto a linha quebra no hífen. */
+const Mail = () => <span className="whitespace-nowrap">e-mail</span>;
+const doll = (of: CharacterSummary) => <Cutout of={of} h={84} maxW={78} />;
+const look = (id: string) => <Cutout look={id} h={78} maxW={78} />;
+const icon = (name: string) => <InkIcon name={name} size={58} />;
+
+const STEPS: Record<Side, Step[]> = {
+  jogador: [
+    {
+      title: "Sente à mesa",
+      art: look("aldeao"),
+      text: (
+        <>
+          O mestre manda um link. Abra, deixe seu <Mail /> e clique no link que chegar nele. Não tem senha: para voltar outro dia, é só entrar com o mesmo <Mail />.
+        </>
+      ),
+    },
+    {
+      title: "Faça ou traga sua ficha",
+      art: doll({ name: "a", race: "elfo", cls: "mago", level: 1, color: "#2f6fde" }),
+      text: (
+        <>
+          Em <On>Recortar personagem</On>, escolha raça e classe pela figura: PV, CA e ataques saem prontos. Já tem ficha? <On>Trazer</On> lê o PDF, o arquivo do Foundry ou o texto colado.
+        </>
+      ),
+    },
+    {
+      title: "Ande pelo mapa",
+      art: icon("bota"),
+      text: "O mestre põe sua peça na mesa e você arrasta. Um tracejado conta os metros. O que está coberto, seu personagem ainda não viu.",
+    },
+    {
+      title: "Role pela ficha",
+      art: icon("corte"),
+      text: (
+        <>
+          Perícia, resistência e iniciativa são botões: um clique e o dado cai na mesa. Para atacar, clique na arma e depois no alvo. <On>Vantagem</On> e <On>desvantagem</On> ficam ao lado do d20, embaixo.
+        </>
+      ),
+    },
+    {
+      title: "Cuide dos seus PV",
+      art: icon("escudo"),
+      text: (
+        <>
+          Levou um golpe? Escreva quanto e aperte <On>Dano</On>. <On>Cura</On> devolve. Errou o número? Toque em <On>Desfazer</On>, no papel que aparece. A 0 PV a mesa abre os testes contra a morte.
+        </>
+      ),
+    },
+    {
+      title: "Fique de olho no varal",
+      art: icon("raio"),
+      text: "No combate, os papéis pendurados no alto são a ordem de quem joga. Quando chega em você, a tela avisa.",
+    },
+    {
+      title: "Fale só com o mestre",
+      art: icon("revelar"),
+      text: (
+        <>
+          No <On>Diário</On>, escolha “só” o mestre antes de escrever. O bilhete não aparece para mais ninguém.
+        </>
+      ),
+    },
+  ],
+  mestre: [
+    {
+      title: "Abra a mesa",
+      art: look("dragao"),
+      text: (
+        <>
+          Em <On>Nova mesa</On>, deixe marcado o mapa pronto: ele vem com cinco salas e monstros escondidos, bom para a primeira noite.
+        </>
+      ),
+    },
+    {
+      title: "Chame o grupo",
+      art: look("aldeao"),
+      text: (
+        <>
+          Clique no nome da mesa, no alto, e em <On>Convidar</On>. Copie o link e mande para todo mundo.
+        </>
+      ),
+    },
+    {
+      title: "Ponha os personagens",
+      art: doll({ name: "b", race: "anao", cls: "guerreiro", level: 1, color: "#e23b3b" }),
+      text: (
+        <>
+          Cada ficha pronta aparece em <On>Fichas</On>, no caderno. <On>Pôr no mapa</On> coloca a peça, e quem é dono dela já pode andar.
+        </>
+      ),
+    },
+    {
+      title: "Revele sala por sala",
+      art: icon("revelar"),
+      text: (
+        <>
+          Os jogadores só veem o que você abre. Sem nenhuma peça selecionada, o caderno mostra a planta: clique numa sala e ela aparece para todos. O olho, no alto, mostra a mesa como eles veem.
+        </>
+      ),
+    },
+    {
+      title: "Esconda os monstros",
+      art: look("ogro"),
+      text: (
+        <>
+          Em <On>Peças</On>, escolha o monstro e clique no mapa. Ele nasce escondido. Quando você revela o lugar, o site pergunta se já é hora de mostrar.
+        </>
+      ),
+    },
+    {
+      title: "Comece o combate",
+      art: icon("impacto"),
+      text: (
+        <>
+          <On>Combate</On>, as espadas no alto, rola a iniciativa de quem está à vista. <On>Próximo</On> passa a vez. Clique num monstro para atacar com ele. Quando o dano cai, aparece um papel para tirar os PV com um toque.
+        </>
+      ),
+    },
+    {
+      title: "Errou? Volte",
+      art: icon("mover"),
+      text: (
+        <>
+          Pintura, sala revelada, dano e cura se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+        </>
+      ),
+    },
+  ],
+};
+
+const KEYS: { keys: string; does: string; gm?: true }[] = [
+  { keys: "M T A R P", does: "Mover, terreno, altura, revelar, peças", gm: true },
+  { keys: "V segurado", does: "Ver como os jogadores", gm: true },
+  { keys: "N", does: "Passar a vez", gm: true },
+  { keys: "C", does: "Ver de cima ou em pé" },
+  { keys: "Q E", does: "Girar o mapa" },
+  { keys: "F + −", does: "Enquadrar, aproximar, afastar" },
+  { keys: "D", does: "Escrever uma rolagem" },
+  { keys: "J", does: "Abrir o diário" },
+  { keys: "O", does: "Mostrar um lugar para todos" },
+  { keys: "Ctrl Z", does: "Desfazer" },
+  { keys: "?", does: "Abrir este folheto" },
+];
+
+/** Escolha do lado e os passos dele. `wide`: em página inteira, os passos cabem em duas colunas. */
+export function Guide({ start, wide }: { start: Side; wide?: boolean }) {
+  const [side, setSide] = useState(start);
+  const keys = KEYS.filter((k) => side === "mestre" || !k.gm);
+  return (
+    <div>
+      <div role="group" aria-label="Você vai" className="flex flex-wrap gap-2">
+        <Btn aria-pressed={side === "jogador"} onClick={() => setSide("jogador")}>
+          Vou jogar
+        </Btn>
+        <Btn aria-pressed={side === "mestre"} onClick={() => setSide("mestre")}>
+          Vou mestrar
+        </Btn>
+      </div>
+      <ol key={side} className={`mt-5 grid gap-x-10 ${wide ? "min-[860px]:grid-cols-2" : ""}`}>
+        {STEPS[side].map((s, i) => (
+          <li key={s.title} className={`flex items-center gap-4 border-b-[1.4px] border-grid py-3.5 ${wide ? "min-[860px]:last:odd:col-span-2" : ""}`}>
+            <span className="grid w-[78px] shrink-0 place-items-center">{s.art}</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[1.5rem] leading-tight text-pen">
+                {i + 1}. {s.title}
+              </h3>
+              <p className="mt-0.5 leading-snug">{s.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <section className="mt-6 [@media(hover:none)]:hidden" aria-label="Atalhos do teclado">
+        <h3 className="text-[1.5rem] text-pen">Atalhos do teclado</h3>
+        <dl className={`mt-2 grid gap-x-10 gap-y-1.5 ${wide ? "sm:grid-cols-2" : ""}`}>
+          {keys.map((k) => (
+            <div key={k.keys} className="flex items-baseline gap-3">
+              <dt className="w-28 shrink-0">
+                <Key>{k.keys}</Key>
+              </dt>
+              <dd className="leading-snug">{k.does}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+export const GuideNote = ({ open, onClose, start }: { open: boolean; onClose: () => void; start: Side }) => (
+  <Dialog open={open} onClose={onClose} title="Como usar a mesa" wide seed={61}>
+    <Guide start={start} wide />
+  </Dialog>
+);

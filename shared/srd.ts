@@ -222,6 +222,7 @@ export const ARMOR_IDS = Object.keys(ARMORS) as ArmorId[];
 export const armorOf = (id: ArmorId): Armor => ARMORS[id];
 
 /* ---------- classes ---------- */
+/* O que muda por nível está em classes.ts. */
 
 export type CharClass = {
   name: string;
@@ -235,8 +236,6 @@ export type CharClass = {
   armor: ArmorId;
   shield?: boolean;
   weapons: WeaponId[];
-  /** Destaques até o nível 6, que é até onde vai a primeira campanha. */
-  features: { level: number; name: string; text: string }[];
 };
 
 export const CLASSES = {
@@ -249,13 +248,6 @@ export const CLASSES = {
     skills: ["adestrar", "atletismo", "intimidacao", "natureza", "percepcao", "sobrevivencia"],
     armor: "nenhuma",
     weapons: ["machadao", "machadinha"],
-    features: [
-      { level: 1, name: "Fúria", text: "Bônus no dano corpo a corpo e resistência a dano concussivo, cortante e perfurante." },
-      { level: 1, name: "Defesa sem armadura", text: "CA 10 + DES + CON." },
-      { level: 2, name: "Ataque descuidado", text: "Vantagem nos ataques de Força do turno; inimigos têm vantagem contra você." },
-      { level: 3, name: "Caminho primitivo", text: "Berserker: frenesi durante a fúria." },
-      { level: 5, name: "Ataque extra", text: "Dois ataques por ação de ataque." },
-    ],
   },
   bardo: {
     name: "Bardo",
@@ -267,11 +259,6 @@ export const CLASSES = {
     casting: { ability: "car", from: 1 },
     armor: "couro",
     weapons: ["rapieira", "adaga"],
-    features: [
-      { level: 1, name: "Inspiração de bardo", text: "Ação bônus: dá 1d6 a um aliado para somar num d20 (d8 no nível 5)." },
-      { level: 2, name: "Pau para toda obra", text: "Metade da proficiência em testes sem proficiência." },
-      { level: 3, name: "Colégio do conhecimento", text: "Três perícias extras e palavras cortantes." },
-    ],
   },
   bruxo: {
     name: "Bruxo",
@@ -283,11 +270,6 @@ export const CLASSES = {
     casting: { ability: "car", from: 1 },
     armor: "couro",
     weapons: ["besta", "adaga"],
-    features: [
-      { level: 1, name: "Patrono: o Ínfero", text: "Ao derrubar um inimigo, ganha PV temporários (CAR + nível)." },
-      { level: 2, name: "Invocações místicas", text: "Duas invocações à escolha." },
-      { level: 3, name: "Dádiva do pacto", text: "Corrente, lâmina ou tomo." },
-    ],
   },
   clerigo: {
     name: "Clérigo",
@@ -300,11 +282,6 @@ export const CLASSES = {
     armor: "escamas",
     shield: true,
     weapons: ["maca", "besta"],
-    features: [
-      { level: 1, name: "Domínio da vida", text: "Curas recuperam 2 + nível da magia a mais." },
-      { level: 2, name: "Canalizar divindade", text: "Expulsar mortos-vivos ou preservar a vida." },
-      { level: 5, name: "Destruir mortos-vivos", text: "Mortos-vivos de ND 1/2 ou menos são destruídos ao falhar." },
-    ],
   },
   druida: {
     name: "Druida",
@@ -317,10 +294,6 @@ export const CLASSES = {
     armor: "couro",
     shield: true,
     weapons: ["cimitarra", "bordao"],
-    features: [
-      { level: 2, name: "Forma selvagem", text: "Vira um animal que já viu, duas vezes por descanso curto." },
-      { level: 2, name: "Círculo da terra", text: "Recupera espaços de magia num descanso curto." },
-    ],
   },
   feiticeiro: {
     name: "Feiticeiro",
@@ -332,11 +305,6 @@ export const CLASSES = {
     casting: { ability: "car", from: 1 },
     armor: "nenhuma",
     weapons: ["besta", "adaga"],
-    features: [
-      { level: 1, name: "Linhagem dracônica", text: "CA 13 + DES sem armadura e +1 PV por nível." },
-      { level: 2, name: "Fonte de magia", text: "Pontos de feitiçaria iguais ao nível." },
-      { level: 3, name: "Metamagia", text: "Duas opções à escolha." },
-    ],
   },
   guerreiro: {
     name: "Guerreiro",
@@ -348,12 +316,6 @@ export const CLASSES = {
     armor: "malha",
     shield: true,
     weapons: ["espadalonga", "besta"],
-    features: [
-      { level: 1, name: "Retomar o fôlego", text: "Ação bônus: recupera 1d10 + nível PV, uma vez por descanso." },
-      { level: 2, name: "Surto de ação", text: "Uma ação a mais no turno, uma vez por descanso." },
-      { level: 3, name: "Campeão", text: "Crítico com 19 ou 20." },
-      { level: 5, name: "Ataque extra", text: "Dois ataques por ação de ataque." },
-    ],
   },
   ladino: {
     name: "Ladino",
@@ -364,13 +326,6 @@ export const CLASSES = {
     skills: ["acrobacia", "atletismo", "atuacao", "enganacao", "furtividade", "intimidacao", "intuicao", "investigacao", "percepcao", "persuasao", "prestidigitacao"],
     armor: "couro",
     weapons: ["rapieira", "arcocurto", "adaga"],
-    features: [
-      { level: 1, name: "Ataque furtivo", text: "1d6 extra por turno com vantagem ou aliado perto do alvo (+1d6 a cada 2 níveis)." },
-      { level: 1, name: "Especialização", text: "Dobra a proficiência em duas perícias." },
-      { level: 2, name: "Ação ardilosa", text: "Correr, desengajar ou esconder como ação bônus." },
-      { level: 3, name: "Ladrão", text: "Mãos rápidas e escalada veloz." },
-      { level: 5, name: "Esquiva sobrenatural", text: "Reação: metade do dano de um ataque." },
-    ],
   },
   mago: {
     name: "Mago",
@@ -382,10 +337,6 @@ export const CLASSES = {
     casting: { ability: "int", from: 1 },
     armor: "nenhuma",
     weapons: ["bordao", "adaga"],
-    features: [
-      { level: 1, name: "Recuperação arcana", text: "Recupera espaços de magia num descanso curto, uma vez por dia." },
-      { level: 2, name: "Escola de evocação", text: "Aliados escapam das suas evocações em área." },
-    ],
   },
   monge: {
     name: "Monge",
@@ -396,12 +347,6 @@ export const CLASSES = {
     skills: ["acrobacia", "atletismo", "furtividade", "historia", "intuicao", "religiao"],
     armor: "nenhuma",
     weapons: ["desarmado", "bordao"],
-    features: [
-      { level: 1, name: "Defesa sem armadura", text: "CA 10 + DES + SAB." },
-      { level: 1, name: "Artes marciais", text: "Ataque desarmado como ação bônus." },
-      { level: 2, name: "Ki", text: "Pontos iguais ao nível: rajada de golpes, defesa paciente, passo do vento." },
-      { level: 5, name: "Ataque atordoante", text: "1 ki: o alvo resiste com CON ou fica atordoado." },
-    ],
   },
   paladino: {
     name: "Paladino",
@@ -414,12 +359,6 @@ export const CLASSES = {
     armor: "malha",
     shield: true,
     weapons: ["espadalonga", "lanca"],
-    features: [
-      { level: 1, name: "Cura pelas mãos", text: "Reserva de 5 × nível PV para curar pelo toque." },
-      { level: 2, name: "Destruição divina", text: "Gasta um espaço de magia: +2d8 radiante no acerto." },
-      { level: 5, name: "Ataque extra", text: "Dois ataques por ação de ataque." },
-      { level: 6, name: "Aura de proteção", text: "Você e aliados a 3 m somam seu CAR nas resistências." },
-    ],
   },
   patrulheiro: {
     name: "Patrulheiro",
@@ -431,12 +370,6 @@ export const CLASSES = {
     casting: { ability: "sab", from: 2 },
     armor: "couro",
     weapons: ["arcolongo", "espadacurta"],
-    features: [
-      { level: 1, name: "Inimigo favorito", text: "Vantagem para rastrear e lembrar informações dele." },
-      { level: 1, name: "Explorador natural", text: "Vantagens num terreno escolhido." },
-      { level: 3, name: "Caçador", text: "Assassino de colossos: +1d8 contra alvo já ferido." },
-      { level: 5, name: "Ataque extra", text: "Dois ataques por ação de ataque." },
-    ],
   },
 } as const satisfies Record<string, CharClass>;
 export type ClassId = keyof typeof CLASSES;

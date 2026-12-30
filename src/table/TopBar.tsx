@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { Board } from "../board/board";
@@ -50,7 +50,7 @@ type Props = {
 };
 
 export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
-  const { view, gm, run, online, say, writeTo } = useTable();
+  const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
   const [making, setMaking] = useState(false);
@@ -66,7 +66,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
       <div className="tag z-10 w-[264px] max-w-full max-sm:w-full">
         <div className="tag-line items-center px-2">
           {onLeave && (
-            <button type="button" onClick={onLeave} aria-label="Voltar para as mesas" title="Voltar para as mesas" className="-ml-1.5 grid size-8 shrink-0 place-items-center text-pen hover:text-red">
+            <button type="button" onClick={onLeave} aria-label="Sair da mesa" title="Sair da mesa" className="-ml-1.5 grid size-8 shrink-0 place-items-center text-pen hover:text-red">
               <ArrowLeft size={20} strokeWidth={2.8} />
             </button>
           )}
@@ -130,6 +130,9 @@ export function TopBar({ onLeave, onInvite, kick, lookAt }: Props) {
                   </label>
                   {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                <button type="button" className="link w-fit" onClick={() => (close(), help())}>
+                  Como usar a mesa
+                </button>
                 <p className="text-xs leading-snug text-graphite">{SRD_ATTRIBUTION}</p>
               </div>
             )}
@@ -286,6 +289,7 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
 /** O que é da mesa, não da câmera: espiar como jogador e apontar um lugar. */
 type ActionsProps = { peek: boolean; setPeek?: ((on: boolean) => void) | undefined; pointing: boolean; setPointing: (on: boolean) => void; /** No celular "Olha aqui" mora na barra de baixo. */ slim: boolean; roomy: boolean };
 export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy }: ActionsProps) {
+  const { help } = useTable();
   return (
     <>
       {setPeek && (
@@ -296,6 +300,12 @@ export function TableActions({ peek, setPeek, pointing, setPointing, slim, roomy
       {!slim && (
         <Btn small aria-pressed={pointing} onClick={() => setPointing(!pointing)} title="Mostrar um lugar do mapa para todo mundo. Também dá para segurar o clique no lugar, ou apertar O.">
           <Pointer size={17} strokeWidth={2.5} /> <span className={roomy ? "" : "sr-only"}>Olha aqui</span>
+        </Btn>
+      )}
+      {/* No celular o espaço é do mapa: lá o folheto abre pelo nome da mesa. */}
+      {!slim && (
+        <Btn small icon onClick={help} aria-label="Como usar a mesa" title="Como usar a mesa (?)">
+          <CircleQuestionMark size={18} strokeWidth={2.5} />
         </Btn>
       )}
     </>

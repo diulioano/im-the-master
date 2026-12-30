@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { EmailSchema, NameSchema, type StartLoginDTO } from "../../shared/auth";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
-import { go, useMe } from "../app";
+import { A, go, useMe } from "../app";
 import { api, ApiError } from "../net/api";
 import { Btn, Field, Paper, Tape } from "../ui/kit";
 import { Logo } from "../ui/Logo";
@@ -23,7 +23,15 @@ export function Entry({ children }: { children: ReactNode }) {
             <Tape className="-top-3 left-8 -rotate-3" />
             {children}
           </Paper>
-          <p className="chalk mt-4 text-xs leading-snug opacity-85">{SRD_ATTRIBUTION}</p>
+          <p className="chalk mt-4 flex flex-wrap gap-x-5 gap-y-1 font-hand font-semibold">
+            <A href="/comecar" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+              Como funciona
+            </A>
+            <A href="/treino" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+              Experimentar sem entrar
+            </A>
+          </p>
+          <p className="chalk mt-3 text-xs leading-snug opacity-85">{SRD_ATTRIBUTION}</p>
         </div>
       </div>
     </main>

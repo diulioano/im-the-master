@@ -23,7 +23,8 @@ type Props = {
   /** Ficha aberta na lista de fichas ou do grupo. */
   open: string | null;
   setOpen: (sheetId: string | null) => void;
-  onMake: () => void;
+  /** `bring`: abre em trazer uma ficha pronta, em vez de montar. */
+  onMake: (bring?: boolean) => void;
   onEdit: (s: FullSheet) => void;
   place: (s: SheetView) => void;
   onClose: () => void;
@@ -75,8 +76,8 @@ export function Column({ tab, setTab, open, setOpen, onMake, onEdit, place, onCl
 
 /* ---------- jogador ---------- */
 
-function Mine({ onMake, onEdit }: { onMake: () => void; onEdit: (s: FullSheet) => void }) {
-  const { view } = useTable();
+function Mine({ onMake, onEdit }: { onMake: (bring?: boolean) => void; onEdit: (s: FullSheet) => void }) {
+  const { view, help } = useTable();
   const mine = view.sheets.find((s): s is FullSheet => s.full && s.ownerId === view.you.userId);
   if (mine) return <Sheet sheet={mine} onEdit={() => onEdit(mine)} />;
   return (
@@ -88,9 +89,15 @@ function Mine({ onMake, onEdit }: { onMake: () => void; onEdit: (s: FullSheet) =
       </div>
       <h2 className="text-3xl text-pen">Quem você vai ser?</h2>
       <p>Escolha raça e classe pela figura. PV, CA, perícias e ataques o site calcula.</p>
-      <Btn look="main" onClick={onMake}>
+      <Btn look="main" onClick={() => onMake()}>
         Recortar personagem
       </Btn>
+      <button type="button" className="link" onClick={() => onMake(true)}>
+        Já tenho uma ficha: trazer para cá
+      </button>
+      <button type="button" className="link" onClick={help}>
+        Como usar a mesa
+      </button>
     </div>
   );
 }
@@ -212,9 +219,12 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
           );
         })}
       </ul>
-      <Btn className="mt-5" onClick={onMake}>
-        Recortar personagem
-      </Btn>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Btn onClick={() => onMake()}>Recortar personagem</Btn>
+        <button type="button" className="link" onClick={() => onMake(true)}>
+          Trazer uma ficha
+        </button>
+      </div>
       <label className="mt-5 flex cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 accent-pen" checked={view.table.openSheets} onChange={(e) => void run({ t: "mesa.editar", openSheets: e.target.checked })} />
         <span>

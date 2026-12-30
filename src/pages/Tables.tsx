@@ -63,7 +63,10 @@ export function Tables() {
       <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pb-6 sm:px-8">
         <header className="flex flex-wrap items-center justify-between gap-4 py-6">
           <Logo size={46} inline />
-          <div className="chalk flex items-center gap-4 font-hand font-semibold">
+          <div className="chalk flex flex-wrap items-center gap-x-4 gap-y-1 font-hand font-semibold">
+            <A href="/comecar" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+              Como usar
+            </A>
             <button type="button" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => setRenaming(true)}>
               {user?.name}
             </button>
@@ -94,7 +97,15 @@ export function Tables() {
               <div className="flex min-w-60 flex-1 flex-col items-start gap-3">
                 <h2 className="text-2xl text-pen">Nenhuma mesa ainda</h2>
                 <p>Crie uma para mestrar, ou abra o link de convite que alguém mandou para jogar.</p>
-                <Btn onClick={() => setCreating(true)}>Criar a primeira</Btn>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <Btn onClick={() => setCreating(true)}>Criar a primeira</Btn>
+                  <A href="/comecar" className="link">
+                    Como funciona
+                  </A>
+                  <A href="/treino" className="link">
+                    Treinar antes
+                  </A>
+                </div>
               </div>
             </Paper>
           )}
