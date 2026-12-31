@@ -8,7 +8,7 @@ import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
-import type { Area } from "../../shared/srd";
+import type { Area, Size } from "../../shared/srd";
 import type { LogView, MapView, Signal, TokenView } from "../../shared/view";
 import { metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
 import { C } from "../ink/colors";
@@ -28,7 +28,7 @@ export type Tool =
   | { kind: "nevoa"; mode: "sala" | "revelar" | "cobrir"; brush: number }
   | { kind: "luz"; mode: "sala" | "escuro" | "claro"; brush: number }
   | { kind: "laco"; brush: number }
-  | { kind: "peca"; size: 1 | 2 };
+  | { kind: "peca"; size: Size };
 
 /** A mira: de quem sai, até onde vai e, se `live`, o ponteiro escolhe o alvo. */
 export type Aim = {
@@ -98,7 +98,7 @@ const FILL_UP_TO = 9;
 /** Segurar parado este tempo aponta o lugar para a mesa. */
 const HOLD_MS = 520;
 const SIGNAL_MS = 3600;
-const FLICKERS = new Set(["fogueira", "tocha"]);
+const FLICKERS = new Set(["fogueira", "tocha", "lareira"]);
 /** Quanto de tapete sobra em volta da folha, em quadrados. */
 const MAT_EDGE = 4.2;
 /** Mesa sem mapa: o tapete vazio. */

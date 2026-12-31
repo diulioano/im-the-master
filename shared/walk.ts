@@ -18,7 +18,7 @@ export type Paths = { w: number; who: Body; steps: Int16Array; prev: Int32Array;
 
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 /** O que nem de raspão se atravessa. O resto da mobília se contorna ou se pula. */
-const SOLID = new Set<string>(["coluna", "casa", "arvore", "pinheiro"]);
+const SOLID = new Set<string>(["coluna", "casa", "arvore", "pinheiro", "estante", "estatua", "poco", "fonte", "lareira", "jaula"]);
 /** Subir ou descer isto de uma vez não é andar: é a altura de uma parede. */
 const CLIFF = 2;
 const [FREE, CROWDED, SHUT, HARD] = [0, 1, 2, 3];
@@ -35,7 +35,7 @@ export function pathsFrom(m: Ground, who: Walker, all: readonly Walker[]): Paths
   };
   const climber = wall(cellOf(m, who.x, who.y));
   for (let c = 0; c < n; c++) {
-    // Ninguém entra em lava, ácido, chamas ou abismo por causa de um clique. Quem quiser mesmo, arrasta a peça.
+    // Ninguém entra em lava, ácido, chamas, espinheiro ou abismo por causa de um clique. Quem quiser mesmo, arrasta a peça.
     if (m.terrain[c] === FOG || m.terrain[c] === "." || isHazard(m.terrain[c]!) || (hero && m.revealed[c] !== "1")) way[c] = SHUT;
     else if (wall(c) && !climber) way[c] = HARD;
   }
@@ -129,5 +129,5 @@ export function stopsWithin(p: Paths, meters: number): Map<number, number> {
 
 export const metersTo = (p: Paths, cell: number): number => Math.max(0, p.steps[cell] ?? 0) * METERS_PER_TILE;
 
-/** Deslocamento a pé, em metros, do texto do bestiário: "9 m, voo 15 m" anda 9. */
-export const onFoot = (speed: string): number => parseFloat(speed.replace(",", ".")) || 0;
+/** Deslocamento a pé, em metros, do texto do bestiário: "9 m, voo 15 m" anda 9. Quem só voa ou nada vale pelo que faz: "voo 12 m" anda 12. */
+export const onFoot = (speed: string): number => Number(/\d+(?:,\d+)?/.exec(speed)?.[0].replace(",", ".") ?? 0);

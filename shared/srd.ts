@@ -3,6 +3,8 @@
  * Nada aqui vem dos livros de expansão nem de campanhas oficiais.
  */
 
+import { SRD_MONSTERS, type SrdMonsterId } from "./monsters.gen";
+
 export const SRD_ATTRIBUTION =
   "Este site usa material do System Reference Document 5.1, da Wizards of the Coast LLC, disponível em dnd.wizards.com/resources/systems-reference-document sob a licença Creative Commons Attribution 4.0 International. Tradução e adaptação nossas.";
 
@@ -403,37 +405,64 @@ export const CONDITION_IDS = Object.keys(CONDITIONS) as ConditionId[];
 export type Area = { shape: "cone" | "linha" | "circulo"; /** Comprimento ou raio, em metros. */ size: number };
 /** `reach` só quando passa de 1,5 m. `area` não rola ataque: quem está dentro faz a resistência. */
 export type MonsterAttack = { name: string; dmg: string; type: string; strike: Strike; hit?: number; reach?: number; range?: readonly [number, number]; area?: Area; save?: { ability: Ability; dc: number } };
+/** Os tipos de criatura do SRD, na ordem em que a gaveta de peças mostra. */
+export const MONSTER_KINDS = {
+  humanoide: "Humanoides",
+  besta: "Bestas",
+  enxame: "Enxames",
+  mortovivo: "Mortos-vivos",
+  monstruosidade: "Monstruosidades",
+  dragao: "Dragões",
+  gigante: "Gigantes",
+  corruptor: "Corruptores",
+  aberracao: "Aberrações",
+  elemental: "Elementais",
+  constructo: "Constructos",
+  gosma: "Gosmas",
+  planta: "Plantas",
+  fada: "Fadas",
+  celestial: "Celestiais",
+} as const;
+export type MonsterKind = keyof typeof MONSTER_KINDS;
+/** Lado da peça em quadrados: 1 = até médio, 2 = grande, 3 = enorme, 4 = imenso. */
+export type Size = 1 | 2 | 3 | 4;
 export type Monster = {
   name: string;
-  sprite: string;
+  /** O nome em inglês, para quem procura pelo livro. */
+  en: string;
+  kind: MonsterKind;
   ac: number;
   hp: number;
-  /** Lado em quadrados: 1 = médio, 2 = grande. */
-  size: 1 | 2;
+  size: Size;
   speed: string;
   cr: string;
   dex: number;
+  /** FOR, DES, CON, INT, SAB, CAR. Os escritos à mão guardam as deles em trial.ts. */
+  saves?: [number, number, number, number, number, number];
   attacks: MonsterAttack[];
   note?: string;
 };
 
-export const MONSTERS = {
-  goblin: { name: "Goblin", sprite: "goblin", ac: 15, hp: 7, size: 1, speed: "9 m", cr: "1/4", dex: 2, attacks: [{ name: "Cimitarra", hit: 4, dmg: "1d6+2", type: "cortante", strike: "corte" }, { name: "Arco curto", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "flecha", range: [24, 96] }], note: "Desengaja ou se esconde como ação bônus." },
-  kobold: { name: "Kobold", sprite: "kobold", ac: 12, hp: 5, size: 1, speed: "9 m", cr: "1/8", dex: 2, attacks: [{ name: "Adaga", hit: 4, dmg: "1d4+2", type: "perfurante", strike: "estocada" }], note: "Tática de matilha. Sensível à luz do sol." },
-  orc: { name: "Orc", sprite: "orc", ac: 13, hp: 15, size: 1, speed: "9 m", cr: "1/2", dex: 1, attacks: [{ name: "Machado grande", hit: 5, dmg: "1d12+3", type: "cortante", strike: "corte" }, { name: "Azagaia", hit: 5, dmg: "1d6+3", type: "perfurante", strike: "estocada", range: [9, 36] }], note: "Agressivo: ação bônus para avançar até um inimigo." },
-  bandido: { name: "Bandido", sprite: "bandido", ac: 12, hp: 11, size: 1, speed: "9 m", cr: "1/8", dex: 1, attacks: [{ name: "Cimitarra", hit: 3, dmg: "1d6+1", type: "cortante", strike: "corte" }, { name: "Besta leve", hit: 3, dmg: "1d8+1", type: "perfurante", strike: "flecha", range: [24, 96] }] },
-  esqueleto: { name: "Esqueleto", sprite: "esqueleto", ac: 13, hp: 13, size: 1, speed: "9 m", cr: "1/4", dex: 2, attacks: [{ name: "Espada curta", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "estocada" }, { name: "Arco curto", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "flecha", range: [24, 96] }], note: "Vulnerável a concussão. Imune a veneno." },
-  zumbi: { name: "Zumbi", sprite: "zumbi", ac: 8, hp: 22, size: 1, speed: "6 m", cr: "1/4", dex: -2, attacks: [{ name: "Pancada", hit: 3, dmg: "1d6+1", type: "concussão", strike: "impacto" }], note: "Fortitude de morto-vivo: CON CD 5 + dano para ficar com 1 PV." },
-  lobo: { name: "Lobo", sprite: "lobo", ac: 13, hp: 11, size: 1, speed: "12 m", cr: "1/4", dex: 2, attacks: [{ name: "Mordida", hit: 4, dmg: "2d4+2", type: "perfurante", strike: "mordida" }], note: "Tática de matilha. FOR CD 11 ou cai." },
-  aranha: { name: "Aranha gigante", sprite: "aranha", ac: 14, hp: 26, size: 2, speed: "9 m, escalada 9 m", cr: "1", dex: 3, attacks: [{ name: "Mordida", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "mordida" }], note: "Veneno: CON CD 11, 2d8. Teia recarrega 5–6." },
-  ogro: { name: "Ogro", sprite: "ogro", ac: 11, hp: 59, size: 2, speed: "12 m", cr: "2", dex: -1, attacks: [{ name: "Clava grande", hit: 6, dmg: "2d8+4", type: "concussão", strike: "impacto" }] },
-  urso: { name: "Urso-coruja", sprite: "ursocoruja", ac: 13, hp: 59, size: 2, speed: "12 m", cr: "3", dex: 1, attacks: [{ name: "Bico", hit: 7, dmg: "1d10+5", type: "perfurante", strike: "mordida" }, { name: "Garras", hit: 7, dmg: "2d8+5", type: "cortante", strike: "garra" }] },
-  gosma: { name: "Gosma ocre", sprite: "gosma", ac: 8, hp: 45, size: 2, speed: "3 m, escalada 3 m", cr: "2", dex: -2, attacks: [{ name: "Pseudópode", hit: 4, dmg: "2d6+2", type: "concussão", strike: "impacto" }], note: "Se divide com dano cortante ou elétrico." },
-  mimico: { name: "Mímico", sprite: "mimico", ac: 12, hp: 58, size: 1, speed: "4,5 m", cr: "2", dex: 1, attacks: [{ name: "Mordida", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "mordida" }], note: "Parece um baú até atacar." },
-  manticora: { name: "Mantícora", sprite: "manticora", ac: 14, hp: 68, size: 2, speed: "9 m, voo 15 m", cr: "3", dex: 3, attacks: [{ name: "Garras", hit: 5, dmg: "1d6+3", type: "cortante", strike: "garra" }, { name: "Espinho da cauda", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "flecha", range: [30, 60] }] },
-  dragao: { name: "Dragão branco jovem", sprite: "dragao", ac: 17, hp: 133, size: 2, speed: "12 m, voo 24 m", cr: "6", dex: 0, attacks: [{ name: "Mordida", hit: 7, dmg: "2d10+4", type: "perfurante", strike: "mordida", reach: 3 }, { name: "Garra", hit: 7, dmg: "2d6+4", type: "cortante", strike: "garra" }, { name: "Sopro de gelo", dmg: "10d8", type: "frio, metade se resistir", strike: "sopro", area: { shape: "cone", size: 9 }, save: { ability: "con", dc: 15 } }], note: "O sopro recarrega com 5 ou 6 no d6." },
+/** Os escritos à mão. Os outros vêm da base do SRD, em lotes: ver scripts/monstros.mjs. */
+const FIRST = {
+  goblin: { name: "Goblin", en: "Goblin", kind: "humanoide", ac: 15, hp: 7, size: 1, speed: "9 m", cr: "1/4", dex: 2, attacks: [{ name: "Cimitarra", hit: 4, dmg: "1d6+2", type: "cortante", strike: "corte" }, { name: "Arco curto", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "flecha", range: [24, 96] }], note: "Desengaja ou se esconde como ação bônus." },
+  kobold: { name: "Kobold", en: "Kobold", kind: "humanoide", ac: 12, hp: 5, size: 1, speed: "9 m", cr: "1/8", dex: 2, attacks: [{ name: "Adaga", hit: 4, dmg: "1d4+2", type: "perfurante", strike: "estocada" }], note: "Tática de matilha. Sensível à luz do sol." },
+  orc: { name: "Orc", en: "Orc", kind: "humanoide", ac: 13, hp: 15, size: 1, speed: "9 m", cr: "1/2", dex: 1, attacks: [{ name: "Machado grande", hit: 5, dmg: "1d12+3", type: "cortante", strike: "corte" }, { name: "Azagaia", hit: 5, dmg: "1d6+3", type: "perfurante", strike: "estocada", range: [9, 36] }], note: "Agressivo: ação bônus para avançar até um inimigo." },
+  bandido: { name: "Bandido", en: "Bandit", kind: "humanoide", ac: 12, hp: 11, size: 1, speed: "9 m", cr: "1/8", dex: 1, attacks: [{ name: "Cimitarra", hit: 3, dmg: "1d6+1", type: "cortante", strike: "corte" }, { name: "Besta leve", hit: 3, dmg: "1d8+1", type: "perfurante", strike: "flecha", range: [24, 96] }] },
+  esqueleto: { name: "Esqueleto", en: "Skeleton", kind: "mortovivo", ac: 13, hp: 13, size: 1, speed: "9 m", cr: "1/4", dex: 2, attacks: [{ name: "Espada curta", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "estocada" }, { name: "Arco curto", hit: 4, dmg: "1d6+2", type: "perfurante", strike: "flecha", range: [24, 96] }], note: "Vulnerável a concussão. Imune a veneno." },
+  zumbi: { name: "Zumbi", en: "Zombie", kind: "mortovivo", ac: 8, hp: 22, size: 1, speed: "6 m", cr: "1/4", dex: -2, attacks: [{ name: "Pancada", hit: 3, dmg: "1d6+1", type: "concussão", strike: "impacto" }], note: "Fortitude de morto-vivo: CON CD 5 + dano para ficar com 1 PV." },
+  lobo: { name: "Lobo", en: "Wolf", kind: "besta", ac: 13, hp: 11, size: 1, speed: "12 m", cr: "1/4", dex: 2, attacks: [{ name: "Mordida", hit: 4, dmg: "2d4+2", type: "perfurante", strike: "mordida" }], note: "Tática de matilha. FOR CD 11 ou cai." },
+  aranha: { name: "Aranha gigante", en: "Giant Spider", kind: "besta", ac: 14, hp: 26, size: 2, speed: "9 m, escalada 9 m", cr: "1", dex: 3, attacks: [{ name: "Mordida", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "mordida" }], note: "Veneno: CON CD 11, 2d8. Teia recarrega 5–6." },
+  ogro: { name: "Ogro", en: "Ogre", kind: "gigante", ac: 11, hp: 59, size: 2, speed: "12 m", cr: "2", dex: -1, attacks: [{ name: "Clava grande", hit: 6, dmg: "2d8+4", type: "concussão", strike: "impacto" }] },
+  urso: { name: "Urso-coruja", en: "Owlbear", kind: "monstruosidade", ac: 13, hp: 59, size: 2, speed: "12 m", cr: "3", dex: 1, attacks: [{ name: "Bico", hit: 7, dmg: "1d10+5", type: "perfurante", strike: "mordida" }, { name: "Garras", hit: 7, dmg: "2d8+5", type: "cortante", strike: "garra" }] },
+  gosma: { name: "Gosma ocre", en: "Ochre Jelly", kind: "gosma", ac: 8, hp: 45, size: 2, speed: "3 m, escalada 3 m", cr: "2", dex: -2, attacks: [{ name: "Pseudópode", hit: 4, dmg: "2d6+2", type: "concussão", strike: "impacto" }], note: "Se divide com dano cortante ou elétrico." },
+  mimico: { name: "Mímico", en: "Mimic", kind: "monstruosidade", ac: 12, hp: 58, size: 1, speed: "4,5 m", cr: "2", dex: 1, attacks: [{ name: "Mordida", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "mordida" }], note: "Parece um baú até atacar." },
+  manticora: { name: "Mantícora", en: "Manticore", kind: "monstruosidade", ac: 14, hp: 68, size: 2, speed: "9 m, voo 15 m", cr: "3", dex: 3, attacks: [{ name: "Garras", hit: 5, dmg: "1d6+3", type: "cortante", strike: "garra" }, { name: "Espinho da cauda", hit: 5, dmg: "1d8+3", type: "perfurante", strike: "flecha", range: [30, 60] }] },
+  dragao: { name: "Dragão branco jovem", en: "Young White Dragon", kind: "dragao", ac: 17, hp: 133, size: 2, speed: "12 m, voo 24 m", cr: "6", dex: 0, attacks: [{ name: "Mordida", hit: 7, dmg: "2d10+4", type: "perfurante", strike: "mordida", reach: 3 }, { name: "Garra", hit: 7, dmg: "2d6+4", type: "cortante", strike: "garra" }, { name: "Sopro de gelo", dmg: "10d8", type: "frio, metade se resistir", strike: "sopro", area: { shape: "cone", size: 9 }, save: { ability: "con", dc: 15 } }], note: "O sopro recarrega com 5 ou 6 no d6." },
 } as const satisfies Record<string, Monster>;
-export type MonsterId = keyof typeof MONSTERS;
+export type FirstMonsterId = keyof typeof FIRST;
+export type MonsterId = FirstMonsterId | SrdMonsterId;
+export const MONSTERS: Record<MonsterId, Monster> = { ...FIRST, ...SRD_MONSTERS };
 export const MONSTER_IDS = Object.keys(MONSTERS) as MonsterId[];
 export const monsterOf = (id: MonsterId): Monster => MONSTERS[id];
 /** Arco não bate de perto; o resto alcança 1,5 m se não disser outra coisa. */
@@ -522,6 +551,25 @@ export const PROPS = {
   tenda: "Tenda",
   placa: "Placa",
   casa: "Casa",
+  cama: "Cama",
+  cadeira: "Cadeira",
+  trono: "Trono",
+  estante: "Estante",
+  lareira: "Lareira",
+  lanterna: "Lanterna",
+  caldeirao: "Caldeirão",
+  bigorna: "Bigorna",
+  caixote: "Caixote",
+  carroca: "Carroça",
+  jaula: "Jaula",
+  alavanca: "Alavanca",
+  poco: "Poço",
+  fonte: "Fonte",
+  estatua: "Estátua",
+  lapide: "Lápide",
+  caixao: "Caixão",
+  tronco: "Tronco caído",
+  cogumelo: "Cogumelo gigante",
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];

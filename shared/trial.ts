@@ -1,6 +1,6 @@
 /** "Pedir teste": o mestre escolhe o quê e quem, cada um rola num clique e o resultado chega junto. */
 import { derive } from "./character";
-import { ABILITY_NAME, SKILLS, type Ability, type MonsterId, type SkillId } from "./srd";
+import { ABILITY_NAME, MONSTERS, SKILLS, type Ability, type FirstMonsterId, type MonsterId, type SkillId } from "./srd";
 import type { Sheet, Token } from "./room";
 
 export type TrialWhat = { kind: "pericia"; skill: SkillId } | { kind: "atributo" | "resistencia"; ability: Ability };
@@ -24,7 +24,7 @@ export const passes = (seat: TrialSeat, dc: number | undefined): boolean | null 
 /** Modificadores de resistência do SRD 5.1, já com a proficiência de quem tem. */
 type Saves = Record<Ability, number>;
 const saves = (...[f, d, c, i, s, h]: [number, number, number, number, number, number]): Saves => ({ for: f, des: d, con: c, int: i, sab: s, car: h });
-export const MONSTER_SAVES: Record<MonsterId, Saves> = {
+const FIRST_SAVES: Record<FirstMonsterId, Saves> = {
   goblin: saves(-1, 2, 0, 0, -1, -1),
   kobold: saves(-2, 2, -1, -1, -2, -1),
   orc: saves(3, 1, 3, -2, 0, 0),
@@ -40,6 +40,7 @@ export const MONSTER_SAVES: Record<MonsterId, Saves> = {
   manticora: saves(3, 3, 3, -2, 1, -1),
   dragao: saves(4, 3, 7, -2, 3, 4),
 };
+export const MONSTER_SAVES = { ...FIRST_SAVES, ...Object.fromEntries(Object.entries(MONSTERS).flatMap(([id, m]) => (m.saves ? [[id, saves(...m.saves)]] : []))) } as Record<MonsterId, Saves>;
 
 export function sheetMod(sheet: Sheet, w: TrialWhat): number {
   const d = derive(sheet.data);

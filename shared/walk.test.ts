@@ -154,7 +154,7 @@ describe("mesa de verdade", () => {
     }
   });
   it("lê o deslocamento a pé do bestiário inteiro", () => {
-    expect(["9 m", "4,5 m", "9 m, escalada 9 m", "3 m, voo 15 m"].map(onFoot)).toEqual([9, 4.5, 9, 3]);
+    expect(["9 m", "4,5 m", "9 m, escalada 9 m", "3 m, voo 15 m", "voo 12 m"].map(onFoot)).toEqual([9, 4.5, 9, 3, 12]);
     for (const m of Object.values(MONSTERS)) expect(onFoot(m.speed), m.name).toBeGreaterThan(0);
   });
 });

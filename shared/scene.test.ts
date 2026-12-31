@@ -54,6 +54,23 @@ beforeEach(() => {
 });
 const darken = () => act(GM, { t: "luz", mapId: "m", cells: [...Array(W * 9).keys()], dark: true });
 
+describe("peças de todo tamanho", () => {
+  it("a enorme posta na beirada encosta nela em vez de sobrar para fora", () => {
+    const at = (id: string) => [state.tokens[id]!.x, state.tokens[id]!.y, state.tokens[id]!.size];
+    expect(at(put(W - 1, 8, { kind: "monstro", monster: "adult-red-dragon" }))).toEqual([W - 3, 6, 3]);
+    expect(at(put(W - 1, 0, { kind: "monstro", monster: "ogro" }))).toEqual([W - 2, 0, 2]);
+    expect(at(put(10, 3, { kind: "monstro", monster: "hydra" }))).toEqual([10, 3, 3]);
+  });
+  it("lanterna e lareira iluminam e se apagam como a tocha", () => {
+    darken();
+    const lamp = put(12, 4, { kind: "objeto", prop: "lareira" });
+    const under = () => shadeFor(state, "m", "mestre")![cellOf({ w: W }, 13, 4)];
+    expect(under()).toBe("0");
+    act(GM, { t: "tocha", tokenId: lamp, lit: false });
+    expect(under()).not.toBe("0");
+  });
+});
+
 describe("combate em andamento", () => {
   it("reforço entra pela iniciativa dele, sem mexer na rodada nem em quem joga", () => {
     const [a, b, c] = [put(5, 1, { kind: "monstro", monster: "goblin" }), put(6, 1, { kind: "monstro", monster: "zumbi" }), put(7, 1, { kind: "monstro", monster: "lobo" })];
@@ -251,7 +268,10 @@ describe("pedir teste", () => {
     expect(refuse(LIA, { t: "teste.rolar", sheetId: sheetOf(LIA).id })).toMatch(/recolheu/);
   });
   it("a Destreza da tabela de resistências confere com a do bestiário", () => {
-    for (const m of MONSTER_IDS) expect([m, MONSTER_SAVES[m].des]).toEqual([m, m === "dragao" ? 3 : MONSTERS[m].dex]);
+    // Quem tem proficiência na resistência soma mais que o modificador. Os da base trazem a conta pronta.
+    for (const m of MONSTER_IDS) expect([m, MONSTER_SAVES[m].des]).toEqual([m, m === "dragao" ? 3 : (MONSTERS[m].saves?.[1] ?? MONSTERS[m].dex)]);
+    expect(MONSTER_IDS.filter((m) => MONSTER_SAVES[m].des < MONSTERS[m].dex)).toEqual([]);
+    expect([MONSTERS.assassin.dex, MONSTER_SAVES.assassin.des]).toEqual([3, 6]);
   });
 });
 

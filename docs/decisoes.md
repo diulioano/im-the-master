@@ -219,6 +219,18 @@ Duas correções sobre a base: os aumentos de atributo do ladino e uma caracter�
 
 O PDF do D&D Beyond não declara formulário: os valores estão nas anotações de cada página, e por isso a leitura é por página. Na ficha oficial há quem escreva o modificador no lugar do valor; o par "16 e +3" se explica em qualquer ordem.
 
+## Bestiário em lotes, terrenos e objetos
+
+O SRD tem 334 monstros e o catálogo começou com 14. Os outros vêm da base por `scripts/monstros.mjs`, um lote por vez, porque cada um precisa de desenho próprio: com a arte de outro, a mesa não sabe quem é quem. O script lê ataques, áreas e resistências do texto da base; os 14 primeiros continuam escritos à mão.
+
+Só entra o que está no SRD. Observador, devorador de mentes e outros do Manual dos Monstros ficaram de fora do documento aberto, e por isso ficam de fora daqui.
+
+As peças agora vão até 4 quadrados de lado. Posta na beirada, a grande encosta nela em vez de sobrar para fora do mapa.
+
+Acabaram as letras minúsculas para terreno: os novos usam maiúsculas, e a camada continua com um caractere por quadrado. Rocha e cerca viva são paredes; espinheiro é perigo, e ninguém entra nele por um clique.
+
+A gaveta de peças separa os monstros por tipo e tem três botões para mostrar só monstros, gente ou objetos. A busca aceita também o nome em inglês.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

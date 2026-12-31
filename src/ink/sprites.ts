@@ -1,49 +1,14 @@
 /** Os recortes: cada peça é uma lista de formas desenhadas à mão. Unidade: 100 = um quadrado do mapa. */
 import type { CharacterSummary } from "../../shared/character";
-import { ellipse as el, hash, ink, line, pathLines, pencil, poly, rng, trace, type Line } from "./ink";
+import { BEAST_ART, dragon } from "./beasts";
 import { C } from "./colors";
+import { POSES, folk } from "./folk";
+import { ellipse as el, hash, ink, line, pencil, poly, rng, trace } from "./ink";
+import { HAIRS, K, SKINS, axe, bow, dagger, dot, eyes, f, mace, mirror, move, p, s, shield, staff, sword, type Shape, type Sprite } from "./shapes";
 
-export type Shape = { l: Line; fill?: string | undefined; ink?: number; gap?: number; angle?: number; color?: string; tint?: number };
-/** `h` é a altura em pé; os pés ficam em (w/2, h). */
-export type Sprite = { w: number; h: number; shapes: Shape[] };
-
-const p = (d: string): Line => pathLines(d)[0] ?? [];
-const f = (l: Line, fill: string, o: Partial<Shape> = {}): Shape => ({ l, fill, ...o });
-const s = (l: Line, width = 2.6, color?: string): Shape => ({ l, ink: width, ...(color ? { color } : {}) });
-const dot = (x: number, y: number, r = 2.2, color = C.pen as string): Shape => ({ l: el(x, y, r), fill: color, tint: 1, ink: 0 });
-const eyes = (x: number, y: number, gap = 14, r = 2.4): Shape[] => [dot(x - gap / 2, y, r), dot(x + gap / 2, y, r)];
-const move = (shapes: Shape[], dx: number, dy: number, k = 1): Shape[] => shapes.map((q) => ({ ...q, l: q.l.map(([x, y]) => [x * k + dx, y * k + dy] as const) }));
-const mirror = (shapes: Shape[], cx: number): Shape[] => shapes.map((q) => ({ ...q, l: q.l.map(([x, y]) => [2 * cx - x, y] as const) }));
-
-const K = {
-  steel: "#9fb0c8", gold: "#f2c230", wood: "#b0713a", dark: "#6d4a2f", leaf: "#3f9b52", moss: "#7fae3c", bone: "#efe6cf", red: "#e23b3b",
-  stone: "#9aa1ad", fire: "#f7922a", purple: "#7a4fd0", ice: "#9fd8ee", snow: "#e9f3fb", cloth: "#d8c7a3", black: "#4a4f66", pink: "#f0a3b1",
-};
-const SKINS = ["#f4c9a4", "#e3a878", "#c68454", "#8f5a38", "#f0b893"];
-const HAIRS = ["#5a3a24", "#2f2a35", "#d98b2b", "#e8c75a", "#a8492a", "#8a8f9c"];
+export type { Shape, Sprite } from "./shapes";
 
 /* ---------- personagens: raça + classe + cor da ficha ---------- */
-
-type Pose = { head: number; top: number; hem: number; half: number; foot: number; k: number };
-const POSES: Record<CharacterSummary["race"], Pose> = {
-  humano: { head: 40, top: 60, hem: 106, half: 19, foot: 126, k: 1 },
-  elfo: { head: 38, top: 58, hem: 106, half: 16, foot: 126, k: 1.02 },
-  meioelfo: { head: 39, top: 59, hem: 106, half: 17, foot: 126, k: 1 },
-  meioorc: { head: 40, top: 58, hem: 106, half: 24, foot: 126, k: 1.06 },
-  draconato: { head: 40, top: 60, hem: 106, half: 22, foot: 126, k: 1.05 },
-  tiefling: { head: 40, top: 60, hem: 106, half: 17, foot: 126, k: 1.02 },
-  anao: { head: 52, top: 70, hem: 110, half: 26, foot: 126, k: 0.86 },
-  halfling: { head: 44, top: 64, hem: 107, half: 18, foot: 126, k: 0.76 },
-  gnomo: { head: 46, top: 66, hem: 108, half: 18, foot: 126, k: 0.72 },
-};
-
-const sword = (x: number, y: number, len = 44): Shape[] => [f(poly(x - 3, y - 6, x - 3, y - len, x, y - len - 8, x + 3, y - len, x + 3, y - 6), K.steel, { ink: 2 }), s(line(x - 9, y - 6, x + 9, y - 6), 3.4), s(line(x, y - 6, x, y + 5), 3.6)];
-const dagger = (x: number, y: number): Shape[] => sword(x, y, 20);
-const staff = (x: number, y: number, top: number): Shape[] => [f(poly(x - 2.4, top, x + 2.4, top, x + 2, y + 34, x - 2, y + 34), K.wood, { ink: 2 })];
-const axe = (x: number, y: number): Shape[] => [...staff(x, y - 6, y - 52), f(p(`M${x} ${y - 54} C${x + 12} ${y - 64} ${x + 24} ${y - 56} ${x + 22} ${y - 38} C${x + 14} ${y - 42} ${x + 8} ${y - 40} ${x} ${y - 34} Z`), K.steel), f(p(`M${x} ${y - 54} C${x - 10} ${y - 60} ${x - 18} ${y - 54} ${x - 17} ${y - 40} C${x - 10} ${y - 42} ${x - 6} ${y - 40} ${x} ${y - 36} Z`), K.steel)];
-const mace = (x: number, y: number): Shape[] => [...staff(x, y - 20, y - 30), f(el(x, y - 36, 9), K.steel), s(line(x - 9, y - 36, x + 9, y - 36), 1.8), s(line(x, y - 46, x, y - 27), 1.8)];
-const shield = (x: number, y: number, color: string): Shape[] => [f(p(`M${x - 14} ${y - 16} Q${x} ${y - 22} ${x + 14} ${y - 16} C${x + 15} ${y + 4} ${x + 8} ${y + 14} ${x} ${y + 20} C${x - 8} ${y + 14} ${x - 15} ${y + 4} ${x - 14} ${y - 16} Z`), color, { angle: 0.8 }), s(line(x, y - 17, x, y + 15), 1.8), s(line(x - 12, y - 4, x + 12, y - 4), 1.8)];
-const bow = (x: number, y: number): Shape[] => [s(p(`M${x - 4} ${y - 34} C${x + 18} ${y - 22} ${x + 18} ${y + 18} ${x - 4} ${y + 30}`), 4, K.dark), s(p(`M${x - 4} ${y - 34} C${x + 18} ${y - 22} ${x + 18} ${y + 18} ${x - 4} ${y + 30}`), 1.4), s(line(x - 4, y - 34, x - 4, y + 30), 1.2)];
 
 export function doll(c: CharacterSummary): Sprite {
   const pose = POSES[c.race];
@@ -223,15 +188,7 @@ const MONSTER_ART: Record<string, () => Sprite> = {
     f(poly(42, 112, 58, 112, 56, 148, 44, 148), "#c98a4a"), f(poly(116, 112, 132, 112, 132, 148, 120, 148), "#c98a4a"), f(p("M34 92 C44 74 118 76 138 84 L144 116 C120 128 60 128 42 120 C32 114 30 102 34 92 Z"), "#c98a4a", { gap: 3.4 }), f(poly(56, 116, 72, 118, 68, 148, 56, 148), "#c98a4a"), f(poly(132, 112, 148, 110, 148, 148, 136, 148), "#c98a4a"),
     f(p("M116 66 C104 30 132 14 154 18 C182 14 200 36 194 66 C196 96 172 112 154 110 C130 112 112 92 116 66 Z"), "#8a3d2c", { gap: 2.8 }), f(p("M132 60 C132 38 178 38 178 60 C180 82 168 92 155 92 C142 92 130 82 132 60 Z"), "#e8b98a"), ...eyes(155, 60, 20, 2.8), s(line(140, 50, 151, 55), 3), s(line(170, 50, 159, 55), 3), s(p("M143 76 Q155 84 167 76"), 2.4), f(poly(146, 78, 151, 80, 148, 86), K.bone, { ink: 1.4 }), f(poly(164, 78, 159, 80, 162, 86), K.bone, { ink: 1.4 }),
   ], 0, 10) }),
-  dragao: () => ({ w: 230, h: 210, shapes: move([
-    f(p("M92 92 C60 60 40 18 6 10 C16 34 4 46 14 62 C8 78 26 86 28 102 C44 98 52 114 66 116 C80 122 96 118 104 112 Z"), K.ice, { gap: 4 }), s(line(94, 96, 14, 18), 2.6), s(line(92, 102, 18, 64), 2.4), s(line(92, 108, 32, 100), 2.4),
-    f(p("M128 90 C146 54 176 22 214 18 C200 38 214 52 202 66 C208 82 188 90 184 104 C170 102 160 112 148 112 C138 116 126 112 122 108 Z"), K.ice, { gap: 4 }), s(line(128, 94, 206, 24), 2.6), s(line(130, 102, 200, 68), 2.4),
-    f(p("M60 158 C22 176 8 204 48 202 C76 202 78 192 66 190 C48 192 44 182 72 176 Z"), K.snow), f(p("M70 196 C68 176 100 176 102 196 Z"), K.snow), f(p("M122 196 C124 176 156 176 154 196 Z"), K.snow),
-    f(p("M66 138 C68 100 92 92 108 92 C136 92 156 110 156 144 C158 176 138 190 112 190 C82 190 64 174 66 138 Z"), K.snow, { gap: 4 }), f(p("M92 116 Q112 104 130 116 C140 144 134 176 112 180 C90 176 82 144 92 116 Z"), K.ice), ...[128, 142, 156, 168].map((y) => s(p(`M${92 - (y - 142) * 0.02} ${y} Q112 ${y + 6} 132 ${y}`), 2)),
-    f(p("M98 106 C88 84 92 70 100 60 L134 62 C134 76 134 90 128 108 Z"), K.snow), f(poly(86, 34, 66, 8, 100, 24), K.ice), f(poly(136, 34, 156, 6, 122, 22), K.ice),
-    f(p("M84 44 C82 20 142 18 142 44 C146 58 136 62 136 72 C134 86 94 86 90 72 C90 62 80 58 84 44 Z"), K.snow, { gap: 3.4 }), f(el(101, 44, 6, 7), "#58b7e0", { ink: 2 }), f(el(126, 44, 6, 7), "#58b7e0", { ink: 2 }), dot(102, 45, 2.6), dot(125, 45, 2.6), s(line(92, 34, 107, 39), 3.4), s(line(135, 34, 120, 39), 3.4), dot(107, 64, 2), dot(120, 64, 2), s(p("M94 72 Q113 82 132 72"), 2.6), f(poly(99, 74, 105, 76, 101, 85), K.bone, { ink: 1.7 }), f(poly(128, 74, 122, 76, 126, 85), K.bone, { ink: 1.7 }),
-    f(p("M72 148 C60 150 58 164 66 168 L78 162 Z"), K.snow), f(p("M150 148 C162 150 164 164 156 168 L144 162 Z"), K.snow),
-  ], 3, 8) }),
+  dragao: () => dragon({ hide: K.snow, wing: K.ice, eye: "#58b7e0" }),
 };
 
 /* ---------- NPCs ---------- */
@@ -241,118 +198,6 @@ const villager = (skin: string, cloth: string, extra: Shape[]): Sprite => ({ w: 
   f(p("M34 68 Q22 78 24 94 L32 94 Q33 84 40 82 Z"), cloth), f(p("M66 68 Q78 78 76 94 L68 94 Q67 84 60 82 Z"), cloth), f(el(28, 96, 5), skin), f(el(72, 96, 5), skin),
   f(p("M34 66 Q50 58 66 66 L70 114 Q50 121 30 114 Z"), cloth), f(el(50, 44, 19, 18), skin), ...eyes(50, 45, 15), s(p("M44 53 Q50 57 56 53"), 2), ...extra,
 ], 5, -1) });
-
-type FolkGeom = { hy: number; top: number; hem: number; half: number; foot: number; R: number; lx: number; ly: number; rx: number; ry: number };
-type FolkLayers = { back?: Shape[]; body?: Shape[]; front?: Shape[]; hat?: Shape[] };
-type FolkOpts = {
-  skin: string;
-  cloth: string;
-  hair?: string;
-  robe?: boolean;
-  pants?: string;
-  beard?: boolean;
-  braids?: boolean;
-  longHair?: boolean;
-  curly?: boolean;
-  mustache?: boolean;
-  noHair?: boolean;
-  horn?: string;
-  extra?: (g: FolkGeom) => FolkLayers;
-};
-
-/** Base de NPC para qualquer raça do SRD: mantém a silhueta e traços de `doll`, com roupas e objetos do ofício. */
-function folk(race: CharacterSummary["race"], o: FolkOpts): Sprite {
-  const pose = POSES[race];
-  const { head: hy, top, hem, half, foot } = pose;
-  const R = 20;
-  const [lx, ly] = [50 - half - 12, top + 27];
-  const [rx, ry] = [50 + half + 12, top + 25];
-  const back: Shape[] = [];
-  const body: Shape[] = [];
-  const front: Shape[] = [];
-  const hat: Shape[] = [];
-  const { skin, cloth } = o;
-  const hair = o.hair ?? HAIRS[0]!;
-  const horn = o.horn ?? K.black;
-
-  if (race === "tiefling") back.push(s(p(`M${50 + half - 4} ${hem - 8} C84 ${hem} 92 ${hem - 14} 88 ${hem - 26}`), 3.6), f(poly(88, hem - 26, 82, hem - 30, 90, hem - 38, 95, hem - 28), skin, { ink: 1.8 }));
-  if (race === "draconato") back.push(f(p(`M${50 + half - 8} ${hem - 20} C88 ${hem - 6} 96 ${hem + 12} 90 ${foot} C84 ${foot - 6} 74 ${foot - 8} ${50 + half - 14} ${hem} Z`), skin));
-
-  const boot = race === "halfling" ? skin : K.dark;
-  const legColor = o.robe ? cloth : (o.pants ?? K.black);
-  body.push(
-    f(poly(37, hem - 4, 47, hem - 4, 46, foot - 5, 37, foot - 5), legColor),
-    f(poly(53, hem - 4, 63, hem - 4, 63, foot - 5, 54, foot - 5), legColor),
-    f(p(`M34 ${foot - 1} C33 ${foot - 9} 40 ${foot - 11} 46 ${foot - 9} L47 ${foot - 1} Z`), boot),
-    f(p(`M66 ${foot - 1} C67 ${foot - 9} 60 ${foot - 11} 54 ${foot - 9} L53 ${foot - 1} Z`), boot),
-  );
-  const arm = (x: number, hx: number, hyy: number): Shape[] => [
-    f(p(`M${x} ${top + 4} Q${hx} ${top + 6} ${hx - 5} ${hyy} L${hx + 5} ${hyy + 2} Q${hx + (x < 50 ? 8 : -8)} ${top + 22} ${x + (x < 50 ? 5 : -5)} ${top + 18} Z`), cloth),
-    f(el(hx, hyy + 2, 5.5), skin, { ink: 2.2 }),
-  ];
-  body.push(...arm(50 - half + 3, lx, ly), ...arm(50 + half - 3, rx, ry));
-  const flare = o.robe ? 9 : 3;
-  const bottom = o.robe ? foot - 8 : hem;
-  body.push(
-    f(p(`M${50 - half} ${top + 2} Q50 ${top - 5} ${50 + half} ${top + 2} L${50 + half + flare} ${bottom} Q50 ${bottom + 5} ${50 - half - flare} ${bottom} Z`), cloth),
-    s(line(50 - half + 1, hem - 20, 50 + half - 1, hem - 20), 3),
-  );
-
-  const pointy = race === "elfo" ? 20 : race === "meioelfo" ? 12 : race === "gnomo" ? 15 : race === "tiefling" ? 12 : race === "meioorc" ? 11 : 0;
-  if (pointy) for (const d of [-1, 1]) back.push(f(poly(50 + d * (R - 3), hy - 3, 50 + d * (R + pointy), hy - 10, 50 + d * (R - 2), hy + 7), skin));
-  else if (race !== "draconato") for (const d of [-1, 1]) back.push(f(el(50 + d * R, hy + 1, 5, 6), skin));
-
-  if (race === "draconato") {
-    for (const d of [-1, 1]) {
-      back.push(
-        f(p(`M${50 + d * 9} ${hy - 14} C${50 + d * 14} ${hy - 26} ${50 + d * 22} ${hy - 30} ${50 + d * 30} ${hy - 30} C${50 + d * 24} ${hy - 24} ${50 + d * 21} ${hy - 18} ${50 + d * 18} ${hy - 9} Z`), horn),
-        f(poly(50 + d * 18, hy - 2, 50 + d * 30, hy - 6, 50 + d * 24, hy + 1, 50 + d * 30, hy + 7, 50 + d * 18, hy + 9), skin),
-      );
-    }
-    front.push(
-      f(el(50, hy, R + 1, R - 1), skin),
-      f(p(`M34 ${hy + 4} C34 ${hy - 6} 66 ${hy - 6} 66 ${hy + 4} C68 ${hy + 18} 58 ${hy + 24} 50 ${hy + 24} C42 ${hy + 24} 32 ${hy + 18} 34 ${hy + 4} Z`), skin, { angle: 0.7 }),
-      dot(45, hy + 7, 1.6), dot(55, hy + 7, 1.6), s(p(`M38 ${hy + 14} Q50 ${hy + 21} 62 ${hy + 14}`), 2),
-      f(poly(41, hy + 16, 45, hy + 17, 43, hy + 22), K.bone, { ink: 1.4 }),
-      f(poly(59, hy + 16, 55, hy + 17, 57, hy + 22), K.bone, { ink: 1.4 }),
-      ...eyes(50, hy - 5, 20),
-    );
-  } else {
-    front.push(f(el(50, hy, R, R - 1), skin), ...eyes(50, hy + 2, 15), s(p(`M44 ${hy + 10} Q50 ${hy + 14} 56 ${hy + 10}`), 2));
-    if (race === "gnomo") front.push(f(el(50, hy + 6, 5, 4), skin, { ink: 2 }));
-    else front.push(s(p(`M50 ${hy + 3} Q53 ${hy + 7} 49 ${hy + 7}`), 1.6));
-    const hairTop = `M${50 - R - 1} ${hy + 2} C${50 - R - 3} ${hy - 22} ${50 + R + 3} ${hy - 22} ${50 + R + 1} ${hy + 2} C${50 + 12} ${hy - 10} ${50 + 2} ${hy - 6} ${50 - 4} ${hy - 11} C${50 - 8} ${hy - 6} ${50 - 14} ${hy - 6} ${50 - R - 1} ${hy + 2} Z`;
-    if (!o.noHair) front.push(f(p(hairTop), hair, { gap: 2.6 }));
-    if (o.longHair || race === "elfo") back.push(f(p(`M30 ${hy - 6} C24 ${hy + 20} 28 ${top + 14} 34 ${top + 16} L66 ${top + 16} C72 ${top + 14} 76 ${hy + 20} 70 ${hy - 6} Z`), hair, { angle: 1.5 }));
-    if (o.beard) {
-      front.push(
-        f(p(`M31 ${hy + 4} C30 ${hy + 30} 42 ${hy + 40} 50 ${hy + 44} C58 ${hy + 40} 70 ${hy + 30} 69 ${hy + 4} C62 ${hy + 12} 56 ${hy + 9} 50 ${hy + 9} C44 ${hy + 9} 38 ${hy + 12} 31 ${hy + 4} Z`), hair, { angle: 1.4, gap: 2.6 }),
-        s(line(44, hy + 16, 56, hy + 16), 2), s(p(`M42 ${hy + 24} Q46 ${hy + 32} 50 ${hy + 34}`), 1.6), s(p(`M58 ${hy + 24} Q54 ${hy + 32} 50 ${hy + 34}`), 1.6),
-      );
-    }
-    if (o.braids) {
-      for (const d of [-1, 1]) {
-        front.push(
-          f(p(`M${50 + d * 17} ${hy + 4} C${50 + d * 24} ${hy + 18} ${50 + d * 24} ${hy + 34} ${50 + d * 18} ${hy + 40} C${50 + d * 13} ${hy + 34} ${50 + d * 13} ${hy + 18} ${50 + d * 15} ${hy + 4} Z`), hair, { gap: 2.4 }),
-          s(line(50 + d * 14, hy + 26, 50 + d * 22, hy + 26), 3, K.gold),
-        );
-      }
-    }
-    if (o.curly || race === "halfling") for (let i = 0; i < 6; i++) front.push(f(el(32 + i * 7.2, hy - 14 - Math.sin((i / 5) * Math.PI) * 6, 6), hair, { ink: 1.8 }));
-    if (o.mustache) front.push(f(p(`M42 ${hy + 9} C34 ${hy + 8} 32 ${hy + 16} 28 ${hy + 14} C32 ${hy + 22} 44 ${hy + 18} 50 ${hy + 11} C56 ${hy + 18} 68 ${hy + 22} 72 ${hy + 14} C68 ${hy + 16} 66 ${hy + 8} 58 ${hy + 9} Z`), hair, { ink: 2 }));
-    if (race === "meioorc") front.push(f(poly(42, hy + 13, 46, hy + 13, 43, hy + 5), K.bone, { ink: 1.6 }), f(poly(58, hy + 13, 54, hy + 13, 57, hy + 5), K.bone, { ink: 1.6 }));
-    if (race === "tiefling") for (const d of [-1, 1]) hat.push(f(p(`M${50 + d * 8} ${hy - 15} C${50 + d * 14} ${hy - 32} ${50 + d * 29} ${hy - 32} ${50 + d * 29} ${hy - 16} C${50 + d * 23} ${hy - 24} ${50 + d * 18} ${hy - 20} ${50 + d * 17} ${hy - 10} Z`), horn));
-  }
-
-  const add = o.extra?.({ hy, top, hem, half, foot, R, lx, ly, rx, ry });
-  if (add?.back) back.push(...add.back);
-  if (add?.body) body.push(...add.body);
-  if (add?.front) front.push(...add.front);
-  if (add?.hat) hat.push(...add.hat);
-
-  const shapes = move([...back, ...body, ...front, ...hat], 50 * (1 - pose.k) + 10, 0, pose.k);
-  return { w: 120, h: 126 * pose.k + 2, shapes };
-}
 
 const lantern = (x: number, y: number): Shape[] => [
   s(line(x, y, x, y + 6), 2.4),
@@ -699,11 +544,38 @@ const PROP_ART: Record<string, () => Sprite> = {
   tenda: () => ({ w: 150, h: 116, shapes: [f(p("M75 10 L142 112 Q75 118 8 112 Z"), K.cloth, { gap: 4 }), f(p("M75 12 L98 113 L52 113 Z"), K.black, { tint: 0.85 }), f(p("M75 12 L56 113 L36 112 Z"), "#c4ab7a"), s(line(75, 12, 66, 1), 3), s(line(75, 12, 84, 0), 3), s(poly(112, 82, 122, 80, 124, 92, 114, 93), 2)] }),
   placa: () => ({ w: 90, h: 104, shapes: [f(poly(40, 20, 49, 20, 50, 101, 39, 101), K.wood), f(p("M10 22 L68 20 L82 34 L68 48 L10 46 Z"), K.wood), s(line(20, 30, 58, 29), 2.2), s(line(20, 38, 48, 37), 2.2)] }),
   casa: () => ({ w: 180, h: 170, shapes: [f(poly(26, 84, 154, 84, 152, 165, 28, 165), K.cloth), f(p("M90 12 L172 88 L158 96 L90 38 L22 96 L8 88 Z"), "#c4573c"), f(poly(90, 38, 152, 90, 28, 90), K.cloth), f(poly(76, 116, 106, 116, 106, 165, 76, 165), K.wood), dot(100, 142, 2.6), f(poly(38, 106, 62, 106, 62, 130, 38, 130), K.gold), s(line(50, 106, 50, 130), 2), s(line(38, 118, 62, 118), 2), f(poly(120, 106, 144, 106, 144, 130, 120, 130), K.gold), s(line(132, 106, 132, 130), 2), s(line(120, 118, 144, 118), 2), f(poly(126, 24, 144, 24, 144, 62, 126, 46), K.stone)] }),
+  cama: () => ({ w: 104, h: 104, shapes: [f(poly(10, 6, 94, 6, 96, 46, 8, 46), K.wood), f(poly(12, 90, 22, 90, 21, 101, 13, 101), K.dark), f(poly(82, 90, 92, 90, 91, 101, 83, 101), K.dark), f(p("M10 34 L94 34 L98 92 L6 92 Z"), K.snow), f(p("M22 24 C34 18 70 18 82 24 C86 32 84 42 80 44 C66 48 38 48 24 44 C20 40 18 32 22 24 Z"), K.snow), f(p("M9 54 Q52 62 95 54 L98 92 Q52 98 6 92 Z"), "#3f6fb0", { angle: 1.2 }), s(p("M9 64 Q52 72 96 64"), 2.2), s(line(20, 14, 84, 14), 2)] }),
+  cadeira: () => ({ w: 62, h: 92, shapes: [f(poly(10, 6, 52, 6, 50, 48, 12, 48), K.wood), f(poly(18, 14, 44, 14, 43, 40, 19, 40), K.cloth), f(poly(10, 56, 18, 56, 16, 89, 9, 89), K.dark), f(poly(44, 56, 52, 56, 53, 89, 46, 89), K.dark), f(p("M8 46 L54 46 L58 58 L4 58 Z"), K.wood)] }),
+  trono: () => ({ w: 104, h: 136, shapes: [f(poly(22, 36, 30, 4, 40, 22, 52, 0, 64, 22, 74, 4, 82, 36, 82, 92, 22, 92), K.gold), f(p("M32 40 C32 26 72 26 72 40 L72 86 L32 86 Z"), K.red), f(el(52, 18, 5), K.purple, { ink: 1.8 }), f(poly(12, 118, 92, 118, 96, 133, 8, 133), K.stone), f(poly(20, 88, 84, 88, 86, 120, 18, 120), K.gold), f(p("M26 82 L78 82 L84 96 L20 96 Z"), K.red), f(p("M10 68 C10 60 26 60 26 68 L28 118 L12 118 Z"), K.gold), f(p("M94 68 C94 60 78 60 78 68 L76 118 L92 118 Z"), K.gold), ...[[42, 48], [62, 48], [52, 60], [42, 72], [62, 72]].map(([x, y]) => dot(x!, y!, 1.8, K.gold))] }),
+  estante: () => ({ w: 104, h: 138, shapes: [f(poly(6, 6, 98, 6, 98, 134, 6, 134), K.wood, { angle: 1.5 }), ...[14, 54, 94].map((y) => f(poly(14, y, 90, y, 90, y + 32, 14, y + 32), K.dark, { tint: 0.9 })), ...[[16, 14, "#c8484f"], [27, 14, "#3f6fb0"], [37, 14, K.gold], [48, 14, K.leaf], [58, 14, "#c8484f"], [16, 54, K.purple], [27, 54, K.leaf], [38, 54, "#c8484f"], [72, 54, K.gold], [16, 94, K.gold], [58, 94, "#3f6fb0"], [68, 94, K.purple], [79, 94, "#c8484f"]].map(([x, y, color], i) => f(poly(Number(x), Number(y) + 5 + (i % 3) * 3, Number(x) + 9, Number(y) + 5 + (i % 3) * 3, Number(x) + 9, Number(y) + 32, Number(x), Number(y) + 32), String(color), { ink: 1.8, gap: 2.4 })), f(poly(70, 44, 74, 22, 83, 24, 80, 46), K.bone, { ink: 1.8 }), f(el(58, 78, 7), K.ice, { ink: 2 }), f(p("M28 126 L30 112 C24 108 46 108 40 112 L46 126 Z"), K.leaf, { ink: 1.8 })] }),
+  lareira: () => ({ w: 124, h: 128, shapes: [f(poly(28, 4, 96, 4, 102, 38, 22, 38), K.stone), f(poly(12, 48, 112, 48, 114, 124, 10, 124), K.stone, { gap: 3.6 }), f(poly(4, 36, 120, 36, 118, 50, 6, 50), K.wood), f(p("M30 122 L30 84 C32 60 92 60 94 84 L94 122 Z"), K.black, { tint: 0.92 }), f(p("M40 116 C30 98 44 92 46 78 C54 86 56 82 60 68 C72 80 70 90 78 90 C88 100 88 110 82 116 Z"), K.fire), f(p("M50 116 C44 104 56 100 60 88 C68 98 74 106 70 116 Z"), K.gold, { ink: 1.8 }), f(poly(34, 112, 90, 114, 90, 122, 34, 121), K.wood), s(line(12, 72, 28, 72), 2), s(line(12, 98, 28, 98), 2), s(line(96, 84, 113, 84), 2), s(line(96, 108, 113, 108), 2), f(poly(50, 36, 52, 24, 58, 24, 60, 36), K.gold, { ink: 1.8 })] }),
+  lareiraApagada: () => ({ w: 124, h: 128, shapes: [f(poly(28, 4, 96, 4, 102, 38, 22, 38), K.stone), f(poly(12, 48, 112, 48, 114, 124, 10, 124), K.stone, { gap: 3.6 }), f(poly(4, 36, 120, 36, 118, 50, 6, 50), K.wood), f(p("M30 122 L30 84 C32 60 92 60 94 84 L94 122 Z"), K.black, { tint: 0.92 }), s(p("M62 108 C54 98 70 92 62 80"), 2.2, K.stone), f(poly(34, 112, 90, 114, 90, 122, 34, 121), K.dark), s(line(12, 72, 28, 72), 2), s(line(12, 98, 28, 98), 2), s(line(96, 84, 113, 84), 2), s(line(96, 108, 113, 108), 2), f(poly(50, 36, 52, 24, 58, 24, 60, 36), K.gold, { ink: 1.8 })] }),
+  lanterna: () => ({ w: 64, h: 134, shapes: [f(poly(12, 124, 34, 124, 36, 132, 10, 132), K.stone), f(poly(20, 14, 26, 14, 26, 126, 20, 126), K.black), s(p("M23 16 C30 4 46 6 48 22"), 3.4), f(poly(38, 24, 58, 24, 54, 16, 42, 16), K.black), f(poly(38, 24, 58, 24, 61, 50, 35, 50), K.gold, { tint: 0.85 }), f(p("M48 48 C40 42 46 36 48 28 C52 36 56 42 48 48 Z"), K.fire, { ink: 1.5 }), f(poly(34, 50, 62, 50, 60, 57, 36, 57), K.black)] }),
+  lanternaApagada: () => ({ w: 64, h: 134, shapes: [f(poly(12, 124, 34, 124, 36, 132, 10, 132), K.stone), f(poly(20, 14, 26, 14, 26, 126, 20, 126), K.black), s(p("M23 16 C30 4 46 6 48 22"), 3.4), f(poly(38, 24, 58, 24, 54, 16, 42, 16), K.black), f(poly(38, 24, 58, 24, 61, 50, 35, 50), K.stone, { tint: 0.7 }), s(line(48, 48, 48, 40), 2.2), f(poly(34, 50, 62, 50, 60, 57, 36, 57), K.black)] }),
+  caldeirao: () => ({ w: 104, h: 100, shapes: [f(poly(12, 92, 28, 82, 90, 90, 88, 98, 14, 98), K.wood), f(poly(24, 78, 32, 80, 28, 97, 20, 97), K.black), f(poly(72, 80, 80, 78, 84, 97, 76, 97), K.black), f(p("M12 34 C2 62 20 88 52 88 C84 88 102 62 92 34 Z"), K.black, { gap: 2.8 }), f(el(52, 34, 42, 11), K.black), f(el(52, 34, 34, 7.4), "#88cf38"), f(el(38, 26, 7), "#88cf38", { ink: 1.8 }), f(el(56, 20, 9), "#88cf38", { ink: 1.8 }), f(el(68, 30, 5), "#88cf38", { ink: 1.8 }), s(p("M44 12 C38 6 48 4 44 -2"), 2, "#58991d"), s(p("M62 10 C56 4 66 2 62 -4"), 2, "#58991d"), s(p("M24 52 C24 66 32 74 42 78"), 2.2, K.snow)] }),
+  bigorna: () => ({ w: 108, h: 94, shapes: move([f(poly(28, 58, 82, 58, 86, 82, 24, 82), K.wood, { angle: 1.5 }), f(p("M2 16 L34 12 L94 12 L98 28 L74 32 C66 38 66 46 74 52 L84 58 L26 58 L36 52 C44 46 42 38 34 34 C20 32 8 26 2 16 Z"), K.steel, { gap: 2.6 }), s(line(34, 22, 94, 21), 2), f(poly(64, 4, 88, 0, 90, 10, 66, 13), K.black), s(line(76, 6, 104, -8), 4, K.dark), dot(20, 6, 2, K.fire), dot(30, 0, 1.8, K.gold), dot(12, 2, 1.6, K.gold)], 0, 10) }),
+  caixote: () => ({ w: 90, h: 86, shapes: [f(poly(8, 26, 22, 6, 86, 6, 82, 26), K.wood), f(poly(6, 24, 82, 24, 82, 82, 6, 82), K.wood, { angle: 0.3 }), f(poly(6, 24, 82, 24, 82, 34, 6, 34), K.wood, { ink: 2.2 }), f(poly(6, 72, 82, 72, 82, 82, 6, 82), K.wood, { ink: 2.2 }), f(poly(10, 64, 18, 72, 80, 42, 72, 34), K.dark, { ink: 2.2 }), dot(12, 29, 1.8), dot(76, 29, 1.8), dot(12, 77, 1.8), dot(76, 77, 1.8)] }),
+  carroca: () => ({ w: 170, h: 116, shapes: [s(line(128, 74, 168, 92), 5, K.dark), f(poly(12, 34, 132, 34, 126, 78, 18, 78), K.wood, { gap: 3.4 }), s(line(14, 48, 130, 48), 2.2), s(line(16, 63, 128, 63), 2.2), f(p("M22 34 C24 14 44 12 54 22 C62 4 92 6 96 22 C110 12 124 20 122 34 Z"), K.cloth), f(el(76, 24, 7), K.red, { ink: 1.8 }), f(el(92, 27, 6), K.moss, { ink: 1.8 }), ...[42, 104].flatMap((x) => [f(el(x, 88, 24), K.dark), f(el(x, 88, 17), K.cloth, { ink: 2 }), ...[0, 0.79, 1.57, 2.36].map((a) => s(line(x - Math.cos(a) * 17, 88 - Math.sin(a) * 17, x + Math.cos(a) * 17, 88 + Math.sin(a) * 17), 2.6)), f(el(x, 88, 5), K.dark, { ink: 1.8 })])] }),
+  jaula: () => ({ w: 108, h: 124, shapes: [f(poly(8, 104, 100, 104, 104, 121, 4, 121), K.dark), f(poly(14, 24, 94, 24, 94, 104, 14, 104), K.black, { tint: 0.25, gap: 5 }), f(p("M8 24 C20 4 88 4 100 24 Z"), K.steel), s(el(54, 4, 5), 2.6), ...[16, 31, 46, 62, 77, 92].map((x) => f(poly(x - 2.6, 24, x + 2.6, 24, x + 2.6, 104, x - 2.6, 104), K.steel, { ink: 2 })), s(line(12, 62, 96, 62), 4), f(poly(54, 54, 70, 54, 70, 72, 54, 72), K.gold), dot(62, 63, 2.4)] }),
+  alavanca: () => ({ w: 72, h: 82, shapes: [f(poly(30, 50, 56, 4, 63, 8, 40, 56), K.steel), f(el(60, 7, 8), K.red), f(poly(6, 56, 66, 56, 70, 79, 2, 79), K.stone), f(poly(20, 52, 52, 52, 54, 62, 18, 62), K.black), dot(12, 68, 2), dot(60, 68, 2)] }),
+  poco: () => ({ w: 112, h: 142, shapes: [f(poly(18, 36, 27, 36, 27, 92, 18, 92), K.wood), f(poly(85, 36, 94, 36, 94, 92, 85, 92), K.wood), f(poly(56, 2, 108, 40, 4, 40), "#c4573c"), s(line(22, 50, 90, 50), 5, K.dark), s(line(56, 52, 56, 72), 2.2), f(poly(46, 70, 66, 70, 63, 86, 49, 86), K.wood), f(p("M8 92 L104 92 L100 138 Q56 145 12 138 Z"), K.stone, { gap: 3.6 }), f(el(56, 92, 48, 12), K.stone), f(el(56, 92, 37, 7.6), "#2e74b5", { tint: 0.85 }), s(p("M11 114 Q56 124 101 114"), 2.2), ...[[34, 106, 34, 118], [66, 107, 66, 120], [48, 121, 48, 139], [84, 118, 83, 136], [22, 118, 23, 136]].map(([a, b, c, d]) => s(line(a!, b!, c!, d!), 2))] }),
+  fonte: () => ({ w: 140, h: 124, shapes: [f(poly(60, 40, 80, 40, 84, 96, 56, 96), K.stone), f(p("M36 40 L104 40 C100 56 84 60 70 60 C56 60 40 56 36 40 Z"), K.stone), f(el(70, 40, 34, 7), "#4d9fdc", { tint: 0.8 }), s(p("M70 38 C64 14 44 12 40 34"), 3.4, "#4d9fdc"), s(p("M70 38 C76 14 96 12 100 34"), 3.4, "#4d9fdc"), s(line(70, 38, 70, 8), 3.4, "#4d9fdc"), s(p("M38 46 C30 60 30 74 32 88"), 3, "#4d9fdc"), s(p("M102 46 C110 60 110 74 108 88"), 3, "#4d9fdc"), f(p("M6 90 L134 90 L126 120 Q70 128 14 120 Z"), K.stone, { gap: 3.6 }), f(el(70, 90, 64, 12), K.stone), f(el(70, 90, 54, 8), "#4d9fdc", { tint: 0.8 }), f(poly(62, 88, 64, 78, 76, 78, 78, 88), K.stone, { ink: 2 }), s(p("M28 90 Q36 86 44 90"), 2, K.snow), s(p("M94 92 Q102 88 110 92"), 2, K.snow)] }),
+  estatua: () => ({ w: 96, h: 164, shapes: [f(poly(10, 136, 86, 136, 90, 161, 6, 161), K.stone), f(poly(18, 124, 78, 124, 80, 137, 16, 137), K.stone), f(p("M30 126 L34 76 L62 76 L66 126 Z"), K.stone, { angle: 1.5 }), f(p("M28 52 Q48 42 68 52 L64 86 Q48 92 32 86 Z"), K.stone), f(p("M30 54 Q14 64 22 88 L30 86 Q26 72 36 68 Z"), K.stone), f(p("M66 54 Q82 60 80 78 L72 80 Q72 68 60 68 Z"), K.stone), f(p("M34 32 C32 10 64 10 62 32 C62 44 56 50 48 50 C40 50 34 44 34 32 Z"), K.stone), s(line(41, 32, 45, 32), 2.4), s(line(51, 32, 55, 32), 2.4), s(line(44, 42, 52, 42), 1.8), f(p("M31 28 C30 8 66 8 65 28 Q48 18 31 28 Z"), K.stone), ...sword(76, 80, 52).map((q) => (q.fill ? { ...q, fill: K.stone } : q)), s(line(40, 94, 38, 122), 1.8), s(line(54, 92, 57, 122), 1.8), f(p("M10 140 C20 132 34 142 30 150 C22 156 12 150 10 140 Z"), K.moss, { ink: 1.8 }), s(p("M56 142 L62 150 L58 158"), 1.8)] }),
+  lapide: () => ({ w: 78, h: 96, shapes: [f(p("M4 92 C6 80 72 80 74 92 Z"), "#8a5d38"), f(p("M12 86 L12 36 C12 0 66 0 66 36 L66 86 Z"), K.stone, { gap: 3.4 }), s(line(39, 20, 39, 44), 3.4), s(line(29, 28, 49, 28), 3.4), s(line(24, 54, 54, 54), 2), s(line(28, 63, 50, 63), 2), s(p("M66 40 L56 48 L60 58"), 1.8), s(line(10, 90, 7, 78), 2.2, K.leaf), s(line(14, 90, 15, 77), 2.2, K.leaf), s(line(64, 90, 68, 78), 2.2, K.leaf)] }),
+  caixao: () => ({ w: 84, h: 122, shapes: [f(poly(26, 4, 58, 4, 80, 38, 62, 119, 22, 119, 4, 38), K.wood, { gap: 3.4, angle: 1.4 }), f(poly(30, 11, 54, 11, 72, 39, 56, 111, 28, 111, 12, 39), K.dark, { ink: 2.2, angle: 1.4 }), s(line(42, 28, 42, 70), 5, K.gold), s(line(28, 42, 56, 42), 5, K.gold), dot(18, 60, 2, K.gold), dot(66, 60, 2, K.gold)] }),
+  tronco: () => ({ w: 150, h: 66, shapes: [f(p("M22 16 L132 10 C146 14 148 46 134 52 L24 62 Z"), K.wood, { gap: 3.4, angle: 0.05 }), s(p("M48 24 Q80 18 118 21"), 2), s(p("M50 40 Q84 34 126 37"), 2), s(p("M56 52 Q80 48 100 49"), 1.8), f(el(23, 39, 17, 23), K.cloth), s(el(23, 39, 10, 14), 2), s(el(23, 39, 4, 6), 1.8), f(p("M84 13 C88 -2 100 0 104 -4 L108 4 C102 8 100 10 100 13 Z"), K.wood), f(p("M60 14 C66 6 82 6 86 13 C80 22 66 22 60 14 Z"), K.moss, { ink: 1.8 }), f(p("M112 50 C108 42 128 40 126 49 Z"), K.fire, { ink: 1.8 })] }),
+  cogumelo: () => ({ w: 116, h: 128, shapes: [f(p("M46 122 C52 100 50 80 46 60 L72 60 C68 80 68 100 76 122 Q60 128 46 122 Z"), K.bone), f(p("M4 62 C2 22 34 4 60 4 C88 4 116 24 112 62 C92 74 24 74 4 62 Z"), "#9a5fd0", { gap: 3.6 }), s(p("M8 64 Q58 52 108 64"), 2), ...[[34, 32, 8], [66, 22, 9], [90, 42, 7], [54, 48, 6]].map(([x, y, q]) => f(el(x!, y!, q!, q! * 0.8), "#8fe6dc", { ink: 1.8 })), f(p("M18 124 C20 114 20 108 18 102 L28 102 C27 108 28 116 31 124 Z"), K.bone, { ink: 2 }), f(p("M6 104 C6 88 40 88 40 104 Q23 110 6 104 Z"), "#44c2c2", { ink: 2.2 })] }),
 };
 
-const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...NPC_ART, ...PROP_ART };
+const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...BEAST_ART, ...NPC_ART, ...PROP_ART };
 export const hasArt = (look: string): boolean => look in ART;
-export const spriteOf = (look: string): Sprite => (ART[look] ?? PROP_ART.pedra!)();
+/** Cada desenho é montado uma vez só: o tabuleiro pede o mesmo a cada quadro. */
+const drawn = new Map<string, Sprite>();
+export function spriteOf(look: string): Sprite {
+  let sprite = drawn.get(look);
+  if (!sprite) drawn.set(look, (sprite = (ART[look] ?? PROP_ART.pedra!)()));
+  return sprite;
+}
 
 /* ---------- pintura ---------- */
 

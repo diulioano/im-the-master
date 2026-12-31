@@ -3,6 +3,7 @@ import equipment from "../public/srd/equipamentos.json";
 import spells from "../public/srd/magias.json";
 import items from "../public/srd/itens-magicos.json";
 import monsters from "../public/srd/monstros.json";
+import { MONSTERS, MONSTER_KINDS, NPC_IDS, MONSTER_IDS, PROP_IDS } from "./srd";
 
 describe("base do SRD em português", () => {
   test("vem inteira", () => {
@@ -17,5 +18,24 @@ describe("base do SRD em português", () => {
     expect(spells.find((s) => s.index === "fireball")?.range).toBe("45 m");
     const bow = equipment.find((e) => e.index === "longbow");
     expect([bow?.range, bow?.weight]).toEqual([{ normal: 45, long: 180 }, 1]);
+  });
+
+  test("todo monstro do catálogo confere com a base", () => {
+    const sizes: Record<string, number> = { Grande: 2, Enorme: 3, Imenso: 4 };
+    for (const id of MONSTER_IDS) {
+      const m = MONSTERS[id];
+      const base = monsters.find((b) => b.name_en === m.en || (id === "vampire-vampire" && b.index === id));
+      expect(base, `${id}: ${m.en}`).toBeDefined();
+      // Com escudo conta; com Armadura Arcana ou caído, não: isso é da hora do jogo.
+      const ac = Math.max(...base!.armor_class.filter((c) => c.type !== "spell" && c.type !== "condition").map((c) => c.value));
+      expect([id, m.ac, m.hp, m.size]).toEqual([id, ac, base!.hit_points, sizes[base!.size] ?? 1]);
+      expect(MONSTER_KINDS[m.kind], id).toBeTruthy();
+      expect(m.attacks.length, id).toBeGreaterThan(0);
+    }
+  });
+
+  test("monstro, gente e objeto não dividem a mesma chave de desenho", () => {
+    const looks = [...MONSTER_IDS, ...NPC_IDS, ...PROP_IDS];
+    expect(new Set(looks).size).toBe(looks.length);
   });
 });
