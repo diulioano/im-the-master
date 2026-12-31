@@ -24,7 +24,7 @@ describe("base do SRD em português", () => {
     const sizes: Record<string, number> = { Grande: 2, Enorme: 3, Imenso: 4 };
     for (const id of MONSTER_IDS) {
       const m = MONSTERS[id];
-      const base = monsters.find((b) => b.name_en === m.en || (id === "vampire-vampire" && b.index === id));
+      const base = monsters.find((b) => b.index === id) ?? monsters.find((b) => b.name_en === m.en);
       expect(base, `${id}: ${m.en}`).toBeDefined();
       // Com escudo conta; com Armadura Arcana ou caído, não: isso é da hora do jogo.
       const ac = Math.max(...base!.armor_class.filter((c) => c.type !== "spell" && c.type !== "condition").map((c) => c.value));
