@@ -6,7 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { cryptoRng } from "../shared/dice";
 import { changedRows, hydrate, type Row } from "../shared/persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type LogEntry, type RoomState } from "../shared/room";
-import { withSampleMap } from "../shared/sample";
+import { withEverySample } from "../shared/sample";
 import { isSticker, logFor, patchBetween, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
 import { randomId } from "./crypto";
 import type { Env } from "./env";
@@ -42,7 +42,7 @@ export class TableRoom extends DurableObject<Env> {
   create(tableId: string, name: string, campaign: string, master: { userId: string; name: string }, sample: boolean): void {
     if (this.state) return;
     const empty = emptyRoom(tableId, name, campaign, master);
-    this.commit(sample ? withSampleMap(empty, () => randomId("")) : empty, []);
+    this.commit(sample ? withEverySample(empty, () => randomId("")) : empty, []);
   }
 
   roleOf(userId: string): "mestre" | "jogador" | null {

@@ -6,7 +6,7 @@ import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
 import { formatMeters, roomRevealed } from "../../shared/map";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
-import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isSeaProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
 import type { What, Verb } from "./Ruler";
@@ -124,7 +124,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
               text: `${RACE_LABEL[race]}. Entra escondido, com 4 PV.`,
             });
           }),
-          ...PROP_IDS.map((id) => put({ kind: "objeto", prop: id }, PROPS[id], "objeto", id, { text: "Entra à vista de todos." })),
+          ...PROP_IDS.map((id) => put({ kind: "objeto", prop: id }, PROPS[id], "objeto", id, { ...(isSeaProp(id) ? { words: "por peca objeto navio mar praia pirata naufragio" } : {}), text: "Entra à vista de todos." })),
           tool("terreno", "Terreno", "Pinta o chão, a água, a parede.", "pintar desenhar chao"),
           tool("altura", "Altura", "Sobe e desce o terreno.", "pintar nivel buraco"),
           tool("revelar", "Revelar", "Abre e cobre salas, ou um pedaço com o pincel.", "nevoa cobrir marcar sala"),

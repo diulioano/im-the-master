@@ -12,6 +12,7 @@ import { inPitch, isLamp, isLit } from "./light";
 import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
+import { SAMPLE_IDS, withSampleMap } from "./sample";
 import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 
@@ -153,6 +154,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sessao.abrir") }),
   z.object({ t: z.literal("sessao.encerrar") }),
   z.object({ t: z.literal("mapa.criar"), name: mapName, w: side, h: side, fill: terrain }),
+  z.object({ t: z.literal("mapa.pronto"), sample: z.enum(SAMPLE_IDS) }),
   z.object({ t: z.literal("mapa.editar"), mapId: id, name: mapName.optional(), w: side.optional(), h: side.optional() }),
   z.object({ t: z.literal("mapa.abrir"), mapId: id }),
   z.object({ t: z.literal("mapa.apagar"), mapId: id }),
@@ -344,6 +346,8 @@ const OUT_OF_REACH = "Não dá para ir até ali.";
 const HELD = "O mestre travou o movimento por enquanto.";
 const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
+const MAPS_MAX = 40;
+const MAPS_FULL = `Limite de ${MAPS_MAX} mapas por mesa.`;
 const TOKENS_MAX = 300;
 const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
 
@@ -409,9 +413,14 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     }
 
     case "mapa.criar": {
-      if (Object.keys(state.maps).length >= 40) return fail("Limite de 40 mapas por mesa.");
+      if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
       const map = blankMap(ctx.newId(), cmd.name, cmd.w, cmd.h, cmd.fill);
       return done({ ...putMap(map), ...(state.activeMapId ? {} : { activeMapId: map.id }) });
+    }
+    case "mapa.pronto": {
+      if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
+      const { maps, tokens, activeMapId } = withSampleMap(state, ctx.newId, cmd.sample);
+      return done({ maps, tokens, activeMapId });
     }
     case "mapa.editar": {
       const map = state.maps[cmd.mapId];

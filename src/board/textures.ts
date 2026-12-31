@@ -46,7 +46,22 @@ const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
   E: { top: "#5d7a45", side: "#6d5a3b", tint: 0.6 },
   R: { top: "#7a6f69", side: "#6b605b", tint: 0.66 },
   V: { top: "#2f7d48", side: "#2a6b3d", tint: 0.66 },
+  N: { top: "#b7a183", side: "#82694c", tint: 0.52 },
+  B: { top: "#94826a", side: "#6b573f", tint: 0.6 },
+  K: { top: "#7d4a35", side: "#8a5237", tint: 0.68 },
+  D: { top: "#22579f", side: "#1a4580", tint: 0.74 },
+  U: { top: "#a5dcea", side: "#6fbcd6", tint: 0.46 },
+  W: { top: "#2f7fb8", side: "#23628f", tint: 0.66 },
+  G: { top: "#3f9c94", side: "#2f7a74", tint: 0.56 },
+  P: { top: "#eab49b", side: "#b9765f", tint: 0.5 },
+  S: { top: "#cda86a", side: "#9c7a45", tint: 0.58 },
+  H: { top: "#c3bbaa", side: "#8f8675", tint: 0.5 },
+  L: { top: "#8f9f86", side: "#6f7c6c", tint: 0.56 },
+  X: { top: "#efbf35", side: "#b0801f", tint: 0.66 },
 };
+
+/** Água de todo tipo: o lápis corre deitado no topo e escorre em pé na lateral. */
+const WATER = new Set<Terrain>(["a", "o", "A", "D", "U", "W", "G"]);
 
 /** A cor chapada do terreno, para a planta em miniatura. */
 export const terrainColor = (t: Terrain): string => COLORS[t].top;
@@ -57,6 +72,8 @@ export function terrainFrame(t: Terrain, x: number, y: number, tick: number): nu
   if (t === "o") return mod(tick - x - Math.floor(y / 2));
   if (t === "h" || t === "y") return mod(tick + Math.floor((x + y) / 2));
   if (t === "w") return mod(tick - Math.floor(x / 2) + (y % 2));
+  // Ondas do mar e algas vão juntas: cada quadrado por si pareceria chuva.
+  if (t === "D" || t === "U" || t === "G") return mod(tick + Math.floor((x + 2 * y) / 3));
   return mod(tick + (hash("af", x, y) % ANIM_FRAMES));
 }
 
@@ -336,6 +353,138 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       }
       if (v % 2) for (const [x, y] of [[44, 38], [88, 78]] as const) pencil(ctx, ellipse(x, y, 5), { color: "#f0a3b1", seed, tint: 1 });
       break;
+    case "N":
+      // Tábuas estreitas calafetadas com piche, presas por pares de cavilhas.
+      for (const y of [25, 51, 77, 103]) pen(line(2, y, 126, y + 1), 2.6, "#4d3a27", 0.7);
+      for (const [i, y] of [12, 38, 64, 90, 115].entries()) {
+        const x = 18 + ((i * 41 + v * 29) % 92);
+        pen(line(x, y - 11, x, y + 11), 2, "#4d3a27", 0.65);
+        for (const d of [-6, 7]) pencil(ctx, ellipse(x + d, y, 2), { color: "#3a2a1c", seed: hash(seed, i, d), tint: 0.9 });
+        if ((i + v) % 3 === 0) pen(line(x + 16, y + 2, x + 34, y + 1), 1.4, "#4d3a27", 0.45);
+      }
+      break;
+    case "B": {
+      for (const y of [32, 64, 96]) pen(line(2, y, 126, y + 1), 2.4, "#43331f", 0.7);
+      // O rombo segue as tábuas: comprido, com as pontas lascadas.
+      const [x, y] = [30 + v * 8, [36, 66, 34, 68, 66][v]!];
+      const hole = poly(x - 18, y, x - 6, y + 8, x - 20, y + 16, x - 8, y + 27, x + 34, y + 28, x + 44, y + 19, x + 32, y + 12, x + 46, y + 3, x + 30, y - 2);
+      pencil(ctx, hole, { color: "#231d2b", seed, gap: 2.4, tint: 0.92 });
+      pen(hole, 2.4, "#1b1622", 0.9);
+      pen(line(x - 2, y + 14, x + 26, y + 13), 3, "#6b573f", 0.9);
+      const low = y > 50;
+      pen(p(`M${70 - v * 6} ${low ? 14 : 112} L${84 - v * 6} ${low ? 20 : 106} L${98 - v * 6} ${low ? 13 : 113} L${112 - v * 4} ${low ? 19 : 108}`), 1.9, "#43331f", 0.75);
+      for (const [nx, ny] of [[14, 16], [112, 48], [16, 112]] as const) pencil(ctx, ellipse(nx, ny, 2.4), { color: "#8a4a2a", seed: nx, tint: 1 });
+      if (v % 2) pencil(ctx, ellipse(104, low ? 38 : 84, 10, 6), { color: "#5e9444", seed, gap: 2.6, tint: 0.7 });
+      break;
+    }
+    case "K":
+      // A borda do casco vista de cima: duas pranchas grossas e as cavernas atravessadas.
+      for (const y of [42, 86]) pen(line(2, y, 126, y + 1), 2.8, "#3d1c12", 0.75);
+      for (const x of [22 + (v % 2) * 10, 88 - (v % 2) * 10]) {
+        pencil(ctx, poly(x, 6, x + 15, 6, x + 15, 122, x, 122), { color: "#4a2417", seed: hash(seed, x), gap: 3, tint: 0.5 });
+        pen(poly(x, 6, x + 15, 6, x + 15, 122, x, 122), 2, "#3d1c12", 0.75);
+        for (const y of [22, 64, 106]) pencil(ctx, ellipse(x + 7.5, y, 3), { color: "#aeb6c4", seed: y, tint: 1 });
+      }
+      break;
+    case "D":
+      // Fundo que não se vê: só manchas escuras. A ondulação vive na camada animada.
+      pencil(ctx, ellipse(40 + v * 10, 42, 32, 14), { color: "#143a74", seed, gap: 4, angle: 0.05, tint: 0.55 });
+      pencil(ctx, ellipse(86 - v * 8, 94, 30, 13), { color: "#143a74", seed: seed + 1, gap: 4, angle: 0.05, tint: 0.5 });
+      break;
+    case "U":
+      // Renda de espuma que a onda deixa para trás.
+      for (const [i, [x, y]] of ([[30, 34], [78, 28], [54, 66], [100, 72], [26, 98], [80, 104]] as const).entries()) pen(ellipse(x + (v - 2) * 4, y, 13 + ((i + v) % 3) * 4, 8 + ((i + v) % 2) * 3), 2.2, "#ffffff", 0.85);
+      break;
+    case "W":
+      pencil(ctx, ellipse(64, 64, 46, 40), { color: "#1b568c", seed, gap: 3.6, tint: 0.55 });
+      pencil(ctx, ellipse(64, 64, 26, 22), { color: "#143a74", seed: seed + 1, gap: 3, tint: 0.7 });
+      pencil(ctx, ellipse(64, 64, 9, 7.6), { color: "#0c1d3d", seed: seed + 2, gap: 2, tint: 0.95 });
+      break;
+    case "G":
+      // Tufos presos no fundo; as fitas ondulam na camada animada.
+      for (const [i, [x, y]] of ([[34, 54], [92, 60], [58, 108]] as const).entries()) pencil(ctx, ellipse(x, y, 19, 9), { color: "#1f6b52", seed: hash(seed, i), gap: 3, tint: 0.6 });
+      if (v === 1) pencil(ctx, ellipse(100, 24, 5, 3.6), { color: "#f2c230", seed, tint: 0.9 });
+      break;
+    case "P":
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = [[34, 36], [92, 32], [38, 94], [90, 92]][i]!.map((n) => n + r() * 18 - 9);
+        const color = ["#ef6f6c", "#f7922a", "#9a5fd0", "#e86a9a", "#44b8b0"][(i + v) % 5]!;
+        if ((i + v) % 3 === 0) {
+          // Coral-cérebro: bola com sulcos.
+          pencil(ctx, ellipse(x!, y!, 17, 14), { color, seed: hash(seed, i), gap: 2.6, tint: 0.8 });
+          pen(ellipse(x!, y!, 17, 14), 2, C.pen, 0.65);
+          for (const d of [-6, 1, 8]) pen(p(`M${x! - 11} ${y! + d} Q${x! - 5} ${y! + d - 6} ${x!} ${y! + d} Q${x! + 6} ${y! + d + 5} ${x! + 11} ${y! + d - 1}`), 1.6, C.pen, 0.5);
+        } else if ((i + v) % 3 === 1) {
+          // Galhos em leque.
+          for (const [a, len] of [[-2.5, 17], [-2, 21], [-1.55, 23], [-1.1, 20], [-0.6, 16]] as const) {
+            const [tx, ty] = [x! + Math.cos(a) * len, y! + 12 + Math.sin(a) * len];
+            pen(line(x!, y! + 12, tx, ty), 6, C.pen, 0.6);
+            pen(line(x!, y! + 12, tx, ty), 4, color, 1);
+            pencil(ctx, ellipse(tx, ty, 3.8), { color, seed: hash(seed, i), tint: 1 });
+          }
+        } else for (const [dx, dy, q] of [[-9, 2, 7], [4, -6, 8.5], [10, 8, 6.4], [-3, 13, 5]] as const) {
+          // Tubos, com a boca escura.
+          pencil(ctx, ellipse(x! + dx, y! + dy, q), { color, seed: hash(seed, i, q), gap: 2.4, tint: 0.85 });
+          pen(ellipse(x! + dx, y! + dy, q), 1.8, C.pen, 0.65);
+          pencil(ctx, ellipse(x! + dx, y! + dy, q * 0.42), { color: "#5a2a3c", seed, tint: 0.95 });
+        }
+      }
+      for (let i = 0; i < 3; i++) pencil(ctx, ellipse(at(), at(), 2.2), { color: "#a8492a", seed: hash(seed, i), tint: 0.9 });
+      break;
+    case "S": {
+      for (const y of [26, 104]) pen(p(`M12 ${y + v} Q38 ${y - 9 + v} 62 ${y + v} Q88 ${y + 9 - v} 116 ${y - 3}`), 1.9, "#8a6530", 0.65);
+      for (let i = 0; i < 4; i++) pencil(ctx, ellipse(at(), at(), 1.8), { color: "#8a6530", seed: hash(seed, i), tint: 1 });
+      const [x, y] = [40 + v * 12, 64];
+      if (v === 0 || v === 3) {
+        // Concha em leque.
+        const shell = p(`M${x} ${y + 12} L${x - 14} ${y - 3} Q${x - 12} ${y - 14} ${x} ${y - 14} Q${x + 12} ${y - 14} ${x + 14} ${y - 3} Z`);
+        pencil(ctx, shell, { color: v ? "#f0a3b1" : "#fbf3e4", seed, gap: 2.4, tint: 0.95 });
+        pen(shell, 2, "#8a4a3a", 0.85);
+        for (const d of [-7, 0, 7]) pen(line(x, y + 10, x + d, y - 11), 1.5, "#8a4a3a", 0.7);
+      } else if (v === 1) {
+        const star = Array.from({ length: 11 }, (_, i) => [x + Math.cos(i * 0.6283 - 1.57) * (i % 2 ? 6.5 : 17), y + Math.sin(i * 0.6283 - 1.57) * (i % 2 ? 6.5 : 17)] as const);
+        pencil(ctx, star, { color: "#ef6f4c", seed, gap: 2.4, tint: 0.9 });
+        pen(star, 2, "#8a3420", 0.85);
+        for (let i = 0; i < 5; i++) pencil(ctx, ellipse(x + Math.cos(i * 1.2566 - 1.57) * 8, y + Math.sin(i * 1.2566 - 1.57) * 8, 1.6), { color: "#fbe3c4", seed, tint: 1 });
+      }
+      break;
+    }
+    case "H":
+      for (let i = 0; i < 16; i++) {
+        // Um seixo por casa de uma grade frouxa: soltos na sorte, amontoam num canto.
+        const [x, y] = [16 + (i % 4) * 29 + (Math.floor(i / 4) % 2) * 9 + r() * 10 - 5, 18 + Math.floor(i / 4) * 30 + r() * 12 - 6];
+        const [rx, ry] = [8 + r() * 6, 6 + r() * 4];
+        pencil(ctx, ellipse(x, y, rx, ry), { color: ["#8f97a6", "#ddd6c8", "#a08c74", "#737b8c"][(i + v) % 4]!, seed: hash(seed, i), gap: 2.6, tint: 0.75 });
+        pen(ellipse(x, y, rx, ry), 1.8, "#4f4a42", 0.75);
+      }
+      break;
+    case "L":
+      pen(line(4, 62 + v, 124, 64), 2, "#4b5648", 0.65);
+      pen(line(v % 2 ? 46 : 78, 4, v % 2 ? 44 : 80, 62), 2, "#4b5648", 0.65);
+      pen(line(v % 2 ? 88 : 36, 64, v % 2 ? 86 : 38, 124), 2, "#4b5648", 0.65);
+      for (let i = 0; i < 3; i++) {
+        const [x, y] = [[30 + v * 5, 30], [94 - v * 4, 58], [48 + v * 7, 100]][i]!;
+        const patch = p(`M${x! - 20} ${y!} Q${x! - 18} ${y! - 13} ${x! - 4} ${y! - 11} Q${x! + 8} ${y! - 18} ${x! + 18} ${y! - 6} Q${x! + 24} ${y! + 6} ${x! + 10} ${y! + 10} Q${x! - 2} ${y! + 16} ${x! - 12} ${y! + 9} Q${x! - 22} ${y! + 10} ${x! - 20} ${y!} Z`);
+        pencil(ctx, patch, { color: i % 2 ? "#6fa04a" : "#4f8a45", seed: hash(seed, i), gap: 2.6, tint: 0.75 });
+        for (const d of [-9, 0, 9]) pen(line(x! + d, y! + 3, x! + d + 1, y! - 4), 1.6, "#2f5f2c", 0.7);
+      }
+      break;
+    case "X":
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = [18 + (i % 4) * 29 + (Math.floor(i / 4) % 2) * 9 + r() * 6 - 3, 24 + Math.floor(i / 4) * 38 + r() * 14 - 7];
+        const q = 11 + r() * 3;
+        pencil(ctx, ellipse(x, y, q, q * 0.8), { color: i % 3 ? "#ffd84a" : "#f2b22a", seed: hash(seed, i), gap: 2.4, tint: 0.95 });
+        pen(ellipse(x, y, q, q * 0.8), 2, "#7d5510", 0.85);
+        pen(ellipse(x, y, q * 0.58, q * 0.44), 1.4, "#7d5510", 0.55);
+      }
+      if (v % 2) {
+        const [x, y, color] = v === 1 ? ([88, 46, "#d8262f"] as const) : ([40, 84, "#2f9e6a"] as const);
+        const gem = poly(x - 10, y - 3, x - 5, y - 10, x + 5, y - 10, x + 10, y - 3, x, y + 10);
+        pencil(ctx, gem, { color, seed, gap: 2.2, tint: 0.95 });
+        pen(gem, 2);
+        pen(line(x - 9, y - 3, x + 9, y - 3), 1.4);
+      }
+      break;
   }
 }
 
@@ -356,11 +505,11 @@ export function paintTerrainTop(ctx: CanvasRenderingContext2D, t: Terrain, v: nu
   const { top, tint } = COLORS[t];
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, TEX, TEX);
-  const flatStroke = t === "a" || t === "o" || t === "i" || t === "w" || t === "A" || t === "z";
+  const flatStroke = WATER.has(t) || t === "i" || t === "w" || t === "z" || t === "S";
   pencil(ctx, full, { color: top, seed: hash(t, v), gap: 6, width: 4.2, tint, alpha: 0.5, angle: flatStroke ? 0.05 : -0.85 });
   detail(ctx, t, hash("d", t, v) - (hash("d", t, v) % VARIANTS) + v);
   // Quadrícula a lápis: dá para contar quadrados sem poluir.
-  ctx.strokeStyle = t === "x" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
+  ctx.strokeStyle = t === "x" || t === "D" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
   ctx.lineWidth = 3.4;
   ctx.strokeRect(0, 0, TEX, TEX);
 }
@@ -375,9 +524,9 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
   const { side } = COLORS[t];
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, TEX, TEX);
-  const vertical = t === "a" || t === "o" || t === "l" || t === "v" || t === "x" || t === "A";
+  const vertical = WATER.has(t) || t === "l" || t === "v" || t === "x";
   pencil(ctx, full, { color: side, seed: hash("side", t), gap: 7, width: 5, tint: 0.62, alpha: 0.6, angle: vertical ? 1.57 : 1.45 });
-  if (t === "r" || t === "p" || t === "u" || t === "e" || t === "M") {
+  if (t === "r" || t === "p" || t === "u" || t === "e" || t === "M" || t === "L") {
     ink(ctx, line(0, 64, TEX, 63), { color: C.pen, width: 3, seed: 3, alpha: 0.5 });
     ink(ctx, line(shade ? 40 : 80, 0, shade ? 41 : 79, 63), { color: C.pen, width: 3, seed: 4, alpha: 0.5 });
     ink(ctx, line(shade ? 90 : 30, 64, shade ? 89 : 31, TEX), { color: C.pen, width: 3, seed: 5, alpha: 0.5 });
@@ -403,13 +552,36 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     ink(ctx, line(shade ? 88 : 98, 38, shade ? 80 : 104, 84, TEX, 100), { color: C.pen, width: 2.8, seed: 23, alpha: 0.45 });
   } else if (t === "V") {
     for (const [x, y] of [[22, 24], [66, 16], [104, 34], [38, 62], [86, 70], [18, 98], [62, 106], [108, 104]] as const) ink(ctx, p(`M${x - 13} ${y + 6} Q${x} ${y - 14} ${x + 13} ${y + 6}`), { color: "#174d29", width: 2.6, seed: x + y, alpha: 0.7 });
-  } else if (t === "a" || t === "o" || t === "A") {
+  } else if (t === "K") {
+    // Tabuado com pregos e, rente à linha d'água, cracas.
+    for (const y of [30, 62, 94]) ink(ctx, line(0, y, TEX, y + 1), { color: "#4a2417", width: 3, seed: y, alpha: 0.7 });
+    for (const [row, y] of [15, 46, 78, 110].entries()) {
+      const x = ((row * 53 + shade * 37) % 88) + 20;
+      ink(ctx, line(x, y - 14, x + 1, y + 14), { color: "#4a2417", width: 2.4, seed: row, alpha: 0.62 });
+      for (const d of [-7, 8]) pencil(ctx, ellipse(x + d, y, 2.4), { color: "#2f2c33", seed: row, tint: 0.9 });
+    }
+    for (const [x, y, q] of [[18, 116, 6], [31, 120, 5], [98, 114, 6], [110, 120, 4.6]] as const) {
+      pencil(ctx, ellipse(x, y, q, q * 0.8), { color: "#efe6cf", seed: x, gap: 2, tint: 0.85 });
+      ink(ctx, ellipse(x, y, q, q * 0.8), { color: "#4a2417", width: 1.6, seed: x, alpha: 0.7 });
+    }
+  } else if (t === "N" || t === "B") {
+    for (const y of [36, 80]) ink(ctx, line(0, y, TEX, y + 1), { color: "#4d3a27", width: 2.6, seed: y, alpha: 0.6 });
+    for (const x of shade ? [26, 90] : [52, 108]) ink(ctx, line(x, 36, x + 1, 80), { color: "#4d3a27", width: 2.2, seed: x, alpha: 0.5 });
+  } else if (t === "P") {
+    for (const [x, y] of [[22, 36], [70, 22], [104, 58], [46, 84], [90, 108]] as const) ink(ctx, ellipse(x, y, 8, 6), { color: "#8a4437", width: 2.2, seed: x, alpha: 0.6 });
+  } else if (t === "H" || t === "X") {
+    const color = t === "X" ? "#7d5510" : "#5f594d";
+    for (const [x, y] of [[20, 22], [58, 34], [98, 18], [34, 66], [80, 74], [112, 98], [22, 104], [62, 112]] as const) ink(ctx, ellipse(x, y, 11, 7), { color, width: 2.2, seed: x + y, alpha: 0.6 });
+  } else if (t !== "G" && WATER.has(t)) {
     for (const x of [28, 64, 98]) ink(ctx, line(x, 0, x + 2, TEX), { color: "#ffffff", width: 2.4, seed: x, alpha: 0.45 });
+  } else if (t === "G") {
+    for (const x of [30, 66, 100]) ink(ctx, p(`M${x} 0 Q${x + 10} 34 ${x - 2} 66 Q${x - 10} 98 ${x + 4} ${TEX}`), { color: "#1f5c42", width: 4, seed: x, alpha: 0.7 });
   } else if (t === "l") {
     for (const x of [34, 84]) ink(ctx, line(x, 0, x - 2, TEX), { color: "#ffd23e", width: 3, seed: x, alpha: 0.62 });
   } else if (t === "v") {
     for (const x of [38, 86]) ink(ctx, line(x, 0, x + 1, TEX), { color: "#d9ff6b", width: 2.8, seed: x, alpha: 0.6 });
   }
+  if (t === "L") for (const [x, y] of [[4, 34], [46, 26], [88, 40]] as const) pencil(ctx, p(`M${x} 0 L${x + 38} 0 Q${x + 34} ${y - 6} ${x + 24} ${y - 4} Q${x + 18} ${y + 16} ${x + 10} ${y} Q${x + 2} ${y - 8} ${x} 0 Z`), { color: "#5e9444", seed: x, gap: 2.8, tint: 0.7 });
   if (shade) {
     ctx.fillStyle = "rgb(27 47 143 / 0.2)";
     ctx.fillRect(0, 0, TEX, TEX);
@@ -642,6 +814,54 @@ export function paintTerrainAnim(ctx: CanvasRenderingContext2D, t: Terrain, fram
       pen(ellipse(64, 64, 28, 22, a0, a0 + 2.3), 2.6, "#7b6ca8", 0.72, 1);
       pen(ellipse(64, 64, 17, 13, a0 + Math.PI, a0 + Math.PI + 2.1), 2.2, "#9a8cc7", 0.65, 2);
       pen(ellipse(64, 64, 37, 30, -a0 + 0.6, -a0 + 2.2), 2, "#564a80", 0.55, 3);
+      return;
+    }
+    case "D": {
+      // Ondulação longa e lenta de mar aberto, com um brilho solitário.
+      const shift = Math.sin(phase) * 8;
+      const swell = Math.cos(phase) * 4;
+      pen(p(`M${8 + shift} ${40 + swell} Q${36 + shift} ${26 + swell} ${64 + shift} ${38 + swell} Q${90 + shift} ${48 + swell} ${112 + shift} ${34 + swell}`), 3, "#7fb2ec", 0.85, 1);
+      pen(p(`M${20 - shift} ${92 - swell} Q${46 - shift} ${80 - swell} ${70 - shift} ${90 - swell} Q${88 - shift} ${97 - swell} ${106 - shift} ${88 - swell}`), 2.6, "#5b93da", 0.85, 2);
+      if (f % 3 === 0) pen(line(f ? 84 : 34, 62, f ? 96 : 46, 62), 2.4, "#ffffff", 0.85, 3);
+      return;
+    }
+    case "U": {
+      // A onda vem, quebra e se desfaz em bolhas.
+      const y = 24 + f * 15;
+      const thick = 7 - f * 0.8;
+      const crest = p(`M6 ${y + 4} Q22 ${y - 9} 40 ${y + 2} Q58 ${y + 10} 74 ${y - 1} Q94 ${y - 11} 122 ${y + 3}`);
+      pen(crest, thick + 3, "#6fbcd6", 0.6, 1);
+      pen(crest, thick, "#ffffff", 0.95, 2);
+      for (let i = 0; i < 5; i++) pencil(ctx, ellipse(16 + i * 24, Math.max(8, y - 13 - ((i * 7 + f * 3) % 11)), 3 + (i % 2)), { color: "#ffffff", seed: hash("espuma", f, i), gap: 2, tint: 0.95 });
+      return;
+    }
+    case "W": {
+      // Três braços de espuma girando para dentro. Um terço de volta por ciclo já fecha o laço.
+      for (let arm = 0; arm < 3; arm++) {
+        const a0 = phase / 3 + (arm * Math.PI * 2) / 3;
+        const swirl = Array.from({ length: 18 }, (_, i) => {
+          const [a, q] = [a0 + i * 0.17, 52 - i * 2.5];
+          return [64 + Math.cos(a) * q, 64 + Math.sin(a) * q * 0.88] as const;
+        });
+        pen(swirl, 4, "#ffffff", 0.9, arm + 1);
+        pen(swirl.slice(3).map(([x, y]) => [64 + (x - 64) * 0.78, 64 + (y - 64) * 0.78] as const), 2.2, "#9be2ff", 0.8, arm + 10);
+      }
+      return;
+    }
+    case "G":
+      // Fitas de alga pendendo para o lado da corrente.
+      for (const [i, [x, y]] of ([[34, 54], [92, 60], [58, 108]] as const).entries())
+        for (const [k, d] of [-10, 0, 10].entries()) {
+          const lean = Math.sin(phase + i * 0.9 + k * 0.5) * 8;
+          const tall = 30 + ((i + k) % 3) * 5;
+          pen(p(`M${x + d} ${y} Q${x + d - lean * 0.7} ${y - tall * 0.5} ${x + d + lean} ${y - tall}`), k === 1 ? 5.4 : 4.2, k === 1 ? "#1f6b3c" : "#5fae4a", 0.92, i * 3 + k);
+        }
+      return;
+    case "X": {
+      const [x, y] = ([[30, 30], [92, 40], [58, 66], [100, 92], [32, 94], [70, 24]] as const)[f]!;
+      pen(line(x - 10, y, x + 10, y), 2.8, "#ffffff", 0.95, 1);
+      pen(line(x, y - 10, x, y + 10), 2.8, "#ffffff", 0.95, 2);
+      pen(line(x - 4, y - 4, x + 4, y + 4), 1.8, "#fff4b0", 0.95, 3);
       return;
     }
     default:

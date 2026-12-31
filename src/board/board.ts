@@ -98,7 +98,7 @@ const FILL_UP_TO = 9;
 /** Segurar parado este tempo aponta o lugar para a mesa. */
 const HOLD_MS = 520;
 const SIGNAL_MS = 3600;
-const FLICKERS = new Set(["fogueira", "tocha", "lareira"]);
+const FLICKERS = new Set(["fogueira", "tocha", "lareira", "lampiao"]);
 /** Quanto de tapete sobra em volta da folha, em quadrados. */
 const MAT_EDGE = 4.2;
 /** Mesa sem mapa: o tapete vazio. */
@@ -1303,6 +1303,8 @@ export class Board {
         for (let nx = Math.max(0, x - 5); nx <= Math.min(map.w - 1, x + 5); nx++) {
           const n = ny * map.w + nx;
           if (this.rank[n]! <= this.rank[c]!) continue;
+          // Quem também se mexe é repintado logo depois, na própria vez. Sem isto, mar aberto custa cinco vezes mais.
+          if (isAnimatedTerrain(map.terrain[n]!)) continue;
           const nh = this.groundAt(map, n);
           if (nh <= minH && (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1)) continue;
           const [px, py] = project(b, nx + 0.5, ny + 0.5, nh);

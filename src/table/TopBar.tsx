@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Search, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
+import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
 import type { Board } from "../board/board";
@@ -67,6 +68,14 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   /** Quem o mestre está para tirar da mesa: "Tirar" fica ao lado de "Bilhete", e só volta com outro convite. */
   const [leaving, setLeaving] = useState<string | null>(null);
   const { table, session, map } = view;
+  /** Os mapas que havia antes de trazer um pronto. O que aparecer fora desta lista é ele, e o mestre já abre lá. */
+  const [had, setHad] = useState<string[] | null>(null);
+  useEffect(() => {
+    const brought = had && view.maps.find((m) => !had.includes(m.id));
+    if (!brought) return;
+    setHad(null);
+    if (!brought.active) lookAt(brought.id);
+  }, [had, view.maps, lookAt]);
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
   const word = "flex min-w-0 items-center gap-1 text-left hover:text-red";
@@ -257,7 +266,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
           <Lock size={14} strokeWidth={2.8} /> movimento travado
         </span>
       )}
-      <MapForm key={making ? "a" : "b"} open={making} onClose={() => setMaking(false)} />
+      <MapForm key={making ? "a" : "b"} open={making} onClose={() => setMaking(false)} onBrought={setHad} />
       {map && <MapForm key={`${map.id}${sizing}`} open={sizing} onClose={() => setSizing(false)} current={map} />}
       <Dialog open={doomed !== null} onClose={() => setDoomed(null)} title={`Apagar “${doomed?.name ?? ""}”?`}>
         <p className="mb-5">O desenho, as salas e as peças deste mapa somem. As fichas ficam.</p>
@@ -272,14 +281,17 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "t", "p", "d", "m", "c", "n", "s", "b", "a", "o", "u", "e", "j", "w"];
+const FILLS: Terrain[] = [".", "g", "h", "t", "p", "d", "m", "c", "n", "s", "b", "a", "o", "D", "N", "u", "e", "j", "w"];
 
-function MapForm({ open, onClose, current }: { open: boolean; onClose: () => void; current?: { id: string; name: string; w: number; h: number } }) {
-  const { run } = useTable();
+function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
+  const { run, view } = useTable();
   const [name, setName] = useState(current?.name ?? "");
   const [w, setW] = useState(String(current?.w ?? 24));
   const [h, setH] = useState(String(current?.h ?? 16));
-  const [fill, setFill] = useState<Terrain>("g");
+  /** Um chão para a folha lisa, ou o nome de um mapa pronto. */
+  const [start, setStart] = useState<Terrain | SampleId>("g");
+  const ready = SAMPLE_IDS.find((s) => s === start);
+  const info = ready && sampleInfo(ready);
   const [error, setError] = useState<string | null>(null);
   const size = (v: string) => {
     const n = Math.round(Number(v));
@@ -287,30 +299,53 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (ready) {
+      const had = view.maps.map((m) => m.id);
+      if (await run({ t: "mapa.pronto", sample: ready })) (onBrought?.(had), onClose());
+      return;
+    }
     const [a, b] = [size(w), size(h)];
     if (!name.trim()) return setError("Dê um nome ao mapa.");
     if (!a || !b) return setError(`Cada lado vai de ${MIN_SIDE} a ${MAX_SIDE} quadrados.`);
-    if (await run(current ? { t: "mapa.editar", mapId: current.id, name, w: a, h: b } : { t: "mapa.criar", name, w: a, h: b, fill })) onClose();
+    if (await run(current ? { t: "mapa.editar", mapId: current.id, name, w: a, h: b } : { t: "mapa.criar", name, w: a, h: b, fill: start as Terrain })) onClose();
   };
   return (
     <Dialog open={open} onClose={onClose} title={current ? "Nome e tamanho" : "Folha nova"}>
       <form onSubmit={(e) => void save(e)} noValidate className="flex flex-col gap-4">
-        <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
-        <div className="flex gap-4">
-          <Field label="Largura" inputMode="numeric" value={w} onChange={(e) => (setW(e.target.value), setError(null))} />
-          <Field label="Altura" inputMode="numeric" value={h} onChange={(e) => (setH(e.target.value), setError(null))} />
-        </div>
+        {!info && (
+          <>
+            <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
+            <div className="flex gap-4">
+              <Field label="Largura" inputMode="numeric" value={w} onChange={(e) => (setW(e.target.value), setError(null))} />
+              <Field label="Altura" inputMode="numeric" value={h} onChange={(e) => (setH(e.target.value), setError(null))} />
+            </div>
+          </>
+        )}
         {!current && (
           <label>
             <span className="label mb-1 block">Começar com</span>
-            <select className="field" value={fill} onChange={(e) => setFill(e.target.value as Terrain)}>
-              {FILLS.map((t) => (
-                <option key={t} value={t}>
-                  {t === "." ? "Papel em branco" : TERRAINS[t].name}
-                </option>
-              ))}
+            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId), setError(null))}>
+              <optgroup label="Folha lisa">
+                {FILLS.map((t) => (
+                  <option key={t} value={t}>
+                    {t === "." ? "Papel em branco" : TERRAINS[t].name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Mapa pronto">
+                {SAMPLE_IDS.map((s) => (
+                  <option key={s} value={s}>
+                    {sampleInfo(s).name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
+        )}
+        {info && (
+          <p className="text-sm text-graphite">
+            {info.about} São {info.rooms} salas em {info.w} por {info.h} quadrados, com objetos no lugar e monstros escondidos. Os jogadores continuam no mapa em que estão.
+          </p>
         )}
         {current && <p className="text-sm text-graphite">Diminuir corta a direita e a parte de baixo.</p>}
         {error && (
@@ -319,7 +354,7 @@ function MapForm({ open, onClose, current }: { open: boolean; onClose: () => voi
           </p>
         )}
         <Btn type="submit" look="main" className="self-start">
-          {current ? "Salvar" : "Criar mapa"}
+          {current ? "Salvar" : ready ? "Trazer este mapa" : "Criar mapa"}
         </Btn>
       </form>
     </Dialog>

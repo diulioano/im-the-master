@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { closedDoors } from "./aim";
 import { emptyRoom } from "./room";
-import { withSampleMap } from "./sample";
+import { SAMPLE_IDS, withSampleMap } from "./sample";
 import { MONSTERS } from "./srd";
 import { metersTo, onFoot, pathsFrom, routeTo, stopsWithin, type Ground, type Walker } from "./walk";
 
@@ -130,9 +130,9 @@ describe("criatura grande", () => {
 });
 
 describe("mesa de verdade", () => {
-  it("no mapa pronto, ninguém fica preso e o caminho sempre liga um quadrado ao vizinho", () => {
+  it.each(SAMPLE_IDS)("no mapa pronto (%s), ninguém fica preso e o caminho sempre liga um quadrado ao vizinho", (sample) => {
     let n = 0;
-    const s = withSampleMap(emptyRoom("t", "Mesa", "", { userId: "g", name: "G" }), () => `id${++n}`);
+    const s = withSampleMap(emptyRoom("t", "Mesa", "", { userId: "g", name: "G" }), () => `id${++n}`, sample);
     const map = s.maps[s.activeMapId!]!;
     const all = Object.values(s.tokens).map((t): Walker => ({ ...t, down: false }));
     const m = { ...map, doors: closedDoors(map, all) };
