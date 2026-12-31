@@ -30,7 +30,8 @@ describe("base do SRD em português", () => {
       const ac = Math.max(...base!.armor_class.filter((c) => c.type !== "spell" && c.type !== "condition").map((c) => c.value));
       expect([id, m.ac, m.hp, m.size]).toEqual([id, ac, base!.hit_points, sizes[base!.size] ?? 1]);
       expect(MONSTER_KINDS[m.kind], id).toBeTruthy();
-      expect(m.attacks.length, id).toBeGreaterThan(0);
+      // Rã, cavalo-marinho, névoa de vampiro e fungo que grita: no SRD, só esses não têm ação nenhuma.
+      if (base!.actions?.length) expect(m.attacks.length, id).toBeGreaterThan(0);
     }
   });
 

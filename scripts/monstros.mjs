@@ -38,6 +38,16 @@ const BATCHES = [
     "air-elemental", "earth-elemental", "water-elemental", "iron-golem", "clay-golem", "flesh-golem", "black-pudding", "gray-ooze",
     "succubus-incubus", "werewolf-hybrid",
   ],
+  [
+    "ape", "baboon", "giant-ape", "hyena", "giant-hyena", "jackal", "mastiff", "cat", "tiger", "saber-toothed-tiger", "draft-horse", "warhorse",
+    "pony", "mule", "camel", "deer", "elk", "giant-elk", "goat", "giant-goat", "polar-bear", "badger", "giant-badger", "weasel", "giant-weasel",
+    "rat", "giant-rat-diseased", "giant-boar", "elephant", "mammoth", "rhinoceros", "axe-beak", "blood-hawk", "eagle", "hawk", "raven", "vulture",
+    "giant-vulture", "owl", "giant-owl", "giant-crocodile", "lizard", "giant-lizard", "frog", "giant-frog", "poisonous-snake", "flying-snake",
+    "constrictor-snake", "giant-constrictor-snake", "crab", "giant-crab", "octopus", "giant-octopus", "sea-horse", "giant-sea-horse", "reef-shark",
+    "hunter-shark", "giant-shark", "killer-whale", "quipper", "plesiosaurus", "triceratops", "tyrannosaurus-rex", "bat", "giant-bat", "stirge",
+    "giant-fire-beetle", "giant-wasp", "scorpion", "spider", "giant-wolf-spider", "swarm-of-beetles", "swarm-of-centipedes",
+    "swarm-of-poisonous-snakes", "swarm-of-quippers", "swarm-of-ravens", "swarm-of-spiders", "swarm-of-wasps", "vampire-bat",
+  ],
 ];
 
 const SIZE = { Miúdo: 1, Pequeno: 1, Média: 1, Grande: 2, Enorme: 3, Imenso: 4 };
@@ -75,7 +85,7 @@ function strikeOf(en, type, shot, spell) {
   return { cortante: "corte", perfurante: "estocada", concussão: "impacto" }[type] ?? "magia";
 }
 
-const SAVE = /teste de resistência de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma) CD (\d+)/;
+const SAVE = /teste de resistência de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma)(?: ou (?:de )?[A-ZÀ-Ú][a-zà-ú]+)? CD (\d+)/;
 const HURT = /\((\d+d\d+(?: [+-] \d+)?)\) de dano (?:de )?([a-zà-ú]+)/;
 
 function areaOf(desc) {
@@ -88,6 +98,24 @@ function areaOf(desc) {
 }
 
 const clean = (name) => name.replace(/ \([^)]*\)$/, "");
+
+/** Nome, acerto, jeito do golpe e até onde vai. */
+function base({ name, name_en, desc, attack_bonus }, type) {
+  const reach = /alcance ([\d,]+) m/.exec(desc);
+  const range = /distância ([\d,]+)(?:\/([\d,]+))? m/.exec(desc);
+  const strike = strikeOf(name_en, type, !!range && !reach, /com magia/.test(desc));
+  const far = reach ? meters(reach[1]) : 0;
+  return {
+    name: clean(name),
+    hit: attack_bonus,
+    dmg: "",
+    type: "",
+    strike,
+    // Só de longe, e não é flecha: de perto não alcança. Enxame ataca dentro do próprio quadrado, e vale o vizinho.
+    ...(range && !reach && strike !== "flecha" ? { reach: 0 } : far > 1.5 ? { reach: far } : {}),
+    ...(range ? { range: [meters(range[1]), meters(range[2] ?? range[1])] } : {}),
+  };
+}
 
 /** Ataque que rola para acertar. O que pede resistência depois do golpe fica por extenso ao lado do dano. */
 function swing(a) {
@@ -102,22 +130,15 @@ function swing(a) {
   const extra = save && HURT.exec(later);
   const rider = save ? [extra && `${extra[1].replace(/ /g, "")} de ${extra[2]}`, `${one(NAMED, save[1], a.name).toUpperCase()} CD ${save[2]}`].filter(Boolean).join(", ") : "";
   const held = !parts.length && /(impedid|agarrad|amaldiçoad)/.exec(desc)?.[1];
+  // O golpe só encosta e o estrago vem na resistência, como o cuspe da naga: rola os dados do estrago.
+  const late = !parts.length && extra;
+  if (late) return { ...base(a), dmg: extra[1].replace(/ /g, ""), type: `${extra[2]}${/metade/.test(later) ? ", metade se resistir" : ""} (${one(NAMED, save[1], a.name).toUpperCase()} CD ${save[2]})` };
   const type = [[...new Set(types)].join(" e ") || (held ? `alvo ${held}o` : "sem dano"), rider && `(${rider})`].filter(Boolean).join(" ");
-  const spell = /com magia/.test(desc);
-  const reach = /alcance ([\d,]+) m/.exec(desc);
-  const range = /distância ([\d,]+)(?:\/([\d,]+))? m/.exec(desc);
-  const strike = strikeOf(a.name_en, types[0]?.split(" ou ")[0], !!range && !reach, spell);
-  const far = reach ? meters(reach[1]) : 0;
   return {
-    name: clean(a.name),
-    hit: a.attack_bonus,
+    ...base(a, types[0]?.split(" ou ")[0]),
     // A mesa só rola fórmula de dois caracteres ou mais: "1" de dano fixo vai como "+1".
     dmg: parts.map((d) => d.damage_dice).join("+").replace(/^(\d)$/, "+$1"),
     type,
-    strike,
-    // Só de longe, e não é flecha: de perto não alcança. Enxame ataca dentro do próprio quadrado, e vale o vizinho.
-    ...(range && !reach && strike !== "flecha" ? { reach: 0 } : far > 1.5 ? { reach: far } : {}),
-    ...(range ? { range: [meters(range[1]), meters(range[2] ?? range[1])] } : {}),
   };
 }
 
@@ -125,10 +146,15 @@ function swing(a) {
 function burst(a, desc = a.desc) {
   const save = SAVE.exec(desc);
   const hurt = HURT.exec(desc);
-  const dice = a.damage?.[0]?.damage_dice ?? hurt?.[1].replace(/ /g, "");
+  const all = (a.damage ?? []).filter((d) => d.damage_dice);
+  // "3d6 de concussão mais 3d6 cortante": o segundo dano vem emendado no primeiro.
+  const more = hurt && !all.length && /^ (?:mais|e) \d+ (.*)/s.exec(desc.slice(hurt.index + hurt[0].length));
+  const second = more && HURT.exec(more[1])?.index === 0 ? HURT.exec(more[1]) : null;
+  const told = [hurt, second].filter(Boolean);
+  const dice = all.map((d) => d.damage_dice).join("+") || told.map((h) => h[1].replace(/ /g, "")).join("+");
   if (!dice || (!save && !a.dc)) return null;
   const area = areaOf(desc);
-  const kind = a.damage?.[0] ? low(a.damage[0].damage_type.name) : hurt[2];
+  const kind = all.length ? list([...new Set(all.map((d) => low(d.damage_type.name)))]) : list(told.map((h) => h[2]));
   return {
     name: clean(a.name),
     dmg: dice,

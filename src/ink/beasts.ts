@@ -1,138 +1,16 @@
 /**
  * Os recortes dos monstros que vêm da base do SRD, com a chave igual ao id de shared/monsters.gen.ts.
- * Quatro moldes (bruto, bicho, dragão, gente) dão conta da maioria; quem não cabe em nenhum é desenhado do zero.
+ * Os moldes de molds.ts dão conta da maioria; quem não cabe em nenhum é desenhado do zero.
  * Desenhe em qualquer tamanho: `fit` ajusta para os quadrados que a peça ocupa.
  */
-import { ellipse as el, line, poly, type Line } from "./ink";
+import { ellipse as el, line, poly } from "./ink";
 import { C } from "./colors";
 import { folk } from "./folk";
+import { RED, REINS, adult, bear, bolt, bones, both, boulder, brute, croc, dragon, fang, fit, flame, hands, hog, horse, plume, quad, raptor, rat, saddle, scorpion, shroud, skull, snake, snout, toad, tube, wing, wings } from "./molds";
 import { K, SKINS, axe, bow, dagger, dot, eyes, f, mace, mirror, move, p, s, shield, staff, sword, type Shape, type Sprite } from "./shapes";
-
-/** Encolhe ou estica até caber na caixa, com os pés no chão. O traço engrossa menos que o desenho, para o grande não virar borrão. */
-function fit(shapes: Shape[], w: number, h: number): Sprite {
-  const xs = shapes.flatMap((q) => q.l.map(([x]) => x));
-  const ys = shapes.flatMap((q) => q.l.map(([, y]) => y));
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const k = Math.min(w / (x1 - x0), h / (y1 - y0));
-  const pen = Math.sqrt(k);
-  return { w: (x1 - x0) * k, h: (y1 - y0) * k, shapes: move(shapes, -x0 * k, -y0 * k, k).map((q) => ({ ...q, ink: (q.ink ?? 2.6) * pen, gap: (q.gap ?? 3) * pen })) };
-}
-
-/** Tubo que afina ao longo de uma linha: cauda, pescoço, cobra, galho. */
-function tube(l: Line, from: number, to: number): Line {
-  const side = (d: number): Line =>
-    l.map(([x, y], i) => {
-      const [ax, ay] = l[Math.max(0, i - 1)]!;
-      const [bx, by] = l[Math.min(l.length - 1, i + 1)]!;
-      const n = Math.hypot(bx - ax, by - ay) || 1;
-      const r = (from + ((to - from) * i) / Math.max(1, l.length - 1)) * d;
-      return [x - ((by - ay) / n) * r, y + ((bx - ax) / n) * r] as const;
-    });
-  const left = side(1);
-  return [...left, ...side(-1).reverse(), left[0]!];
-}
-const both = (make: (d: 1 | -1) => Shape[]): Shape[] => ([-1, 1] as const).flatMap(make);
-const fang = (x: number, y: number, h = 7, w = 2.4): Shape => f(poly(x - w, y, x + w, y, x, y + h), K.bone, { ink: 1.5 });
-/** Asa de morcego vista de frente, saindo de (0, 0) para a direita. */
-const wing = (color: string): Shape[] => [
-  f(p("M0 0 C14 -30 40 -54 76 -58 C68 -44 78 -32 68 -22 C74 -10 58 -2 54 10 C42 6 34 14 24 18 C16 24 6 22 0 18 Z"), color, { gap: 3.6 }),
-  s(line(4, 2, 70, -52), 2.2), s(line(6, 8, 64, -20), 2), s(line(6, 13, 50, 8), 2),
-];
-const wings = (color: string, y: number, k = 1): Shape[] => [...move(wing(color), 58, y, k), ...mirror(move(wing(color), 58, y, k), 50)];
-const flame = (x: number, y: number, h: number, color = K.fire): Shape => f(p(`M${x - h * 0.32} ${y} C${x - h * 0.6} ${y - h * 0.4} ${x - h * 0.1} ${y - h * 0.5} ${x} ${y - h} C${x + h * 0.15} ${y - h * 0.6} ${x + h * 0.6} ${y - h * 0.4} ${x + h * 0.32} ${y} Q${x} ${y + h * 0.12} ${x - h * 0.32} ${y} Z`), color, { ink: 2 });
-
-/* ---------- moldes ---------- */
-
-/** De frente, em duas pernas, com o corpo de quem não é gente. A cabeça (centro em 50, 40) é sempre por conta do bicho. */
-type Brute = { skin: string; top?: string; loin?: string; half?: number; leg?: number; arm?: number; claws?: boolean; back?: Shape[]; chest?: Shape[]; head: Shape[]; front?: Shape[] };
-function brute(o: Brute): Shape[] {
-  const w = o.half ?? 22;
-  const t = o.leg ?? 6;
-  const a = o.arm ?? 6;
-  // O magrinho também precisa de um vão entre as pernas.
-  const hip = Math.max(w - 13, t + 2);
-  return [
-    ...(o.back ?? []),
-    ...both((d) => [f(poly(50 + d * hip - t, 96, 50 + d * hip + t, 96, 50 + d * (hip + 1) + t, 120, 50 + d * (hip + 1) - t, 120), o.skin), f(p(`M${50 + d * (hip + 2) - t - 4} 124 C${50 + d * (hip + 2) - t - 4} 114 ${50 + d * (hip + 2) + t + 4} 114 ${50 + d * (hip + 2) + t + 4} 124 Z`), o.skin)]),
-    ...both((d) => [f(tube(p(`M${50 + d * (w - 4)} 69 Q${50 + d * (w + 15)} 72 ${50 + d * (w + 13)} 94`), a + 1.5, a - 1), o.skin), f(el(50 + d * (w + 13), 96, a + 0.5), o.skin), ...(o.claws ? [-3, 0, 3].map((i) => s(line(50 + d * (w + 13) + i, 100, 50 + d * (w + 13) + i * 1.5, 108), 2)) : [])]),
-    f(p(`M${50 - w} 67 Q50 57 ${50 + w} 67 L${50 + w + 1} 98 Q50 106 ${50 - w - 1} 98 Z`), o.top ?? o.skin),
-    ...(o.chest ?? []),
-    ...(o.loin ? [f(p(`M${50 - w - 1} 91 Q50 98 ${50 + w + 1} 91 L${50 + w} 106 L${50 + w * 0.5} 101 L50 111 L${50 - w * 0.5} 101 L${50 - w} 106 Z`), o.loin)] : []),
-    ...o.head,
-    ...(o.front ?? []),
-  ];
-}
-/** Onde ficam as mãos do bruto. */
-const hands = (half = 22): { l: number; r: number; y: number } => ({ l: 50 - half - 13, r: 50 + half + 13, y: 96 });
-
-/** De lado, em quatro patas, olhando para a direita. O corpo vai de (30, 58) a (146, 104); cabeça e rabo são por conta do bicho. */
-type Quad = { hide: string; legs?: number; foot?: string; tail: Shape[]; back?: Shape[]; belly?: number; over?: Shape[]; head: Shape[] };
-function quad(o: Quad): Shape[] {
-  const t = o.legs ?? 8;
-  const b = o.belly ?? 104;
-  const leg = (x: number, lean: number): Shape[] => [f(poly(x - t, b - 20, x + t, b - 20, x + t * 0.7 + lean, 146, x - t * 0.7 + lean, 146), o.hide), f(p(`M${x - t + lean} 150 C${x - t + lean} 141 ${x + t + 5 + lean} 141 ${x + t + 6 + lean} 150 Z`), o.foot ?? o.hide)];
-  return [
-    ...o.tail, ...(o.back ?? []), ...leg(58, -2), ...leg(122, 2),
-    f(p(`M30 78 C32 54 62 58 90 60 C116 54 144 52 148 74 C150 ${b - 4} 128 ${b} 92 ${b} C52 ${b + 4} 28 ${b} 30 78 Z`), o.hide, { gap: 3.2 }),
-    ...leg(44, -2), ...leg(136, 2), ...(o.over ?? []), ...o.head,
-  ];
-}
-
-type Dragon = { hide: string; wing: string; eye: string; horns?: Shape[] };
-/** O dragão sentado. O branco foi o primeiro; os outros trocam as cores e os chifres. */
-export const dragon = (o: Dragon): Sprite => ({ w: 230, h: 210, shapes: move([
-    f(p("M92 92 C60 60 40 18 6 10 C16 34 4 46 14 62 C8 78 26 86 28 102 C44 98 52 114 66 116 C80 122 96 118 104 112 Z"), o.wing, { gap: 4 }), s(line(94, 96, 14, 18), 2.6), s(line(92, 102, 18, 64), 2.4), s(line(92, 108, 32, 100), 2.4),
-    f(p("M128 90 C146 54 176 22 214 18 C200 38 214 52 202 66 C208 82 188 90 184 104 C170 102 160 112 148 112 C138 116 126 112 122 108 Z"), o.wing, { gap: 4 }), s(line(128, 94, 206, 24), 2.6), s(line(130, 102, 200, 68), 2.4),
-    f(p("M60 158 C22 176 8 204 48 202 C76 202 78 192 66 190 C48 192 44 182 72 176 Z"), o.hide), f(p("M70 196 C68 176 100 176 102 196 Z"), o.hide), f(p("M122 196 C124 176 156 176 154 196 Z"), o.hide),
-    f(p("M66 138 C68 100 92 92 108 92 C136 92 156 110 156 144 C158 176 138 190 112 190 C82 190 64 174 66 138 Z"), o.hide, { gap: 4 }), f(p("M92 116 Q112 104 130 116 C140 144 134 176 112 180 C90 176 82 144 92 116 Z"), o.wing), ...[128, 142, 156, 168].map((y) => s(p(`M${92 - (y - 142) * 0.02} ${y} Q112 ${y + 6} 132 ${y}`), 2)),
-    f(p("M98 106 C88 84 92 70 100 60 L134 62 C134 76 134 90 128 108 Z"), o.hide), ...(o.horns ?? [f(poly(86, 34, 66, 8, 100, 24), o.wing), f(poly(136, 34, 156, 6, 122, 22), o.wing)]),
-    f(p("M84 44 C82 20 142 18 142 44 C146 58 136 62 136 72 C134 86 94 86 90 72 C90 62 80 58 84 44 Z"), o.hide, { gap: 3.4 }), f(el(101, 44, 6, 7), o.eye, { ink: 2 }), f(el(126, 44, 6, 7), o.eye, { ink: 2 }), dot(102, 45, 2.6), dot(125, 45, 2.6), s(line(92, 34, 107, 39), 3.4), s(line(135, 34, 120, 39), 3.4), dot(107, 64, 2), dot(120, 64, 2), s(p("M94 72 Q113 82 132 72"), 2.6), f(poly(99, 74, 105, 76, 101, 85), K.bone, { ink: 1.7 }), f(poly(128, 74, 122, 76, 126, 85), K.bone, { ink: 1.7 }),
-    f(p("M72 148 C60 150 58 164 66 168 L78 162 Z"), o.hide), f(p("M150 148 C162 150 164 164 156 168 L144 162 Z"), o.hide),
-  ], 3, 8) });
-
-/* ---------- caras ---------- */
-
-const skull = (x: number, y: number, k = 1): Shape[] => move([
-  f(p("M-20 0 C-22 -24 22 -24 20 0 C20 8 14 10 12 18 L-12 18 C-14 10 -20 8 -20 0 Z"), K.bone), f(el(-8, 0, 6, 7), K.black, { tint: 0.95 }), f(el(8, 0, 6, 7), K.black, { tint: 0.95 }),
-  s(poly(0, 7, -3, 11, 3, 11), 1.6), ...[-6, 0, 6].map((i) => s(line(i, 13, i, 18), 1.6)),
-], x, y, k);
-/** Focinho de réptil de frente, com dentes à mostra. */
-const snout = (skin: string, eye: string): Shape[] => [
-  f(p("M30 38 C30 18 70 18 70 38 C72 48 64 52 63 60 C60 70 40 70 37 60 C36 52 28 48 30 38 Z"), skin), f(el(39, 37, 4.5, 5), eye, { ink: 2 }), f(el(61, 37, 4.5, 5), eye, { ink: 2 }), dot(39, 38, 2), dot(61, 38, 2),
-  dot(46, 54, 1.5), dot(54, 54, 1.5), s(p("M38 60 Q50 66 62 60"), 2), fang(43, 61, 6), fang(57, 61, 6),
-];
-const bones = (x: number, y: number): Shape[] => [s(line(x, y, x + 16, y + 6), 4.4, K.bone), f(el(x, y, 3.4), K.bone, { ink: 1.5 }), f(el(x + 16, y + 6, 3.4), K.bone, { ink: 1.5 })];
-
-/** Os ursos, de lado. */
-const bear = (hide: string, muzzle: string): Shape[] => quad({
-    hide, legs: 11, belly: 112, tail: [f(el(30, 70, 7), hide)],
-    over: [f(p("M100 62 C108 36 140 34 150 62 C150 84 120 88 104 80 Z"), hide, { gap: 3.2 }), ...[36, 48, 128, 140].map((x) => s(line(x + 6, 146, x + 7, 150), 2))],
-    head: [f(el(140, 28, 9), hide), f(el(166, 26, 8), hide), f(p("M128 46 C126 22 176 18 178 44 C190 48 196 54 192 62 C188 72 172 72 164 72 C142 78 130 66 128 46 Z"), hide, { gap: 2.8 }), f(p("M170 50 C184 46 198 54 192 64 C186 72 174 70 168 68 Z"), muzzle), f(el(191, 54, 5, 4), K.black, { tint: 0.95 }), dot(162, 42, 2.8), s(p("M170 66 Q180 66 188 63"), 2.2), fang(178, 65, 6)],
-  });
-/** O dragão adulto: maior, com crista de espinhos na testa e o sopro escapando da boca. */
-const adult = (o: Dragon & { horns: Shape[] }, breath: Shape[]): Sprite => fit([...dragon({ ...o, horns: [...o.horns, ...[100, 113, 126].map((x, i) => f(poly(x - 5, 28, x, i === 1 ? 2 : 10, x + 5, 28), o.wing))] }).shapes, ...breath], 320, 310);
-/** Asa de penas aberta, saindo de (0, 0) para a direita. */
-const plume = (color: string, tip: string): Shape[] => [
-  f(p("M0 4 C20 -30 52 -54 92 -56 C98 -44 92 -36 86 -32 C96 -28 92 -14 82 -12 C90 -4 82 8 72 6 C76 16 64 24 56 18 C56 30 42 32 36 24 C28 34 10 30 0 22 Z"), tip, { gap: 3.4 }),
-  f(p("M0 4 C16 -22 40 -42 70 -44 C68 -30 54 -20 46 -8 C36 0 20 10 0 14 Z"), color, { gap: 3 }), s(line(48, -4, 78, -14), 2), s(line(40, 4, 66, 4), 2), s(line(60, -20, 84, -34), 2),
-];
-const plumes = (color: string, tip: string, x: number, y: number, k = 1): Shape[] => [...move(plume(color, tip), x, y, k), ...mirror(move(plume(color, tip), x, y, k), 100)];
-/** Ave de rapina de frente, asas abertas, num quadro de 200 de largura. */
-const raptor = (o: { body: string; wing: string; tip: string; head: string; crest?: Shape[]; under?: Shape[] }): Shape[] => [
-  ...plumes(o.wing, o.tip, 122, 92, 1.05), f(p("M78 150 L64 192 L84 182 L100 198 L116 182 L136 192 L122 150 Z"), o.tip),
-  ...(o.under ?? []),
-  f(p("M70 98 C70 70 130 70 130 98 C136 134 122 162 100 166 C78 162 64 134 70 98 Z"), o.body, { gap: 3.2 }), ...[104, 118, 132, 146].flatMap((y, i) => (i % 2 ? [92, 108] : [84, 100, 116]).map((x) => s(p(`M${x - 6} ${y} Q${x} ${y + 7} ${x + 6} ${y}`), 1.9))),
-  ...both((d) => [f(poly(100 + d * 14 - 5, 158, 100 + d * 14 + 5, 158, 100 + d * 14 + 5, 178, 100 + d * 14 - 5, 178), K.gold), ...[-9, 0, 9].map((x) => f(p(`M${100 + d * 14 + x - 4} 178 C${100 + d * 14 + x - 6} 190 ${100 + d * 14 + x} 194 ${100 + d * 14 + x} 194 C${100 + d * 14 + x} 194 ${100 + d * 14 + x + 6} 190 ${100 + d * 14 + x + 4} 178 Z`), K.gold, { ink: 2 }))]),
-  ...(o.crest ?? []), f(p("M72 58 C70 24 130 24 128 58 C132 76 124 86 116 92 L108 84 L100 94 L92 84 L84 92 C76 86 68 76 72 58 Z"), o.head), f(el(86, 56, 7), K.gold, { ink: 2 }), f(el(114, 56, 7), K.gold, { ink: 2 }), dot(87, 57, 3), dot(113, 57, 3), s(line(74, 45, 94, 53), 4), s(line(126, 45, 106, 53), 4), f(p("M90 60 Q100 50 110 60 C112 74 106 82 100 88 C94 82 88 74 90 60 Z"), K.gold), s(line(96, 64, 95, 67), 1.8), s(line(104, 64, 105, 67), 1.8),
-];
-/** Quem paira: manto rasgado no lugar das pernas. */
-const shroud = (color: string, o: Partial<Shape> = {}): Shape => f(p("M26 58 C28 48 72 48 74 58 C82 80 82 96 92 112 C82 110 80 118 74 128 C68 114 62 120 56 134 C50 118 44 122 38 132 C34 116 26 118 14 122 C22 100 18 80 26 58 Z"), color, { gap: 3.6, ...o });
-const bolt = (x: number, y: number, k = 1): Shape => f(move([f(poly(4, 0, 12, 0, 8, 12, 15, 12, 2, 34, 5, 18, -2, 18), K.gold)], x, y, k)[0]!.l, K.gold, { ink: 2 });
-const boulder = (x: number, y: number, r: number): Shape[] => [f(poly(x - r, y + r * 0.3, x - r * 0.7, y - r * 0.7, x + r * 0.1, y - r, x + r * 0.9, y - r * 0.5, x + r, y + r * 0.4, x + r * 0.3, y + r, x - r * 0.6, y + r * 0.9), K.stone), s(line(x - r * 0.4, y - r * 0.4, x, y, x - r * 0.1, y + r * 0.5), 2)];
 
 /* ---------- os desenhos ---------- */
 
-const RED = "#c9372c";
 export const BEAST_ART: Record<string, () => Sprite> = {
   /* gente e parecidos */
   hobgoblin: () => fit(brute({
@@ -263,37 +141,19 @@ export const BEAST_ART: Record<string, () => Sprite> = {
 
   /* bestas */
   "brown-bear": () => fit(bear("#8a5a35", "#c79a6a"), 214, 170),
-  "giant-rat": () => fit(quad({
-    hide: "#8d7f78", legs: 5, foot: K.pink, belly: 122, tail: [f(tube(p("M36 104 C0 116 -14 84 -34 100 C-44 108 -50 98 -48 90"), 5, 1.4), K.pink)],
-    back: [], over: [f(p("M30 98 C28 58 84 52 116 66 C142 72 150 96 146 108 C130 126 50 130 30 98 Z"), "#8d7f78", { gap: 3 })],
-    head: [f(el(134, 56, 13, 15), K.pink), f(p("M118 88 C118 62 150 60 162 76 C176 84 186 94 186 100 C176 112 134 114 118 88 Z"), "#8d7f78"), f(el(150, 58, 11, 13), K.pink), dot(160, 86, 3.4), f(el(187, 99, 4), K.pink, { ink: 2 }), f(poly(168, 106, 175, 105, 172, 116), K.bone, { ink: 1.6 }), s(line(172, 98, 192, 88), 1.5), s(line(172, 101, 196, 108), 1.5)],
-  }), 120, 74),
+  "giant-rat": () => fit(rat("#8d7f78"), 120, 74),
   "dire-wolf": () => fit(quad({
     hide: "#5d6478", legs: 9, tail: [f(p("M36 72 C14 66 -6 50 -8 22 C6 36 20 40 42 58 Z"), "#5d6478", { gap: 2.8 })],
     over: [f(p("M96 62 L98 46 L108 50 L112 34 L122 40 L130 26 L138 38 L150 40 L156 74 L144 100 L132 92 L120 98 L112 84 L100 82 Z"), "#474c60", { gap: 2.8 })],
     head: [f(poly(136, 26, 138, 0, 152, 18), "#5d6478"), f(poly(156, 20, 166, -2, 170, 24), "#5d6478"), f(p("M130 44 C132 14 172 12 176 32 C190 38 204 44 202 52 C198 64 178 64 168 68 C146 72 130 64 130 44 Z"), "#5d6478", { gap: 2.8 }), dot(200, 47, 4), dot(164, 36, 3.2, K.red), s(line(152, 26, 168, 32), 3), s(p("M168 58 Q184 58 196 55"), 2.4), fang(178, 57, 8, 3), fang(189, 56, 7, 2.6)],
   }), 214, 164),
-  "riding-horse": () => fit(quad({
-    hide: "#a5683b", legs: 7, foot: K.black, belly: 100, tail: [f(p("M36 66 C10 60 4 92 10 122 C20 116 24 96 38 84 Z"), K.black, { gap: 2.6 })],
-    over: [f(p("M118 64 C124 34 134 14 150 6 L170 24 C158 40 152 62 150 86 C136 96 118 88 118 64 Z"), "#a5683b", { gap: 3 }), f(p("M114 62 C112 34 124 8 148 -4 C148 8 138 14 136 28 C130 32 134 42 126 48 C126 56 122 60 114 62 Z"), K.black, { gap: 2.6 }), f(p("M66 54 C72 46 98 46 106 54 L104 78 L70 78 Z"), RED), f(p("M72 56 C70 42 78 44 84 50 L98 48 C104 48 104 54 100 58 Z"), K.dark), s(line(88, 78, 88, 92), 2.6), s(el(88, 95, 4), 2.2)],
-    head: [f(poly(146, 4, 146, -14, 156, 0), "#a5683b"), f(p("M144 10 C146 -4 162 -4 168 6 C178 20 194 28 194 38 C192 48 178 46 172 40 C160 36 144 28 144 10 Z"), "#a5683b"), dot(163, 11, 2.8), dot(189, 35, 1.8), s(line(176, 40, 184, 22), 2.6, K.dark), s(p("M178 40 C160 60 130 56 102 54"), 2.2, K.dark), f(p("M158 0 L162 12 L156 14 Z"), K.snow, { ink: 1.4 })],
-  }), 214, 196),
-  "giant-poisonous-snake": () => fit([
-    f(tube(p("M4 104 C20 92 40 104 60 108"), 1.5, 6), "#4f9a4a"), f(tube(p("M60 108 C100 118 118 100 92 92 C60 86 14 94 22 74"), 7, 9), "#4f9a4a"), f(tube(p("M22 74 C30 58 92 72 88 52 C84 40 58 48 52 32"), 9, 8), "#4f9a4a"),
-    ...[[34, 102], [80, 106], [94, 98], [66, 91], [36, 87], [40, 66], [62, 62], [82, 54], [64, 42]].map(([x, y]) => f(poly(x! - 5, y!, x!, y! - 4, x! + 5, y!, x!, y! + 4), K.gold, { ink: 1.5 })),
-    f(p("M34 24 C34 6 62 2 74 14 C84 20 86 28 78 32 C66 40 38 42 34 24 Z"), "#4f9a4a"), f(el(58, 16, 4.6), K.gold, { ink: 1.8 }), s(line(58, 12, 58, 20), 2.2), fang(70, 31, 9, 2), fang(77, 29, 8, 1.8), s(line(80, 26, 96, 24), 2.4, K.red), s(line(96, 24, 104, 18), 2, K.red), s(line(96, 24, 104, 29), 2, K.red),
-  ], 118, 108),
+  "riding-horse": () => fit([...horse("#a5683b", K.black, saddle(RED)), ...REINS], 214, 196),
+  "giant-poisonous-snake": () => fit(snake("#4f9a4a", K.gold), 118, 108),
   "swarm-of-bats": () => fit([[30, 34, 1], [92, 20, 0.8], [78, 70, 1.05], [22, 88, 0.75], [124, 60, 0.7]].flatMap(([x, y, k], i) => move([
     ...both((d) => [f(p(`M${d * 5} 0 C${d * 14} -16 ${d * 28} -16 ${d * 38} -8 C${d * 33} -4 ${d * 34} 4 ${d * 30} 8 C${d * 25} 3 ${d * 21} 5 ${d * 19} 11 C${d * 14} 5 ${d * 9} 7 ${d * 5} 9 Z`), i % 2 ? "#6b5a78" : "#4d4560", { gap: 2.6 })]),
     ...both((d) => [f(poly(d * 2, -6, d * 9, -19, d * 9, -3), "#4d4560", { ink: 2 })]), f(el(0, 1, 9, 10), i % 2 ? "#6b5a78" : "#4d4560"), dot(-3.4, -1, 1.8, K.red), dot(3.4, -1, 1.8, K.red), fang(-2, 5, 4, 1.3), fang(2, 5, 4, 1.3),
   ], x!, y!, k)), 140, 118),
-  "giant-scorpion": () => fit([
-    ...both((d) => [[0, 40], [10, 50], [20, 54]].map(([y, x]) => s(p(`M${100 + d * 22} ${110 + y!} Q${100 + d * (x! + 6)} ${96 + y!} ${100 + d * (x! + 22)} ${128 + y!}`), 5, "#5a3524"))),
-    f(tube(p("M100 104 C100 70 150 66 146 36 C142 10 108 8 96 24"), 13, 6), "#a5522c"), ...[[108, 82], [128, 66], [145, 48], [140, 26], [122, 14]].map(([x, y]) => s(el(x!, y!, 7, 4), 2)), f(p("M104 14 C92 10 82 18 82 28 C80 38 76 42 72 46 C86 46 100 38 104 26 Z"), K.black),
-    f(p("M70 122 C68 96 132 96 130 122 C134 148 120 158 100 158 C80 158 66 148 70 122 Z"), "#a5522c", { gap: 3.4 }), s(p("M72 116 Q100 126 128 116"), 2.2), s(p("M70 130 Q100 140 130 130"), 2.2),
-    ...both((d) => [f(tube(p(`M${100 + d * 22} 142 Q${100 + d * 56} 154 ${100 + d * 62} 128`), 6, 6), "#a5522c"), f(p(`M${100 + d * 52} 126 C${100 + d * 40} 100 ${100 + d * 60} 82 ${100 + d * 72} 84 C${100 + d * 62} 94 ${100 + d * 62} 104 ${100 + d * 68} 108 C${100 + d * 70} 96 ${100 + d * 80} 92 ${100 + d * 86} 94 C${100 + d * 92} 116 ${100 + d * 78} 136 ${100 + d * 52} 126 Z`), "#a5522c")]),
-    ...eyes(100, 146, 16, 3.2), dot(86, 141, 2), dot(114, 141, 2), f(poly(94, 154, 99, 156, 96, 166), K.bone, { ink: 1.8 }), f(poly(106, 154, 101, 156, 104, 166), K.bone, { ink: 1.8 }),
-  ], 214, 182),
+  "giant-scorpion": () => fit(scorpion("#a5522c", "#5a3524"), 214, 182),
 
   /* monstruosidades */
   minotaur: () => fit(brute({
@@ -434,25 +294,9 @@ export const BEAST_ART: Record<string, () => Sprite> = {
       f(el(136, 24, 7), "#dba655"), f(el(172, 20, 7), "#dba655"), f(p("M132 44 C130 20 178 18 178 42 C180 60 170 70 156 70 C142 70 132 62 132 44 Z"), "#dba655"), ...eyes(155, 40, 20, 2.8), s(line(138, 32, 150, 36), 2.8), s(line(172, 32, 160, 36), 2.8), f(poly(148, 48, 162, 48, 155, 56), K.dark, { ink: 1.8 }), s(p("M144 62 Q150 62 155 56 Q160 62 166 62"), 2.2), fang(148, 61, 6, 1.8), fang(162, 61, 6, 1.8),
     ],
   }), 214, 172),
-  crocodile: () => fit([
-    f(tube(p("M60 100 C24 104 -4 92 -28 104 C-44 112 -56 108 -62 100"), 15, 2), "#6b8f4a"), ...[[-40, 100], [-22, 92], [-4, 86], [14, 84], [32, 84]].map(([x, y]) => f(poly(x! - 7, y! + 8, x!, y! - 7, x! + 8, y! + 7), "#4c6b34", { ink: 2 })),
-    ...[70, 142].map((x) => f(tube(p(`M${x} 100 Q${x + 14} 112 ${x + 8} 124`), 8, 6), "#4c6b34")),
-    f(p("M44 98 C48 74 90 74 120 76 C150 74 172 82 174 98 C170 120 60 122 44 98 Z"), "#6b8f4a", { gap: 3.2 }), ...[56, 72, 88, 104, 120, 136, 152].map((x) => f(poly(x - 7, 82, x, 66, x + 7, 82), "#4c6b34", { ink: 2 })), s(p("M56 108 Q110 118 166 106"), 2),
-    ...[58, 128].flatMap((x) => [f(tube(p(`M${x} 104 Q${x - 8} 114 ${x} 128`), 9, 7), "#6b8f4a"), f(p(`M${x - 8} 133 C${x - 8} 123 ${x + 16} 123 ${x + 17} 133 Z`), "#6b8f4a")]),
-    f(p("M164 100 C190 100 220 104 246 114 C240 124 190 124 164 116 Z"), "#6b8f4a"), ...[190, 204, 218, 232].map((x) => f(poly(x - 3, 107, x + 3, 108, x, 99), K.bone, { ink: 1.5 })),
-    f(p("M158 92 C158 70 178 66 188 78 C212 80 240 80 252 88 C256 96 248 100 238 99 C210 100 188 104 170 106 C160 104 158 100 158 92 Z"), "#6b8f4a"), ...[196, 210, 224, 238].map((x) => fang(x, 98, 7)), f(el(178, 78, 7), K.gold, { ink: 2 }), s(line(178, 72, 178, 84), 2.6), dot(247, 88, 2),
-  ], 214, 80),
-  boar: () => fit(quad({
-    hide: "#7a5545", legs: 7, foot: K.black, belly: 112, tail: [s(p("M32 74 C18 72 14 60 22 56 C30 56 26 66 16 64"), 4, "#7a5545"), s(p("M32 74 C18 72 14 60 22 56 C30 56 26 66 16 64"), 1.6)],
-    over: [f(p("M30 82 C28 50 74 44 112 48 C146 48 156 76 150 98 C134 116 50 120 30 82 Z"), "#7a5545", { gap: 2.8 }), f(p("M58 54 L64 38 L74 50 L82 34 L92 47 L102 32 L110 46 L122 34 L126 50 L138 44 L138 62 C110 52 84 54 58 62 Z"), K.dark, { gap: 2.6 })],
-    head: [f(poly(134, 60, 132, 36, 152, 52), "#7a5545"), f(p("M124 82 C122 56 158 50 170 66 C184 74 198 84 198 94 C196 106 180 108 168 108 C142 114 126 104 124 82 Z"), "#7a5545", { gap: 2.8 }), f(p("M188 82 C200 80 206 104 194 108 C184 106 182 88 188 82 Z"), K.pink), dot(194, 91, 2), dot(195, 100, 2), dot(162, 76, 3), s(line(152, 66, 166, 70), 3), f(p("M176 104 C172 92 176 80 186 74 C184 86 188 94 190 102 Z"), K.bone, { ink: 2 })],
-  }), 122, 88),
-  "giant-toad": () => fit([
-    ...both((d) => [f(p(`M${100 + d * 48} 116 C${100 + d * 104} 92 ${100 + d * 112} 138 ${100 + d * 84} 152 L${100 + d * 46} 156 Z`), "#6d8f3f"), f(p(`M${100 + d * 60} 160 C${100 + d * 62} 146 ${100 + d * 100} 146 ${100 + d * 110} 160 Z`), "#6d8f3f")]),
-    f(p("M36 116 C30 66 60 48 100 48 C140 48 170 66 164 116 C162 148 134 158 100 158 C66 158 38 148 36 116 Z"), "#6d8f3f", { gap: 3.6 }), f(p("M50 104 Q100 88 150 104 C154 138 132 152 100 152 C68 152 46 138 50 104 Z"), "#dfe0a0", { gap: 3.4 }),
-    ...both((d) => [f(p(`M${100 + d * 46} 122 C${100 + d * 60} 130 ${100 + d * 56} 148 ${100 + d * 50} 158 L${100 + d * 34} 158 C${100 + d * 40} 146 ${100 + d * 38} 134 ${100 + d * 34} 126 Z`), "#6d8f3f"), f(p(`M${100 + d * 42 - 20} 164 C${100 + d * 42 - 18} 152 ${100 + d * 42 + 18} 152 ${100 + d * 42 + 20} 164 Z`), "#6d8f3f"), f(el(100 + d * 36, 46, 17), "#6d8f3f"), f(el(100 + d * 36, 44, 10), K.gold, { ink: 2.2 }), f(el(100 + d * 36, 44, 7, 3), K.black, { tint: 1, ink: 0 })]),
-    s(p("M44 86 Q100 112 156 86"), 3.4), dot(94, 74, 2), dot(106, 74, 2), ...[[58, 74, 4], [142, 74, 4], [74, 62, 3], [128, 62, 3], [22, 124, 5], [178, 124, 5]].map(([x, y, r]) => f(el(x!, y!, r!), "#4f6d2b", { ink: 1.6 })), f(p("M108 98 C116 98 124 96 128 94 C134 112 128 126 118 126 C110 122 114 108 108 98 Z"), K.pink, { ink: 2 }),
-  ], 214, 170),
+  crocodile: () => fit(croc("#6b8f4a", "#4c6b34"), 214, 80),
+  boar: () => fit(hog("#7a5545", K.dark), 122, 88),
+  "giant-toad": () => fit(toad("#6d8f3f", "#dfe0a0", "#4f6d2b"), 214, 170),
   "giant-centipede": () => fit([
     ...[[14, 100, 1], [30, 104, 1], [48, 104, 1], [66, 98, 1], [82, 86, 1], [96, 72, 1]].flatMap(([x, y]) => [s(p(`M${x} ${y} Q${x! - 8} ${y! + 10} ${x! - 6} ${y! + 22}`), 3.6, "#8a4a1c"), s(p(`M${x} ${y} Q${x! - 2} ${y! - 14} ${x! + 6} ${y! - 22}`), 3.6, "#8a4a1c")]),
     ...[[-2, 92, 8], [12, 99, 9.5], [28, 103, 10.5], [45, 103, 11], [62, 98, 11.5], [77, 88, 12], [89, 75, 12]].map(([x, y, r]) => f(el(x!, y!, r!), "#cf6f2e")),

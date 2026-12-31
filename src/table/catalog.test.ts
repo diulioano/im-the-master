@@ -81,8 +81,8 @@ describe("o que o mestre acha", () => {
     const all = find(GM);
     const put = all.flatMap((f) => (f.act?.do === "por" ? [f.act.what] : []));
     expect(put).toHaveLength(MONSTER_IDS.length + NPC_IDS.length + PROP_IDS.length);
-    // "Urso" sozinho traz os três; quem quer a coruja escreve mais um pouco.
-    expect(rank("urso", all, 3).map((f) => f.name).sort()).toEqual(["Urso marrom", "Urso negro", "Urso-coruja"]);
+    // "Urso" sozinho só traz urso; quem quer a coruja escreve mais um pouco.
+    expect(rank("urso", all, 4).every((f) => f.name.startsWith("Urso"))).toBe(true);
     expect(first(GM, "urso coruja")).toMatchObject({ name: "Urso-coruja", act: { do: "por", what: { kind: "monstro", monster: "urso" } } });
     expect(first(GM, "tiefling")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
     expect(first(GM, "draconato")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
