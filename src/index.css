@@ -654,6 +654,24 @@
     mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
   }
 
+  /* O mesmo para baixo, na gaveta que rola: sem isto, a última fila inteira parecia o fim. */
+  .fade-down {
+    padding-bottom: 18px;
+    mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+  }
+
+  /* Pequeno no desenho, grande para o dedo. */
+  .reach {
+    position: relative;
+  }
+  @media (pointer: coarse) {
+    .reach::after {
+      content: "";
+      position: absolute;
+      inset: -7px -5px;
+    }
+  }
+
   /* ---------- caixa de jogo: cada mesa na prateleira ---------- */
   .gamebox {
     position: relative;
@@ -674,11 +692,18 @@
     display: grid;
     flex: 1;
     min-height: 0;
+    /* Nome comprido encolhe a figura em vez de cortar a cabeça dela. */
+    grid-template-rows: minmax(0, 1fr);
     place-items: end center;
     margin-left: 11px;
     overflow: hidden;
     border-block: 2px solid var(--color-pen);
     background: repeating-conic-gradient(from 4deg at 50% 78%, color-mix(in oklab, var(--hue) 34%, white) 0 9deg, color-mix(in oklab, var(--hue) 58%, white) 9deg 18deg);
+  }
+  .gamebox-art canvas {
+    max-height: 100%;
+    object-fit: contain;
+    object-position: bottom;
   }
   @media (hover: hover) {
     .gamebox:hover {

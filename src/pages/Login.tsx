@@ -24,10 +24,10 @@ export function Entry({ children }: { children: ReactNode }) {
             {children}
           </Paper>
           <p className="chalk mt-4 flex flex-wrap gap-x-5 gap-y-1 font-hand font-semibold">
-            <A href="/comecar" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+            <A href="/comecar" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
               Como funciona
             </A>
-            <A href="/treino" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+            <A href="/treino" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
               Experimentar sem entrar
             </A>
           </p>
