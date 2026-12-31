@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import type { CharacterSummary } from "../../shared/character";
 import { hash, ink, line, pathLines, pencil, rng, ellipse, type Line } from "../ink/ink";
 import { C } from "../ink/colors";
-import { EDGE, doll, paintSprite, spriteOf, type Sprite } from "../ink/sprites";
+import { doll, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
 import { byFinger } from "./touch";
 
 /** Corte de tesoura: reto, com um ou outro desvio de um ou dois pixels. */
@@ -96,12 +96,14 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved
   const [asking, setAsking] = useState(false);
   useEffect(() => setAsking(false), [open, unsaved]);
   const leave = unsaved ? () => setAsking(true) : onClose;
+  // O corte da folha vale também para o que está nela: o rodapé preso passava da beirada.
+  const clipPath = useMemo(() => cut(seed), [seed]);
   return (
     <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
       <Paper seed={seed} className="animate-drop-in">
         <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
-        <div className="flex max-h-[92dvh] flex-col">
-          <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-2">
+        <div className="flex max-h-[92dvh] flex-col" style={{ clipPath }}>
+          <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-3">
             <h2 id={titleId} className="text-3xl text-pen">
               {title}
             </h2>
@@ -161,11 +163,12 @@ export function Cutout(props: CutoutProps) {
   const { h, maxW = Infinity, className, label, down, frame = 0, lazy } = props;
   const key = "look" in props ? props.look : "of" in props ? JSON.stringify([props.of.name, props.of.race, props.of.cls, props.of.color]) : props.id;
   const sprite = useMemo(() => ("look" in props ? spriteOf(props.look) : "of" in props ? doll(props.of) : props.sprite), [key]);
-  const k = Math.min(h / (sprite.h + EDGE * 2), maxW / (sprite.w + EDGE * 2));
+  const paper = paperOf(sprite);
+  const k = Math.min(h / paper.h, maxW / paper.w);
   return (
     <Drawing
-      w={(sprite.w + EDGE * 2) * k}
-      h={(sprite.h + EDGE * 2) * k}
+      w={paper.w * k}
+      h={paper.h * k}
       deps={[key, down, frame]}
       className={className ?? ""}
       label={label}

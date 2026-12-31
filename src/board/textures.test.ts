@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANIMATED_TERRAINS, FOG, TERRAINS, TERRAIN_KEYS, isAnimatedTerrain, isFlowingSide } from "../../shared/map";
-import { MONSTER_IDS, NPC_IDS, NPC_RACE, PROP_IDS, RACE_IDS, RACE_LABEL } from "../../shared/srd";
-import { hasArt, paintSprite, spriteOf } from "../ink/sprites";
+import { CLASS_IDS, MONSTER_IDS, NPC_IDS, NPC_RACE, PROP_IDS, RACE_IDS, RACE_LABEL } from "../../shared/srd";
+import { EDGE, doll, hasArt, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
 import { ANIM_FRAMES, paintSideAnim, paintTerrainAnim, paintTerrainSide, paintTerrainTop, terrainColor, terrainFrame } from "./textures";
 
 /** Contexto mínimo que garante coordenadas finitas em toda chamada de desenho. */
@@ -112,5 +112,23 @@ describe("NPCs de todas as raças e recortes do catálogo", () => {
       paintSprite(ctx, sprite, { scale: 1, seed: 7 });
       expect(ops(), look).toBeGreaterThan(0);
     }
+  });
+
+  it("a tesoura não leva a ponta de ninguém: o papel cobre o desenho inteiro, com a beira em volta", () => {
+    const all: [string, Sprite][] = [
+      ...[...NPC_IDS, ...MONSTER_IDS, ...PROP_IDS].map((look): [string, Sprite] => [look, spriteOf(look)]),
+      ...RACE_IDS.flatMap((race) => CLASS_IDS.map((cls): [string, Sprite] => [`${race} ${cls}`, doll({ name: "A", race, cls, level: 1, color: "#2f6fde" })])),
+    ];
+    for (const [who, sprite] of all) {
+      const paper = paperOf(sprite);
+      const at = sprite.shapes.flatMap((s) => s.l);
+      for (const [x, y] of at) {
+        const [px, py] = [x + paper.x, y + paper.y];
+        expect(px >= EDGE - 0.01 && py >= EDGE - 0.01 && px <= paper.w - EDGE + 0.01 && py <= paper.h - EDGE + 0.01, `${who} em ${x}, ${y}`).toBe(true);
+      }
+    }
+    // O chapéu do mago passa da caixa: sem a folga, a ponta sumia.
+    const mage = doll({ name: "A", race: "elfo", cls: "mago", level: 1, color: "#2f6fde" });
+    expect(paperOf(mage).h).toBeGreaterThan(mage.h + EDGE * 2 + 5);
   });
 });
