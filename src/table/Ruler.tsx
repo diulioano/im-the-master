@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
-import { CLASSES, MONSTERS, MONSTER_IDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, monsterOf, raceOf } from "../../shared/srd";
+import { CLASSES, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, monsterOf, raceOf, type MonsterKind } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
 import { previewTexture } from "../board/textures";
@@ -200,6 +200,10 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
 function Library({ placing, setPlacing, onClose }: { placing: Placing | null; setPlacing: (p: Placing | null) => void; onClose: () => void }) {
   const { view } = useTable();
   const [q, setQ] = useState("");
+  /** Com o bestiário crescendo em lotes, chegar aos objetos rolando ficaria longe. */
+  const [only, setOnly] = useState<"Monstros" | "Gente" | "Objetos" | null>(null);
+  const shows = (what: NonNullable<typeof only>) => !only || only === what;
+  const kinds = Object.keys(MONSTER_KINDS) as MonsterKind[];
   const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const hit = (s: string) => norm(s).includes(norm(q.trim()));
   const same = (w: What) => JSON.stringify(placing?.what) === JSON.stringify(w);
@@ -221,12 +225,19 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
   return (
     <Panel title="Peças" onClose={onClose} wide>
       <input className="field field-sm" type="search" placeholder="Procurar" aria-label="Procurar peça" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mt-2 flex gap-1.5" role="group" aria-label="Mostrar só">
+        {(["Monstros", "Gente", "Objetos"] as const).map((w) => (
+          <Btn key={w} small className="flex-1" aria-pressed={only === w} onClick={() => setOnly(only === w ? null : w)}>
+            {w}
+          </Btn>
+        ))}
+      </div>
       <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
       <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
-        {group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
-        {group("Monstros", MONSTER_IDS.filter((m) => hit(MONSTERS[m].name)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} />)))}
-        {group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} />, NPCS[n])))}
-        {group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} />)))}
+        {!only && group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
+        {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} lazy />))))}
+        {shows("Gente") && group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} lazy />, NPCS[n])))}
+        {shows("Objetos") && group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} lazy />)))}
       </div>
     </Panel>
   );

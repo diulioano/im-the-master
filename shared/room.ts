@@ -12,7 +12,7 @@ import { inPitch, isLamp, isLit } from "./light";
 import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap } from "./map";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
-import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type SkillId, type Strike } from "./srd";
+import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 
 export const SCHEMA_VERSION = 1;
@@ -26,7 +26,7 @@ export type Token = {
   mapId: string;
   x: number;
   y: number;
-  size: 1 | 2;
+  size: Size;
   kind: "personagem" | "monstro" | "npc" | "objeto";
   look: string;
   name: string;
@@ -469,7 +469,9 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
       } else if (w.kind === "monstro") {
         const m = monsterOf(w.monster);
-        token = { ...base, size: m.size, kind: "monstro", look: w.monster, monster: w.monster, name: numberedName(state, map.id, m.name), hp: m.hp, maxHp: m.hp };
+        // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
+        const fit = { x: Math.max(0, Math.min(cmd.x, map.w - m.size)), y: Math.max(0, Math.min(cmd.y, map.h - m.size)) };
+        token = { ...base, ...fit, size: m.size, kind: "monstro", look: w.monster, monster: w.monster, name: numberedName(state, map.id, m.name), hp: m.hp, maxHp: m.hp };
       } else if (w.kind === "npc") {
         token = { ...base, kind: "npc", look: w.npc, name: numberedName(state, map.id, NPCS[w.npc]), hp: 4, maxHp: 4 };
       } else {

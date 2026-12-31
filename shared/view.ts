@@ -12,14 +12,14 @@ import { FOG, cellOf, inside, type Room } from "./map";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
-import type { ConditionId, MonsterId } from "./srd";
+import type { ConditionId, MonsterId, Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
 
 export type TokenView = {
   id: string;
   x: number;
   y: number;
-  size: 1 | 2;
+  size: Size;
   kind: Token["kind"];
   look: string;
   name: string;

@@ -24,7 +24,8 @@ describe("achar pelo nome", () => {
     ["teste de car", "Teste de Carisma"],
     ["lidar", "Lidar com animais"],
     ["caido", "Caído"],
-    ["coruja", "Urso-coruja"],
+    ["coruja", "Coruja"],
+    ["urso coruja", "Urso-coruja"],
     ["oportunidade", "Ataque de oportunidade"],
     ["0 pv", "A 0 PV"],
   ])("“%s” é %s", (q, name) => expect(first(q)).toBe(name));

@@ -97,22 +97,33 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { ope
 /* ---------- desenhos ---------- */
 
 /** Pinta num canvas do tamanho certo para a tela, e só quando algo muda. */
-function Drawing({ w, h, draw, deps, className = "", label }: { w: number; h: number; draw: (ctx: CanvasRenderingContext2D, dpr: number) => void; deps: unknown[]; className?: string; label?: string | undefined }) {
+function Drawing({ w, h, draw, deps, className = "", label, lazy = false }: { w: number; h: number; draw: (ctx: CanvasRenderingContext2D, dpr: number) => void; deps: unknown[]; className?: string; label?: string | undefined; lazy?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    c.width = Math.ceil(w * dpr);
-    c.height = Math.ceil(h * dpr);
-    draw(c.getContext("2d")!, dpr);
-  }, [w, h, ...deps]);
+    const paint = () => {
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      c.width = Math.ceil(w * dpr);
+      c.height = Math.ceil(h * dpr);
+      draw(c.getContext("2d")!, dpr);
+    };
+    if (!lazy) return paint();
+    // Uma tela e pouco de folga: quem rola a lista já encontra o desenho pronto.
+    const watch = new IntersectionObserver((seen) => {
+      if (!seen.some((e) => e.isIntersecting)) return;
+      watch.disconnect();
+      paint();
+    }, { root: c.closest(".overflow-y-auto"), rootMargin: "600px 0px" });
+    watch.observe(c);
+    return () => watch.disconnect();
+  }, [w, h, lazy, ...deps]);
   return <canvas ref={ref} style={{ width: w, height: h }} className={`shrink-0 ${className}`} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} />;
 }
 
-type CutoutProps = { h: number; /** Largura máxima: recorte largo encolhe em vez de vazar. */ maxW?: number; className?: string; label?: string; down?: boolean; frame?: number } & ({ look: string } | { of: CharacterSummary } | { sprite: Sprite; id: string });
+type CutoutProps = { h: number; /** Largura máxima: recorte largo encolhe em vez de vazar. */ maxW?: number; className?: string; label?: string; down?: boolean; frame?: number; /** Só pinta quando chega perto da vista: para listas longas. */ lazy?: boolean } & ({ look: string } | { of: CharacterSummary } | { sprite: Sprite; id: string });
 export function Cutout(props: CutoutProps) {
-  const { h, maxW = Infinity, className, label, down, frame = 0 } = props;
+  const { h, maxW = Infinity, className, label, down, frame = 0, lazy } = props;
   const key = "look" in props ? props.look : "of" in props ? JSON.stringify([props.of.name, props.of.race, props.of.cls, props.of.color]) : props.id;
   const sprite = useMemo(() => ("look" in props ? spriteOf(props.look) : "of" in props ? doll(props.of) : props.sprite), [key]);
   const k = Math.min(h / (sprite.h + EDGE * 2), maxW / (sprite.w + EDGE * 2));
@@ -123,6 +134,7 @@ export function Cutout(props: CutoutProps) {
       deps={[key, down, frame]}
       className={className ?? ""}
       label={label}
+      {...(lazy ? { lazy } : {})}
       draw={(ctx, dpr) => paintSprite(ctx, sprite, { scale: k * dpr, seed: hash(key, frame), ...(down ? { down } : {}) })}
     />
   );

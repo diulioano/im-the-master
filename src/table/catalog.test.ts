@@ -7,6 +7,7 @@ import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomStat
 import { MONSTER_IDS, NPC_IDS, PROP_IDS } from "../../shared/srd";
 import { viewFor } from "../../shared/view";
 import { catalogOf, diceIn, openingPiles, searchPiles, type Found } from "./catalog";
+import { rank } from "./search";
 
 const [GM, LIA, TEO] = ["mestra", "lia", "teo"];
 let n = 0;
@@ -80,7 +81,9 @@ describe("o que o mestre acha", () => {
     const all = find(GM);
     const put = all.flatMap((f) => (f.act?.do === "por" ? [f.act.what] : []));
     expect(put).toHaveLength(MONSTER_IDS.length + NPC_IDS.length + PROP_IDS.length);
-    expect(first(GM, "urso")).toMatchObject({ name: "Urso-coruja", act: { do: "por", what: { kind: "monstro", monster: "urso" } } });
+    // "Urso" sozinho só traz urso; quem quer a coruja escreve mais um pouco.
+    expect(rank("urso", all, 4).every((f) => f.name.startsWith("Urso"))).toBe(true);
+    expect(first(GM, "urso coruja")).toMatchObject({ name: "Urso-coruja", act: { do: "por", what: { kind: "monstro", monster: "urso" } } });
     expect(first(GM, "tiefling")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
     expect(first(GM, "draconato")).toMatchObject({ kind: "gente", act: { do: "por", what: { kind: "npc" } } });
     expect(first(GM, "ferreiro")).toMatchObject({ name: "Ferreiro anão", act: { do: "por", what: { kind: "npc", npc: "ferreiro" } } });

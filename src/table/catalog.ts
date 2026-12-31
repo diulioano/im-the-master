@@ -6,7 +6,7 @@ import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
 import { formatMeters, roomRevealed } from "../../shared/map";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
-import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
 import type { What, Verb } from "./Ruler";
@@ -116,7 +116,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
     ...view.maps.map((m): Found => ({ id: `mapa:${m.id}`, name: m.name, words: "mapa trocar", kind: "mapa", ...(m.active ? { value: "na mesa" } : {}), text: m.active ? "É o mapa que todos estão vendo." : "Abre só para você, para preparar. Os jogadores continuam onde estão.", art: { icon: "mapa" }, act: { do: "mapa", mapId: m.id }, verb: "Abrir o mapa" })),
     ...(map
       ? [
-          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { value: `ND ${monsterOf(id).cr}` })),
+          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { words: `por peca monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, value: `ND ${monsterOf(id).cr}` })),
           ...NPC_IDS.map((id) => {
             const race = NPC_RACE[id];
             return put({ kind: "npc", npc: id }, NPCS[id], "gente", id, {
