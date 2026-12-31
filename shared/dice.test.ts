@@ -24,6 +24,10 @@ describe("dados", () => {
   });
   it("armas e monstros têm dano válido", () => {
     for (const w of Object.values(WEAPONS)) expect(parseFormula(w.die)).not.toBeNull();
-    for (const m of Object.values(MONSTERS)) for (const a of m.attacks) expect(parseFormula(a.dmg)).not.toBeNull();
+    // Teia e gavinha só prendem: sem dano, têm de rolar para acertar e dizer o que fazem.
+    for (const m of Object.values(MONSTERS))
+      for (const a of m.attacks)
+        if (a.dmg) expect(parseFormula(a.dmg), `${m.name}, ${a.name}`).not.toBeNull();
+        else expect([a.hit !== undefined, /^alvo (agarrado|impedido|amaldiçoado)/.test(a.type)], `${m.name}, ${a.name}`).toEqual([true, true]);
   });
 });

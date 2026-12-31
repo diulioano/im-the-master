@@ -44,10 +44,13 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
                   {signed(k.hit)}
                 </Btn>
               )}
-              <Btn small disabled={disabled} title={k.area ? "Apontar no mapa e rolar o dano" : "Rolar o dano"} onClick={() => attack(k, "dano")}>
-                {k.damage}
-              </Btn>
-              {!k.area && (
+              {/* Teia e gavinha só prendem: não há dano a rolar. */}
+              {k.damage && (
+                <Btn small disabled={disabled} title={k.area ? "Apontar no mapa e rolar o dano" : "Rolar o dano"} onClick={() => attack(k, "dano")}>
+                  {k.damage}
+                </Btn>
+              )}
+              {k.damage && !k.area && (
                 <Btn small disabled={disabled} className="!px-2" title="Dano crítico: o dobro dos dados" aria-label={`×2, dano crítico de ${k.name}`} onClick={() => attack({ ...k, crit: true }, "dano")}>
                   ×2
                 </Btn>

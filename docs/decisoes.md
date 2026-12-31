@@ -221,7 +221,7 @@ O PDF do D&D Beyond não declara formulário: os valores estão nas anotações 
 
 ## Bestiário em lotes, terrenos e objetos
 
-O SRD tem 334 monstros e o catálogo começou com 14. Os outros vêm da base por `scripts/monstros.mjs`, um lote por vez, porque cada um precisa de desenho próprio: com a arte de outro, a mesa não sabe quem é quem. O script lê ataques, áreas e resistências do texto da base; os 14 primeiros continuam escritos à mão.
+O SRD tem 334 monstros e o catálogo começou com 14. Os outros 320 vieram da base por `scripts/monstros.mjs`, em seis lotes, porque cada um precisa de desenho próprio: com a arte de outro, a mesa não sabe quem é quem. O script lê ataques, áreas e resistências do texto da base; os 14 primeiros continuam escritos à mão.
 
 Só entra o que está no SRD. Observador, devorador de mentes e outros do Manual dos Monstros ficaram de fora do documento aberto, e por isso ficam de fora daqui.
 
@@ -229,7 +229,9 @@ As peças agora vão até 4 quadrados de lado. Posta na beirada, a grande encost
 
 Acabaram as letras minúsculas para terreno: os novos usam maiúsculas, e a camada continua com um caractere por quadrado. Rocha e cerca viva são paredes; espinheiro é perigo, e ninguém entra nele por um clique.
 
-A gaveta de peças separa os monstros por tipo e tem três botões para mostrar só monstros, gente ou objetos. A busca aceita também o nome em inglês.
+A gaveta de peças separa os monstros por tipo e tem três botões para mostrar só monstros, gente ou objetos. A busca aceita também o nome em inglês. Com o bestiário inteiro, abrir a gaveta pintava mais de 400 desenhos de uma vez e travava a tela; agora ela pinta só os que estão à vista ou perto disso (`lazy` no `Cutout`).
+
+Teia, gavinha, tapete e toque da lâmia acertam sem ferir: rolam para acertar, dizem o que fazem com o alvo e não oferecem dano. O guinchador, a névoa do vampiro, a rã e o cavalo-marinho não têm ataque na ficha do SRD.
 
 ## Login: diferença em relação ao briefing
 

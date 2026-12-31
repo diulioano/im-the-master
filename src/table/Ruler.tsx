@@ -235,9 +235,9 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
       <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
       <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         {!only && group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
-        {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} />))))}
-        {shows("Gente") && group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} />, NPCS[n])))}
-        {shows("Objetos") && group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} />)))}
+        {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} lazy />))))}
+        {shows("Gente") && group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} lazy />, NPCS[n])))}
+        {shows("Objetos") && group("Objetos", PROP_IDS.filter((p) => hit(PROPS[p])).map((p) => item(p, PROPS[p], "", { kind: "objeto", prop: p }, <Cutout look={p} h={52} maxW={70} lazy />)))}
       </div>
     </Panel>
   );

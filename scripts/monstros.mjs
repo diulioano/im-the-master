@@ -1,8 +1,9 @@
 /**
  * Monta shared/monsters.gen.ts a partir de public/srd/monstros.json: os monstros
  * dos lotes abaixo, só com o que a mesa usa (CA, PV, tamanho, passo, resistências
- * e ataques com alcance, área e CD). O catálogo cresce em lotes porque cada bicho
- * precisa de um desenho em src/ink/beasts.ts, e um teste cobra quem ficar sem.
+ * e ataques com alcance, área e CD). O SRD já entrou inteiro; se a base crescer,
+ * o bicho novo vai num lote e ganha um desenho em src/ink (beasts, animals, people,
+ * dragons ou strange). Um teste cobra quem ficar sem.
  *
  *   node scripts/monstros.mjs            grava os lotes
  *   node scripts/monstros.mjs --faltam   lista quem do SRD ainda não entrou
@@ -64,6 +65,16 @@ const BATCHES = [
     "ancient-bronze-dragon", "ancient-copper-dragon", "ancient-gold-dragon", "ancient-green-dragon", "ancient-red-dragon", "ancient-silver-dragon",
     "ancient-white-dragon", "pseudodragon", "dragon-turtle",
   ],
+  [
+    "aboleth", "chuul", "cloaker", "gibbering-mouther", "otyugh", "androsphinx", "gynosphinx", "lamia", "centaur", "drider", "guardian-naga",
+    "spirit-naga", "merrow", "doppelganger", "winter-wolf", "death-dog", "hippogriff", "gorgon", "behir", "bulette", "rust-monster", "tarrasque",
+    "ankheg", "darkmantle", "ettercap", "grick", "kraken", "phase-spider", "purple-worm", "remorhaz", "roper", "animated-armor", "flying-sword",
+    "homunculus", "rug-of-smothering", "shield-guardian", "awakened-shrub", "awakened-tree", "shambling-mound", "shrieker", "violet-fungus", "azer",
+    "djinni", "efreeti", "gargoyle", "invisible-stalker", "dust-mephit", "ice-mephit", "magma-mephit", "steam-mephit", "magmin", "salamander", "xorn",
+    "barbed-devil", "bearded-devil", "bone-devil", "chain-devil", "dretch", "erinyes", "glabrezu", "hezrou", "horned-devil", "ice-devil", "lemure",
+    "marilith", "nalfeshnee", "night-hag", "nightmare", "pit-fiend", "quasit", "rakshasa", "vrock", "couatl", "deva", "planetar", "solar", "pegasus",
+    "unicorn",
+  ],
 ];
 
 const SIZE = { Miúdo: 1, Pequeno: 1, Média: 1, Grande: 2, Enorme: 3, Imenso: 4 };
@@ -98,6 +109,7 @@ function strikeOf(en, type, shot, spell) {
   if (shot) return "arremesso";
   if (/bite|beak|fang|proboscis|blood drain|mandible|snake hair|gore|tusk|horn|sting/i.test(en)) return /gore|tusk|horn|sting/i.test(en) ? "estocada" : "mordida";
   if (/claw|talon|rake|pincer/i.test(en)) return "garra";
+  if (/tendril|smother/i.test(en)) return "impacto";
   return { cortante: "corte", perfurante: "estocada", concussão: "impacto" }[type] ?? "magia";
 }
 
@@ -149,7 +161,9 @@ function swing(a) {
   // O golpe só encosta e o estrago vem na resistência, como o cuspe da naga: rola os dados do estrago.
   const late = !parts.length && extra;
   if (late) return { ...base(a), dmg: extra[1].replace(/ /g, ""), type: `${extra[2]}${/metade/.test(later) ? ", metade se resistir" : ""} (${one(NAMED, save[1], a.name).toUpperCase()} CD ${save[2]})` };
-  const type = [[...new Set(types)].join(" e ") || (held ? `alvo ${held}o` : "sem dano"), rider && `(${rider})`].filter(Boolean).join(" ");
+  // O tapete aperta quem segura: o dano não é do golpe, vem no começo de cada turno do alvo.
+  const crush = held && /no início de cada turno do alvo/.test(desc) && HURT.exec(desc);
+  const type = [[...new Set(types)].join(" e ") || (held ? `alvo ${held}o${crush ? `, ${crush[1].replace(/ /g, "")} de ${crush[2]} no início de cada turno dele` : ""}` : "sem dano"), rider && `(${rider})`].filter(Boolean).join(" ");
   return {
     ...base(a, types[0]?.split(" ou ")[0]),
     // A mesa só rola fórmula de dois caracteres ou mais: "1" de dano fixo vai como "+1".
