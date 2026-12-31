@@ -1,10 +1,11 @@
 /** Papel, fita, recortes e o resto do material de papelaria. */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { X } from "lucide-react";
 import type { CharacterSummary } from "../../shared/character";
 import { hash, ink, line, pathLines, pencil, rng, ellipse, type Line } from "../ink/ink";
 import { C } from "../ink/colors";
 import { EDGE, doll, paintSprite, spriteOf, type Sprite } from "../ink/sprites";
+import { byFinger } from "./touch";
 
 /** Corte de tesoura: reto, com um ou outro desvio de um ou dois pixels. */
 export function cut(seed: number, depth = 3): string {
@@ -39,14 +40,14 @@ export function Btn({ look = "plain", small, icon, className = "", type = "butto
   return <button type={type} className={`btn ${look === "main" ? "btn-main" : look === "red" ? "btn-red" : ""} ${small ? "btn-sm" : ""} ${icon ? "btn-icon" : ""} ${className}`} {...rest} />;
 }
 
-export function Field({ label, hint, error, className = "", ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null }) {
+export function Field({ label, hint, error, className = "", ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null; ref?: Ref<HTMLInputElement> }) {
   const id = useId();
   return (
     <div className={className}>
       <label className="label mb-1 block" htmlFor={id}>
         {label}
       </label>
-      <input id={id} className="field" aria-invalid={error ? true : undefined} aria-describedby={error || hint ? `${id}-d` : undefined} {...rest} />
+      <input id={id} className="field" data-autofocus={rest.autoFocus || undefined} aria-invalid={error ? true : undefined} aria-describedby={error || hint ? `${id}-d` : undefined} {...rest} />
       {(error || hint) && (
         <p id={`${id}-d`} className={`mt-1 text-sm ${error ? "font-semibold text-red" : "text-graphite"}`}>
           {error || hint}
@@ -56,26 +57,47 @@ export function Field({ label, hint, error, className = "", ...rest }: InputHTML
   );
 }
 
+type ModalProps = { open: boolean; onClose: () => void; /** Esc ou clique fora. Sem isto, fecham. */ onAway?: (() => void) | undefined; className?: string; children: ReactNode; "aria-label"?: string; "aria-labelledby"?: string };
 /** Janela nativa: foco preso, Esc fecha, fundo inerte. */
-export function Modal({ open, onClose, className = "", children, ...name }: { open: boolean; onClose: () => void; className?: string; children: ReactNode; "aria-label"?: string; "aria-labelledby"?: string }) {
+export function Modal({ open, onClose, onAway, className = "", children, ...name }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Ao abrir, o navegador põe o foco no X. No toque o teclado subiria por cima da janela.
+      if (!byFinger()) d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} {...name} onClose={onClose} onPointerDown={(e) => e.target === e.currentTarget && onClose()} className={`max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-desk-dark/75 ${className}`}>
+    <dialog
+      ref={ref}
+      {...name}
+      onClose={onClose}
+      onCancel={(e) => {
+        // O seletor de arquivos também avisa quando é cancelado, e o aviso passa por aqui.
+        if (!onAway || e.target !== e.currentTarget) return;
+        e.preventDefault();
+        onAway();
+      }}
+      onPointerDown={(e) => e.target === e.currentTarget && (onAway ?? onClose)()}
+      className={`max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-visible bg-transparent p-0 text-ink backdrop:bg-desk-dark/75 ${className}`}
+    >
       {open && children}
     </dialog>
   );
 }
 
-export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number }) {
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number; /** O que se perde ao sair agora. Com isto, sair pergunta antes. */ unsaved?: string | undefined };
+export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved }: DialogProps) {
   const titleId = useId();
+  const [asking, setAsking] = useState(false);
+  useEffect(() => setAsking(false), [open, unsaved]);
+  const leave = unsaved ? () => setAsking(true) : onClose;
   return (
-    <Modal open={open} onClose={onClose} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
+    <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
       <Paper seed={seed} className="animate-drop-in">
         <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
         <div className="flex max-h-[92dvh] flex-col">
@@ -83,11 +105,24 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5 }: { ope
             <h2 id={titleId} className="text-3xl text-pen">
               {title}
             </h2>
-            <button type="button" onClick={onClose} aria-label="Fechar" className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center text-pen hover:text-red">
+            <button type="button" onClick={leave} aria-label="Fechar" className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center text-pen hover:text-red">
               <X size={22} strokeWidth={2.6} />
             </button>
           </header>
-          <div className="min-h-0 overflow-y-auto px-6 pb-6">{children}</div>
+          <div className="min-h-0 overflow-y-auto px-6 pb-6 has-data-foot:pb-0">{children}</div>
+          {asking && (
+            <div role="alert" className="mx-[3px] mb-[3px] flex flex-wrap items-center justify-between gap-x-5 gap-y-2 bg-marker px-5 py-3">
+              <p className="min-w-0 flex-1 basis-52 font-semibold text-pen">{unsaved}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Btn autoFocus onClick={() => setAsking(false)}>
+                  Continuar aqui
+                </Btn>
+                <button type="button" className="link" onClick={onClose}>
+                  Fechar sem salvar
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </Paper>
     </Modal>
