@@ -64,6 +64,8 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   const [making, setMaking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
+  /** Quem o mestre está para tirar da mesa: "Tirar" fica ao lado de "Bilhete", e só volta com outro convite. */
+  const [leaving, setLeaving] = useState<string | null>(null);
   const { table, session, map } = view;
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
@@ -114,7 +116,21 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                   </div>
                 )}
                 <ul>
-                  {table.members.map((m) => (
+                  {table.members.map((m) => leaving === m.userId && kick ? (
+                    <li key={m.userId} className="border-b border-grid py-2" role="alert">
+                      <p>
+                        Tirar <strong>{m.name}</strong> da mesa? A ficha fica com você. Para voltar, só com outro convite.
+                      </p>
+                      <div className="mt-1.5 flex items-center gap-3">
+                        <Btn small look="red" onClick={() => (setLeaving(null), void kick(m.userId).then((e) => say(e ?? `${m.name} saiu da mesa. A ficha ficou com você.`)))}>
+                          Tirar {m.name}
+                        </Btn>
+                        <button type="button" autoFocus className="link text-sm" onClick={() => setLeaving(null)}>
+                          Deixar
+                        </button>
+                      </div>
+                    </li>
+                  ) : (
                     <li key={m.userId} className="flex items-center gap-2 border-b border-grid py-1.5">
                       <i aria-hidden className={`size-2.5 rounded-full border-[1.6px] border-pen ${online.includes(m.userId) ? "bg-[#3f9b52]" : ""}`} />
                       <span className="min-w-0 flex-1 truncate">
@@ -130,7 +146,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                         </button>
                       )}
                       {gm && kick && m.role === "jogador" && (
-                        <button type="button" className="link text-sm" onClick={() => void kick(m.userId).then((e) => say(e ?? `${m.name} saiu da mesa. A ficha ficou com você.`))}>
+                        <button type="button" className="link text-sm" onClick={() => setLeaving(m.userId)}>
                           Tirar
                         </button>
                       )}

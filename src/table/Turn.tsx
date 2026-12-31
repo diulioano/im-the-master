@@ -4,7 +4,7 @@
  * grupo está sempre à vista, e só mostra o que a visão da pessoa já traz.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Hand, Swords, Undo2 } from "lucide-react";
+import { Hand, Swords, Undo2, UserPlus } from "lucide-react";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shared/srd";
 import { STICKERS, type TokenView, type View } from "../../shared/view";
@@ -58,7 +58,8 @@ const HUES = { monstro: "#d8262f", npc: "#f2c230", personagem: "#2f6fde", objeto
 /** Largura de um papel mais o vão, no varal folgado e no apertado. */
 const STEP = { big: 91, small: 73 };
 
-export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; slim: boolean }) {
+type VaralProps = { onSheet: (sheetId: string) => void; slim: boolean; onInvite: (() => void) | undefined; /** Abre o montador de ficha. */ onMake: () => void };
+export function Varal({ onSheet, slim, onInvite, onMake }: VaralProps) {
   const { view, gm, run, select, online, passTurn } = useTable();
   const { turn, tokens, sheets } = view;
   const { ready, start } = useStart();
@@ -147,16 +148,28 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
           {clips.map((c, i) => (
             <Hung key={c.key} clip={c} big={big} style={sag(i + shift)} />
           ))}
-          {empty.map((m, i) => (
-            <li key={m.userId} className="clip pointer-events-auto opacity-90" style={sag(clips.length + i)} title={`${m.name} ainda não tem personagem`}>
-              <Peg className="top-0 left-1/2 -translate-x-1/2" />
-              <span className="clip-card !border-dashed">
-                <span className="clip-art !border-b-0 !bg-none font-title text-3xl leading-none text-pen-soft">?</span>
-                <span className="truncate px-1 pb-1 text-xs font-semibold">{m.name}</span>
-              </span>
-              <Stuck owner={m.userId} big={big} />
-            </li>
-          ))}
+          {empty.map((m, i) => {
+            const me = m.userId === view.you.userId;
+            const card = (
+              <>
+                <span className={`clip-art !border-b-0 !bg-none font-title text-3xl leading-none ${me ? "text-pen" : "text-pen-soft"}`}>?</span>
+                <span className="truncate px-1 pb-1 text-xs font-semibold">{me ? "Criar" : m.name}</span>
+              </>
+            );
+            return (
+              <li key={m.userId} className={`clip pointer-events-auto ${me ? "" : "opacity-90"}`} style={sag(clips.length + i)} title={me ? "Criar o seu personagem" : `${m.name} ainda não tem personagem`}>
+                <Peg className="top-0 left-1/2 -translate-x-1/2" />
+                {me ? (
+                  <button type="button" className="clip-card w-full !border-dashed !bg-marker" aria-label="Criar o seu personagem" onClick={() => onMake()}>
+                    {card}
+                  </button>
+                ) : (
+                  <span className="clip-card !border-dashed">{card}</span>
+                )}
+                <Stuck owner={m.userId} big={big} />
+              </li>
+            );
+          })}
           {unseen && (
             <li className="clip clip-now pointer-events-auto" aria-current style={sag(count - 1)}>
               <Peg className="top-0 left-1/2 -translate-x-1/2" />
@@ -166,7 +179,16 @@ export function Varal({ onSheet, slim }: { onSheet: (sheetId: string) => void; s
               </span>
             </li>
           )}
-          {!count && gm && <li className="chalk pointer-events-auto mt-6 max-w-64 text-center text-sm">Quem criar personagem aparece pendurado aqui.</li>}
+          {!count && gm && (
+            <li className={`chalk pointer-events-auto flex flex-col items-center gap-2 text-center text-sm ${slim ? "mt-5" : "mt-6 max-w-64"}`}>
+              Quem criar personagem aparece pendurado aqui.
+              {onInvite && (
+                <Btn small look="main" onClick={onInvite}>
+                  <UserPlus size={16} strokeWidth={2.6} /> Convidar jogadores
+                </Btn>
+              )}
+            </li>
+          )}
         </ol>
       </div>
       {gm && (

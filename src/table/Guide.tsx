@@ -121,7 +121,7 @@ const STEPS: Record<Side, Step[]> = {
       art: look("aldeao"),
       text: (
         <>
-          Clique no nome da mesa, no alto, e em <On>Convidar</On>. Copie o link e mande para todo mundo.
+          Com a mesa vazia, <On>Convidar jogadores</On> aparece no alto do mapa e dá o link para mandar a todo mundo. Depois, ele fica no nome da mesa.
         </>
       ),
     },
@@ -130,7 +130,7 @@ const STEPS: Record<Side, Step[]> = {
       art: doll({ name: "b", race: "anao", cls: "guerreiro", level: 1, color: "#e23b3b" }),
       text: (
         <>
-          Cada ficha pronta aparece em <On>Fichas</On>, no caderno. <On>Pôr no mapa</On> coloca a peça, e quem é dono dela já pode andar.
+          Quando alguém termina a ficha, sobe um papel com <On>Pôr no mapa</On>. Clique, e quem é dono da peça já pode andar. O mesmo botão está em <On>Fichas</On>, no caderno.
         </>
       ),
     },
@@ -202,7 +202,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("mover"),
       text: (
         <>
-          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. Peça tirada, combate encerrado e relógio apagado também voltam. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
         </>
       ),
     },

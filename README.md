@@ -91,7 +91,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
 | ? | Abre o folheto de como usar a mesa |
-| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano, cura ou descanso |
+| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano, cura ou descanso, e devolve o que o mestre tirou da mesa |
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
@@ -138,7 +138,7 @@ Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV n
 
 Alguém chegou com o combate andando? Selecione a peça e clique em "Pôr no combate", ou use "Mostrar e pôr no combate" quando o site avisar que tem alguém escondido. Entra pela iniciativa que tirar, sem voltar para a rodada 1. Monstro no chão perde a vez.
 
-Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por linha.
+Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por linha. Encerrar o combate, tirar peça do mapa, apagar relógio ou marcação de sala também oferecem "Desfazer" por dez segundos, e o `Ctrl+Z` traz de volta depois disso.
 
 As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema. Os sons ligam no mesmo menu; vêm desligados.
 

@@ -9,7 +9,7 @@ import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
-import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap } from "./map";
+import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
@@ -58,6 +58,17 @@ export type LifeKey = { sheetId: string } | { tokenId: string };
 /** `id` é o da linha no diário. `by: null` = só o mestre desfaz. `open`: a mesa toda leu a linha. */
 export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean; /** O que mudou junto nos gastos. */ spent?: Spent };
 
+/**
+ * O que o mestre tirou da mesa e ainda dá para devolver. `what` é a frase que ele lê.
+ * Só o mestre tira, e só ele fica sabendo: nada daqui vai para o diário nem para quem joga.
+ */
+export type Gone = { id: string; what: string } & (
+  | { kind: "pecas"; tokens: Token[]; /** O combate antes e depois de elas saírem. */ before: Turn | null; after: Turn | null }
+  | { kind: "combate"; turn: Turn }
+  | { kind: "sala"; mapId: string; w: number; h: number; at: number; room: Room }
+  | { kind: "relogio"; at: number; clock: Clock }
+);
+
 export type RoomState = {
   schema: number;
   table: { id: string; name: string; campaign: string; openSheets: boolean; /** Mestre segura as peças enquanto narra. */ locked: boolean };
@@ -77,6 +88,8 @@ export type RoomState = {
   clocks: Clock[];
   /** O resumo da última sessão encerrada, à espera da próxima. */
   recap: Recap | null;
+  /** Do mais antigo para o mais novo. */
+  gone: Gone[];
 };
 
 export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete";
@@ -174,6 +187,8 @@ export const CommandSchema = z.discriminatedUnion("t", [
     conditions: z.array(z.enum(CONDITION_IDS)).max(CONDITION_IDS.length).optional(),
   }),
   z.object({ t: z.literal("peca.tirar"), tokenIds: z.array(id).min(1).max(100) }),
+  /** Põe de volta o que saiu: peças, combate encerrado, sala ou relógio apagado. */
+  z.object({ t: z.literal("devolver"), id }),
   /** Negativo = dano, positivo = cura. `of`: a rolagem de onde veio. */
   z.object({ t: z.literal("pv"), tokenIds: z.array(id).min(1).max(50), delta: z.number().int().min(-999).max(999), of: id.optional(), crit: z.boolean().optional() }),
   /** `ids`: as linhas do diário que saem. */
@@ -274,6 +289,7 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     hands: [],
     clocks: [],
     recap: null,
+    gone: [],
   };
 }
 
@@ -322,11 +338,14 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
 const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
+const GONE_KEPT = 12;
 /** Um erro só para tudo que o jogador não pode alcançar, para não dar pista. */
 const OUT_OF_REACH = "Não dá para ir até ali.";
 const HELD = "O mestre travou o movimento por enquanto.";
 const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
+const TOKENS_MAX = 300;
+const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
 
 export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx): Outcome {
   const me = state.members[userId];
@@ -346,6 +365,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
   const mySheet = Object.values(state.sheets).find((s) => s.ownerId === userId);
   const owns = (t: Token | undefined): boolean => t?.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
   const remember = (fresh: Change[]) => ({ recent: [...state.recent, ...fresh].slice(-RECENT_KEPT) });
+  const keep = (what: string, was: GoneThing) => ({ gone: [...state.gone, { id: ctx.newId(), what, ...was }].slice(-GONE_KEPT) });
 
   /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
   const wound = (all: Bodies, key: LifeKey, name: string, delta: number, o: { open: boolean; tokenId?: string | undefined; of?: string | undefined; crit?: boolean | undefined }) => {
@@ -449,13 +469,16 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "sala.apagar": {
       const map = state.maps[cmd.mapId];
       if (!map) return fail("Mapa não encontrado.");
-      return done(putMap({ ...map, rooms: map.rooms.filter((r) => r.id !== cmd.roomId) }));
+      const at = map.rooms.findIndex((r) => r.id === cmd.roomId);
+      const room = map.rooms[at];
+      if (!room) return done({});
+      return done({ ...putMap({ ...map, rooms: map.rooms.filter((r) => r !== room) }), ...keep(`A marcação de ${room.name} foi apagada.`, { kind: "sala", mapId: map.id, w: map.w, h: map.h, at, room }) });
     }
 
     case "peca.por": {
       const map = state.maps[cmd.mapId];
       if (!map || !inside(map, cmd.x, cmd.y)) return fail("Fora do mapa.");
-      if (Object.values(state.tokens).filter((t) => t.mapId === map.id).length >= 300) return fail("Limite de 300 peças por mapa.");
+      if (Object.values(state.tokens).filter((t) => t.mapId === map.id).length >= TOKENS_MAX) return fail(TOKENS_FULL);
       // Mostrar uma emboscada sem querer não tem volta; esquecer de mostrar custa um clique.
       const hidden = cmd.hidden ?? (cmd.what.kind === "monstro" || cmd.what.kind === "npc");
       const base = { id: ctx.newId(), mapId: map.id, x: cmd.x, y: cmd.y, hidden, conditions: [], size: 1 as const };
@@ -540,7 +563,17 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     }
     case "peca.tirar": {
       const gone = new Set(cmd.tokenIds);
-      return done({ tokens: without(state.tokens, gone), turn: dropFromTurn(state.turn, gone) });
+      const tokens = [...gone].flatMap((q) => state.tokens[q] ?? []);
+      if (!tokens.length) return done({});
+      const turn = dropFromTurn(state.turn, gone);
+      const what = tokens.length === 1 ? `${tokens[0]!.name} saiu do mapa.` : `${tokens.length} peças saíram do mapa.`;
+      return done({ tokens: without(state.tokens, gone), turn, ...keep(what, { kind: "pecas", tokens, before: state.turn, after: turn }) });
+    }
+    case "devolver": {
+      const was = state.gone.find((g) => g.id === cmd.id);
+      if (!was) return fail("Isso já voltou, ou saiu faz tempo.");
+      const back = giveBack(state, was);
+      return typeof back === "string" ? fail(back) : done({ ...back, gone: state.gone.filter((g) => g !== was) });
     }
 
     case "pv": {
@@ -877,7 +910,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ turn: { order, at, round } });
     }
     case "iniciativa.encerrar":
-      return done({ turn: null });
+      if (!state.turn) return done({});
+      return done({ turn: null, ...keep(`O combate terminou na rodada ${state.turn.round}.`, { kind: "combate", turn: state.turn }) });
 
     case "teste.pedir": {
       const { what, dc, secret, of } = cmd;
@@ -942,8 +976,12 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const text = next.filled === next.size ? "encheu!" : `${next.filled > clock.filled ? "avançou" : "voltou"}: ${next.filled} de ${next.size}.`;
       return done({ clocks: state.clocks.map((c) => (c === clock ? next : c)) }, moved ? [entry({ kind: "mesa", who: clock.name, text })] : []);
     }
-    case "relogio.apagar":
-      return done({ clocks: state.clocks.filter((c) => c.id !== cmd.clockId) });
+    case "relogio.apagar": {
+      const at = state.clocks.findIndex((c) => c.id === cmd.clockId);
+      const clock = state.clocks[at];
+      if (!clock) return done({});
+      return done({ clocks: state.clocks.filter((c) => c !== clock), ...keep(`O relógio “${clock.name}” foi apagado.`, { kind: "relogio", at, clock }) });
+    }
 
     case "resumo.salvar":
       if (!state.recap) return fail("O resumo aparece quando a sessão termina.");
@@ -1018,6 +1056,50 @@ function dropFromTurn(turn: Turn | null, gone: Set<string>): Turn | null {
   const { walk, ...rest } = turn;
   return { ...rest, order, at: before % order.length, ...(walk && !gone.has(playing(turn)!) ? { walk } : {}) };
 }
+/* ---------- devolver ---------- */
+
+/** Uma união perde os casos dentro de `Omit`; assim cada um continua com os campos dele. */
+type GoneThing = Gone extends infer G ? (G extends Gone ? Omit<G, "id" | "what"> : never) : never;
+const putAt = <T>(list: T[], at: number, one: T): T[] => [...list.slice(0, at), one, ...list.slice(at)];
+
+/** Só fica na ordem quem ainda está no mapa da mesa. */
+function fightWith(state: RoomState, tokens: Record<string, Token>, turn: Turn | null): Turn | null {
+  return dropFromTurn(turn, new Set(turn?.order.flatMap((e) => (tokens[e.tokenId]?.mapId === state.activeMapId ? [] : e.tokenId))));
+}
+
+/** O que muda no estado, ou por que não dá mais. */
+function giveBack(state: RoomState, was: Gone): Partial<RoomState> | string {
+  if (was.kind === "combate") {
+    if (state.turn) return "Já tem outro combate andando.";
+    const turn = fightWith(state, state.tokens, was.turn);
+    return turn ? { turn } : "Quem estava nesse combate já não está no mapa.";
+  }
+  if (was.kind === "relogio") return state.clocks.length >= CLOCKS_MAX ? `Limite de ${CLOCKS_MAX} relógios por mesa.` : { clocks: putAt(state.clocks, was.at, was.clock) };
+  if (was.kind === "sala") {
+    const map = state.maps[was.mapId];
+    // A sala guarda a posição dos quadrados na folha: noutro tamanho, ela cairia no lugar errado.
+    if (!map || map.w !== was.w || map.h !== was.h) return "O mapa dessa sala mudou. Marque de novo.";
+    return { maps: { ...state.maps, [map.id]: { ...map, rooms: putAt(map.rooms, was.at, was.room) } } };
+  }
+  const back = was.tokens.flatMap((t): Token[] => {
+    const map = state.maps[t.mapId];
+    const sheet = t.charId ? state.sheets[t.charId] : undefined;
+    // Personagem está num lugar só: se já foi posto de novo, vale o de agora.
+    if (!map || (t.charId && (!sheet || tokenOf(state, sheet)))) return [];
+    return [{ ...t, x: Math.min(t.x, map.w - 1), y: Math.min(t.y, map.h - 1), ...(sheet ? { name: sheet.data.name } : {}) }];
+  });
+  if (!back.length) return "Não dá mais para devolver: o mapa ou a ficha mudou.";
+  const tokens = { ...state.tokens, ...Object.fromEntries(back.map((t) => [t.id, t])) };
+  if (back.some((t) => Object.values(tokens).filter((q) => q.mapId === t.mapId).length > TOKENS_MAX)) return TOKENS_FULL;
+  // Nada andou desde então: o combate volta como estava, com a vez de quem saiu.
+  if (JSON.stringify(state.turn) === JSON.stringify(was.after)) return { tokens, turn: fightWith(state, tokens, was.before) };
+  const { turn } = state;
+  if (!turn || !was.after) return { tokens };
+  const late = was.before!.order.filter((e) => tokens[e.tokenId] && !turn.order.some((q) => q.tokenId === e.tokenId));
+  const order = [...turn.order, ...late].sort((a, b) => b.init - a.init);
+  return { tokens, turn: { ...turn, order, at: order.indexOf(turn.order[turn.at]!) } };
+}
+
 /** A peça da vez. */
 const playing = (turn: Turn | null): string | null => turn?.order[turn.at]?.tokenId ?? null;
 /** Monstro caído não joga. Personagem a 0 PV, sim: é na vez dele que rola contra a morte. */

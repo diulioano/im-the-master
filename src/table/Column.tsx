@@ -210,6 +210,8 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
 
 function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "onMake" | "onEdit" | "place">) {
   const { view, online, run } = useTable();
+  /** A ficha que o primeiro clique marcou: apagar não tem volta. */
+  const [armed, setArmed] = useState<string | null>(null);
   const shown = view.sheets.find((s): s is FullSheet => s.full && s.id === open);
   if (shown)
     return (
@@ -232,11 +234,16 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
                     Pôr no mapa
                   </Btn>
                 )}
-                {orphan && (
-                  <Btn small look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: s.id })}>
-                    Recolher ficha
-                  </Btn>
-                )}
+                {orphan &&
+                  (armed === s.id ? (
+                    <Btn small look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: s.id })}>
+                      Apagar mesmo {s.data.name}
+                    </Btn>
+                  ) : (
+                    <button type="button" className="link text-sm" onClick={() => setArmed(s.id)}>
+                      Apagar ficha
+                    </button>
+                  ))}
               </div>
             </SheetCard>
           );

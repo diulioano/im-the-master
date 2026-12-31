@@ -1,8 +1,9 @@
 /** Papéis que aparecem no alto do mapa por um motivo só e somem sozinhos ou num clique. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Swords, X } from "lucide-react";
+import { deathState } from "../../shared/life";
 import { roomsAtDoor, type Room } from "../../shared/map";
-import type { LogView, Signal, TokenView } from "../../shared/view";
+import type { LogView, SheetView, Signal, TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
 import { inDark } from "./hand";
@@ -13,14 +14,15 @@ export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; 
   </button>
 );
 
-function Slip({ seed, ms, onDone, children }: { seed: number; ms?: number; onDone: () => void; children: ReactNode }) {
+/** `called`: o nome na beirada do monte. Com ele, o papel pode esperar embaixo; sem ele, fica sempre à vista. */
+function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: number; called?: string; onDone: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!ms) return;
     const t = setTimeout(onDone, ms);
     return () => clearTimeout(t);
   }, []);
   return (
-    <Paper data-keep seed={seed} className="animate-drop-in pointer-events-auto flex items-center gap-2 px-4 py-2" role="status">
+    <Paper {...(called ? { "data-called": called } : { "data-keep": true })} seed={seed} className="animate-drop-in pointer-events-auto flex items-center gap-2 px-4 py-2" role="status">
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">{children}</div>
       <CloseX onClick={onDone} />
     </Paper>
@@ -48,6 +50,74 @@ export function HpUndo({ lines, onDone }: { lines: LogView[]; onDone: () => void
       <Btn small onClick={() => undoHp(lines.map((l) => l.id))} title="Ctrl+Z">
         Desfazer
       </Btn>
+    </Slip>
+  );
+}
+
+/** "Encerrar" mora embaixo de "Próximo", e o Delete tira a peça sem perguntar. Em vez de travar o mestre, o site devolve. */
+export function GoneUndo({ what, onUndo, onDone }: { what: string; onUndo: () => void; onDone: () => void }) {
+  return (
+    <Slip seed={(what.length % 40) + 5} ms={10_000} onDone={onDone}>
+      <span>{what}</span>
+      <Btn small onClick={onUndo} title="Ctrl+Z">
+        Desfazer
+      </Btn>
+    </Slip>
+  );
+}
+
+const names = new Intl.ListFormat("pt-BR");
+/**
+ * Ficha pronta não põe ninguém no mapa: quem põe é o mestre. Sem este papel, ele não sabia que
+ * alguém esperava, e quem joga achava que já tinha entrado. Peça que já esteve aqui e saiu não chama de novo.
+ */
+export function Arrivals({ off, place }: { off: boolean; place: (list: SheetView[]) => void }) {
+  const { view, gm } = useTable();
+  const { map, tokens, sheets, you, table } = view;
+  const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
+  const spot = (s: SheetView) => `${map?.id} ${s.id}`;
+  const settle = (list: SheetView[]) => setSettled((old) => (list.every((s) => old.has(spot(s))) ? old : new Set([...old, ...list.map(spot)])));
+  const here = (s: SheetView) => tokens.some((t) => t.charId === s.id);
+  useEffect(() => {
+    if (map) settle(sheets.filter(here));
+  }, [map?.id, tokens, sheets]);
+
+  const onTable = gm ? view.maps.some((m) => m.active && m.id === map?.id) : you.role === "jogador";
+  if (off || !map || !onTable) return null;
+  const players = new Set(gm ? table.members.filter((m) => m.role === "jogador").map((m) => m.userId) : [you.userId]);
+  // Quem já tem uma ficha neste mapa não está esperando: a outra é a reserva.
+  const playing = new Set(sheets.filter(here).map((s) => s.ownerId));
+  const out = sheets.filter((s) => players.has(s.ownerId) && !playing.has(s.ownerId) && !settled.has(spot(s)) && !(s.death && deathState(s.death) === "morto"));
+  if (!out.length) return null;
+  const one = out.length === 1;
+  return (
+    <Slip seed={61} called={one ? `${out[0]!.data.name} fora do mapa` : `${out.length} fora do mapa`} onDone={() => settle(out)}>
+      <span>
+        <strong className="text-pen">{names.format(out.map((s) => s.data.name))}</strong> ainda não {one ? "está" : "estão"} neste mapa.{gm ? "" : " Quem põe é o mestre."}
+      </span>
+      {gm && (
+        <Btn small look="main" onClick={() => place(out)}>
+          {one ? "Pôr no mapa" : `Pôr os ${out.length} no mapa`}
+        </Btn>
+      )}
+    </Slip>
+  );
+}
+
+/** Quem acabou de sentar e ainda não tem ficha. No celular o caderno começa fechado, e nada mais dizia por onde começar. */
+export function FirstSheet({ off, onMake }: { off: boolean; onMake: (bring?: boolean) => void }) {
+  const { view } = useTable();
+  const [later, setLater] = useState(false);
+  if (off || later || view.you.role !== "jogador" || view.sheets.some((s) => s.ownerId === view.you.userId)) return null;
+  return (
+    <Slip seed={27} called="Falta o seu personagem" onDone={() => setLater(true)}>
+      <span>Falta o seu personagem.</span>
+      <Btn small look="main" onClick={() => onMake()}>
+        Recortar
+      </Btn>
+      <button type="button" className="link text-sm" onClick={() => onMake(true)}>
+        Já tenho uma ficha
+      </button>
     </Slip>
   );
 }

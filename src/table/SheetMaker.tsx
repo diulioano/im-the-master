@@ -1,5 +1,5 @@
 /** Criar um personagem é recortar um boneco: escolhe pela figura, o site faz as contas. */
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PENCILS, baseFor, derive, draftCharacter, finalAbilities, modOf, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
 import { SUBCLASSES, bumpsOf, expertiseOf, featuresOf, gainsAt, type Feature } from "../../shared/classes";
 import { signed } from "../../shared/dice";
@@ -16,22 +16,29 @@ type Props = { open: boolean; onClose: () => void; sheet?: FullSheet | undefined
 export function SheetMaker({ open, onClose, sheet, startColor = PENCILS[5], bring = false }: Props) {
   const [bringing, setBringing] = useState(bring);
   const [from, setFrom] = useState<Imported | null>(null);
+  const [changed, setChanged] = useState(false);
+  const unsaved = !changed || bringing ? undefined : sheet ? "Se fechar agora, a ficha fica como estava antes." : "Se fechar agora, este personagem se perde.";
   return (
-    <Dialog open={open} onClose={onClose} title={sheet ? `Editar ${sheet.data.name}` : bringing ? "Trazer uma ficha" : from ? "Confira a ficha" : "Recorte seu personagem"} wide seed={47}>
+    <Dialog open={open} onClose={onClose} unsaved={unsaved} title={sheet ? `Editar ${sheet.data.name}` : bringing ? "Trazer uma ficha" : from ? "Confira a ficha" : "Recorte seu personagem"} wide seed={47}>
       {bringing ? (
         <Bring color={startColor} onRead={(r) => (setFrom(r), setBringing(false))} onBack={() => setBringing(false)} />
       ) : (
-        <Maker onClose={onClose} sheet={sheet} from={from} startColor={startColor} onBring={() => setBringing(true)} />
+        <Maker onClose={onClose} sheet={sheet} from={from} startColor={startColor} onBring={() => setBringing(true)} onChanged={setChanged} />
       )}
     </Dialog>
   );
 }
 
-type MakerProps = { onClose: () => void; sheet: FullSheet | undefined; from: Imported | null; startColor: Character["color"]; onBring: () => void };
-function Maker({ onClose, sheet, from, startColor, onBring }: MakerProps) {
+type MakerProps = { onClose: () => void; sheet: FullSheet | undefined; from: Imported | null; startColor: Character["color"]; onBring: () => void; /** Tem trabalho que fechar jogaria fora. */ onChanged: (yes: boolean) => void };
+function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerProps) {
   const { run } = useTable();
   const start = sheet?.data ?? from?.character;
   const [c, setC] = useState<Character>(() => start ?? draftCharacter("", "humano", "guerreiro", startColor));
+  const [first] = useState(c);
+  const changed = from !== null || JSON.stringify(c) !== JSON.stringify(first);
+  // Antes de pintar: num aparelho lento, o toque fora da janela pode vir logo atrás da última letra.
+  useLayoutEffect(() => onChanged(changed), [changed]);
+  const nameField = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -90,7 +97,8 @@ function Maker({ onClose, sheet, from, startColor, onBring }: MakerProps) {
   };
 
   const save = async () => {
-    if (!c.name.trim()) return setError("Dê um nome ao personagem.");
+    // O botão fica longe do nome: o foco leva a pessoa até o que falta.
+    if (!c.name.trim()) return setError("Dê um nome ao personagem."), nameField.current?.focus();
     setBusy(true);
     const subclass = c.subclass?.trim();
     const data: Character = {
@@ -115,200 +123,202 @@ function Maker({ onClose, sheet, from, startColor, onBring }: MakerProps) {
   const trained = SKILL_IDS.filter((s) => c.skills.includes(s) || rules.given.includes(s));
 
   return (
-    <div className="grid gap-x-8 gap-y-6 min-[760px]:grid-cols-[230px_1fr]">
-      {from && <Came from={from} />}
-      <div className="flex flex-col gap-4 min-[760px]:sticky min-[760px]:top-0 min-[760px]:self-start">
-        <div className="relative grid h-64 place-items-center border-[2px] border-dashed border-pen-soft bg-paper-2">
-          <span key={`${c.race}${c.cls}`} className="animate-drop-in">
-            <Cutout of={{ ...c, name: c.name || "?" }} h={230} maxW={205} label={`${race.name}, ${cls.name}`} />
-          </span>
-        </div>
-        <Field label="Nome" autoFocus={!sheet && !from} maxLength={40} value={c.name} onChange={(e) => (set({ name: e.target.value }), setError(null))} error={error} autoComplete="off" />
-        <fieldset>
-          <legend className="label mb-1">Lápis</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {PENCILS.map((p, i) => (
-              <button key={p} type="button" aria-label={COLOR_NAME[i]} aria-pressed={c.color === p} onClick={() => set({ color: p })} className={`size-8 rounded-full border-[1.8px] border-pen ${c.color === p ? "outline-[3px] outline-offset-2 outline-pen" : ""}`} style={{ background: `repeating-linear-gradient(128deg, ${p} 0 4px, color-mix(in oklab, ${p} 74%, white) 4px 6px)` }} />
-            ))}
+    <>
+      <div className="grid gap-x-8 gap-y-6 min-[760px]:grid-cols-[230px_1fr]">
+        {from && <Came from={from} />}
+        <div className="flex flex-col gap-4 min-[760px]:sticky min-[760px]:top-0 min-[760px]:self-start">
+          <div className="relative grid h-64 place-items-center border-[2px] border-dashed border-pen-soft bg-paper-2">
+            <span key={`${c.race}${c.cls}`} className="animate-drop-in">
+              <Cutout of={{ ...c, name: c.name || "?" }} h={230} maxW={205} label={`${race.name}, ${cls.name}`} />
+            </span>
           </div>
-        </fieldset>
-        <p className="border-y-[1.6px] border-pen py-1.5 text-center">
-          <strong>{hp < d.maxHp && from ? `${hp} de ${d.maxHp}` : d.maxHp}</strong> PV · CA <strong>{d.ac}</strong> · iniciativa <strong>{signed(d.initiative)}</strong>
-        </p>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-6">
-        {!start && (
-          <p>
-            Já tem uma ficha pronta?{" "}
-            <button type="button" className="link" onClick={onBring}>
-              Trazer de um PDF, do Foundry ou de um texto
-            </button>
-          </p>
-        )}
-        <Picks legend="Raça" ids={RACE_IDS} current={c.race} onPick={pickRace} name={(id) => raceOf(id).name} art={(id) => ({ name: c.name || "?", race: id, cls: c.cls, level: 1, color: c.color })} />
-        <Picks legend="Classe" ids={CLASS_IDS} current={c.cls} onPick={pickClass} name={(id) => classOf(id).name} art={(id) => ({ name: c.name || "?", race: c.race, cls: id, level: 1, color: c.color })} />
-
-        <div className="flex flex-col gap-2">
-          <fieldset className="flex items-center gap-3">
-            <legend className="sr-only">Nível</legend>
-            <span className="label">Nível</span>
-            <Stepper value={c.level} min={1} max={20} label="nível" onChange={pickLevel} />
+          <Field ref={nameField} label="Nome" autoFocus={!sheet && !from} maxLength={40} value={c.name} onChange={(e) => (set({ name: e.target.value }), setError(null))} error={error} autoComplete="off" />
+          <fieldset>
+            <legend className="label mb-1">Lápis</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {PENCILS.map((p, i) => (
+                <button key={p} type="button" aria-label={COLOR_NAME[i]} aria-pressed={c.color === p} onClick={() => set({ color: p })} className={`size-8 rounded-full border-[1.8px] border-pen ${c.color === p ? "outline-[3px] outline-offset-2 outline-pen" : ""}`} style={{ background: `repeating-linear-gradient(128deg, ${p} 0 4px, color-mix(in oklab, ${p} 74%, white) 4px 6px)` }} />
+              ))}
+            </div>
           </fieldset>
-          {points > 0 && (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span>
-                <span className="marked px-1 font-semibold">{points === 1 ? "Falta 1 ponto" : `Faltam ${points} pontos`}</span> de atributo que vieram com os níveis.
-              </span>
-              <Btn small onClick={() => set({ base: spendPoints(c, points) })}>
-                Somar por mim
-              </Btn>
+          <p className="border-y-[1.6px] border-pen py-1.5 text-center">
+            <strong>{hp < d.maxHp && from ? `${hp} de ${d.maxHp}` : d.maxHp}</strong> PV · CA <strong>{d.ac}</strong> · iniciativa <strong>{signed(d.initiative)}</strong>
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          {!start && (
+            <p>
+              Já tem uma ficha pronta?{" "}
+              <button type="button" className="link" onClick={onBring}>
+                Trazer de um PDF, do Foundry ou de um texto
+              </button>
             </p>
           )}
-          {gains.length > 0 ? (
-            <section aria-label="O que chega agora">
-              <h3 className="mt-1 text-xl text-pen">{c.level - sheet!.data.level === 1 ? `Chega no nível ${c.level}` : `Chega do nível ${sheet!.data.level + 1} ao ${c.level}`}</h3>
-              <Gains list={gains} />
-            </section>
-          ) : (
-            <details>
-              <summary className="link w-fit">O que um {cls.name.toLowerCase()} de nível {c.level} sabe fazer</summary>
-              <Gains list={featuresOf(c)} />
-            </details>
-          )}
-        </div>
+          <Picks legend="Raça" ids={RACE_IDS} current={c.race} onPick={pickRace} name={(id) => raceOf(id).name} art={(id) => ({ name: c.name || "?", race: id, cls: c.cls, level: 1, color: c.color })} />
+          <Picks legend="Classe" ids={CLASS_IDS} current={c.cls} onPick={pickClass} name={(id) => classOf(id).name} art={(id) => ({ name: c.name || "?", race: c.race, cls: id, level: 1, color: c.color })} />
 
-        <details open={start !== undefined} className="border-t-[1.6px] border-dashed border-pen-soft pt-3">
-          <summary className="link w-fit">Ajustar atributos, perícias e equipamento</summary>
-          <div className="mt-4 flex flex-col gap-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {c.level >= sub.level && <Field label={sub.kind} maxLength={40} placeholder={sub.name} value={c.subclass ?? ""} onChange={(e) => set({ subclass: e.target.value || undefined })} hint={c.subclass && plain(c.subclass) !== plain(sub.name) ? "O site guarda o nome. O que ela dá, anote na ficha." : `Em branco, é ${sub.name}, com as regras prontas.`} autoComplete="off" />}
-              <Field label="Antecedente" maxLength={40} placeholder="Acólito, forasteiro, marinheiro…" value={c.background ?? ""} onChange={(e) => set({ background: e.target.value || undefined })} hint="Dá duas das perícias de baixo." autoComplete="off" />
-            </div>
-            <fieldset>
-              <legend className="label mb-1">Atributos antes do bônus de raça</legend>
-              <p className="mb-2 text-sm text-graphite">
-                O conjunto padrão é 15, 14, 13, 12, 10 e 8.
-                {bumpsOf(c) > 0 && ` Até o nível ${c.level}, um ${cls.name.toLowerCase()} soma mais ${bumpsOf(c) * 2} pontos.`}
+          <div className="flex flex-col gap-2">
+            <fieldset className="flex items-center gap-3">
+              <legend className="sr-only">Nível</legend>
+              <span className="label">Nível</span>
+              <Stepper value={c.level} min={1} max={20} label="nível" onChange={pickLevel} />
+            </fieldset>
+            {points > 0 && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span>
+                  <span className="marked px-1 font-semibold">{points === 1 ? "Falta 1 ponto" : `Faltam ${points} pontos`}</span> de atributo que vieram com os níveis.
+                </span>
+                <Btn small onClick={() => set({ base: spendPoints(c, points) })}>
+                  Somar por mim
+                </Btn>
               </p>
-              <div className="grid gap-x-6 gap-y-1.5 min-[470px]:grid-cols-2 sm:grid-cols-3">
-                {ABILITIES.map((a) => {
-                  const total = finalAbilities(c)[a];
-                  return (
-                    <div key={a} className="flex items-center justify-between gap-2">
-                      <span className="text-sm leading-tight">
-                        {ABILITY_NAME[a]}
-                        <span className="block text-graphite">
-                          fica {total} ({signed(modOf(total))})
-                        </span>
-                      </span>
-                      <Stepper value={c.base[a]} min={1} max={30} label={ABILITY_NAME[a]} onChange={(v) => set({ base: { ...c.base, [a]: v } })} />
-                    </div>
-                  );
-                })}
+            )}
+            {gains.length > 0 ? (
+              <section aria-label="O que chega agora">
+                <h3 className="mt-1 text-xl text-pen">{c.level - sheet!.data.level === 1 ? `Chega no nível ${c.level}` : `Chega do nível ${sheet!.data.level + 1} ao ${c.level}`}</h3>
+                <Gains list={gains} />
+              </section>
+            ) : (
+              <details>
+                <summary className="link w-fit">O que um {cls.name.toLowerCase()} de nível {c.level} sabe fazer</summary>
+                <Gains list={featuresOf(c)} />
+              </details>
+            )}
+          </div>
+
+          <details open={start !== undefined} className="border-t-[1.6px] border-dashed border-pen-soft pt-3">
+            <summary className="link w-fit">Ajustar atributos, perícias e equipamento</summary>
+            <div className="mt-4 flex flex-col gap-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {c.level >= sub.level && <Field label={sub.kind} maxLength={40} placeholder={sub.name} value={c.subclass ?? ""} onChange={(e) => set({ subclass: e.target.value || undefined })} hint={c.subclass && plain(c.subclass) !== plain(sub.name) ? "O site guarda o nome. O que ela dá, anote na ficha." : `Em branco, é ${sub.name}, com as regras prontas.`} autoComplete="off" />}
+                <Field label="Antecedente" maxLength={40} placeholder="Acólito, forasteiro, marinheiro…" value={c.background ?? ""} onChange={(e) => set({ background: e.target.value || undefined })} hint="Dá duas das perícias de baixo." autoComplete="off" />
               </div>
-              {race.freeBonus && (
-                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  +1 em {race.freeBonus} atributos:
-                  {ABILITIES.filter((a) => !race.bonus[a]).map((a) => (
-                    <Btn key={a} small aria-pressed={c.freeBonus.includes(a)} onClick={() => toggleFree(a)}>
-                      {ABILITY_NAME[a]}
-                    </Btn>
-                  ))}
-                </p>
-              )}
-            </fieldset>
-            <fieldset>
-              <legend className="label mb-1.5">Perícias</legend>
-              <p className="mb-2 text-sm text-graphite" role="status">
-                {left.own > 0 ? `Faltam ${left.own} da classe. ` : ""}
-                {left.free > 0 ? `Faltam ${left.free} de qualquer lista.` : left.free < 0 ? `${-left.free} além da conta. Vale se veio de um talento ou do mestre.` : left.own ? "" : "Tudo escolhido."}
-              </p>
-              <p className="mb-1 text-sm">
-                {rules.count} da lista de {cls.name.toLowerCase()}
-              </p>
-              <div className="flex flex-wrap gap-1.5">{rules.own.map(skillBtn)}</div>
-              {rules.own.length + rules.given.length < SKILL_IDS.length && (
-                <>
-                  <p className="mt-3 mb-1 text-sm">{rules.free} de qualquer lista: do antecedente{rules.free > 2 ? ", da raça ou da classe" : ""}</p>
-                  <div className="flex flex-wrap gap-1.5">{SKILL_IDS.filter((s) => !rules.own.includes(s) && !rules.given.includes(s)).map(skillBtn)}</div>
-                </>
-              )}
-              {rules.given.length > 0 && (
-                <p className="mt-2 text-sm text-graphite">
-                  {race.name} já vem com {rules.given.map((s) => SKILLS[s].name).join(" e ")}.
-                </p>
-              )}
-            </fieldset>
-            {(doubles > 0 || Boolean(c.expertise?.length)) && (
               <fieldset>
-                <legend className="label mb-1.5">
-                  Proficiência em dobro ({c.expertise?.length ?? 0} de {doubles})
-                </legend>
+                <legend className="label mb-1">Atributos antes do bônus de raça</legend>
+                <p className="mb-2 text-sm text-graphite">
+                  O conjunto padrão é 15, 14, 13, 12, 10 e 8.
+                  {bumpsOf(c) > 0 && ` Até o nível ${c.level}, um ${cls.name.toLowerCase()} soma mais ${bumpsOf(c) * 2} pontos.`}
+                </p>
+                <div className="grid gap-x-6 gap-y-1.5 min-[470px]:grid-cols-2 sm:grid-cols-3">
+                  {ABILITIES.map((a) => {
+                    const total = finalAbilities(c)[a];
+                    return (
+                      <div key={a} className="flex items-center justify-between gap-2">
+                        <span className="text-sm leading-tight">
+                          {ABILITY_NAME[a]}
+                          <span className="block text-graphite">
+                            fica {total} ({signed(modOf(total))})
+                          </span>
+                        </span>
+                        <Stepper value={c.base[a]} min={1} max={30} label={ABILITY_NAME[a]} onChange={(v) => set({ base: { ...c.base, [a]: v } })} />
+                      </div>
+                    );
+                  })}
+                </div>
+                {race.freeBonus && (
+                  <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    +1 em {race.freeBonus} atributos:
+                    {ABILITIES.filter((a) => !race.bonus[a]).map((a) => (
+                      <Btn key={a} small aria-pressed={c.freeBonus.includes(a)} onClick={() => toggleFree(a)}>
+                        {ABILITY_NAME[a]}
+                      </Btn>
+                    ))}
+                  </p>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend className="label mb-1.5">Perícias</legend>
+                <p className="mb-2 text-sm text-graphite" role="status">
+                  {left.own > 0 ? `Faltam ${left.own} da classe. ` : ""}
+                  {left.free > 0 ? `Faltam ${left.free} de qualquer lista.` : left.free < 0 ? `${-left.free} além da conta. Vale se veio de um talento ou do mestre.` : left.own ? "" : "Tudo escolhido."}
+                </p>
+                <p className="mb-1 text-sm">
+                  {rules.count} da lista de {cls.name.toLowerCase()}
+                </p>
+                <div className="flex flex-wrap gap-1.5">{rules.own.map(skillBtn)}</div>
+                {rules.own.length + rules.given.length < SKILL_IDS.length && (
+                  <>
+                    <p className="mt-3 mb-1 text-sm">{rules.free} de qualquer lista: do antecedente{rules.free > 2 ? ", da raça ou da classe" : ""}</p>
+                    <div className="flex flex-wrap gap-1.5">{SKILL_IDS.filter((s) => !rules.own.includes(s) && !rules.given.includes(s)).map(skillBtn)}</div>
+                  </>
+                )}
+                {rules.given.length > 0 && (
+                  <p className="mt-2 text-sm text-graphite">
+                    {race.name} já vem com {rules.given.map((s) => SKILLS[s].name).join(" e ")}.
+                  </p>
+                )}
+              </fieldset>
+              {(doubles > 0 || Boolean(c.expertise?.length)) && (
+                <fieldset>
+                  <legend className="label mb-1.5">
+                    Proficiência em dobro ({c.expertise?.length ?? 0} de {doubles})
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {trained.map((s) => (
+                      <Btn key={s} small aria-pressed={c.expertise?.includes(s) ?? false} onClick={() => toggleExpert(s)}>
+                        {SKILLS[s].name}
+                      </Btn>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <fieldset>
+                <legend className="label mb-1.5">Armadura e armas</legend>
+                <div className="mb-3 flex flex-wrap items-center gap-4">
+                  <select aria-label="Armadura" className="field field-sm w-auto" value={c.armor} onChange={(e) => set({ armor: e.target.value as Character["armor"] })}>
+                    {ARMOR_IDS.map((a) => (
+                      <option key={a} value={a}>
+                        {armorOf(a).name}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input type="checkbox" className="size-5 accent-pen" checked={c.shield} onChange={(e) => set({ shield: e.target.checked })} /> Escudo
+                  </label>
+                </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {trained.map((s) => (
-                    <Btn key={s} small aria-pressed={c.expertise?.includes(s) ?? false} onClick={() => toggleExpert(s)}>
-                      {SKILLS[s].name}
+                  {WEAPON_IDS.map((w) => (
+                    <Btn key={w} small aria-pressed={c.weapons.includes(w)} disabled={!c.weapons.includes(w) && c.weapons.length >= 6} onClick={() => set({ weapons: c.weapons.includes(w) ? c.weapons.filter((x) => x !== w) : [...c.weapons, w] })}>
+                      {weaponOf(w).name}
                     </Btn>
                   ))}
                 </div>
               </fieldset>
-            )}
-            <fieldset>
-              <legend className="label mb-1.5">Armadura e armas</legend>
-              <div className="mb-3 flex flex-wrap items-center gap-4">
-                <select aria-label="Armadura" className="field field-sm w-auto" value={c.armor} onChange={(e) => set({ armor: e.target.value as Character["armor"] })}>
-                  {ARMOR_IDS.map((a) => (
-                    <option key={a} value={a}>
-                      {armorOf(a).name}
-                    </option>
-                  ))}
-                </select>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" className="size-5 accent-pen" checked={c.shield} onChange={(e) => set({ shield: e.target.checked })} /> Escudo
-                </label>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {WEAPON_IDS.map((w) => (
-                  <Btn key={w} small aria-pressed={c.weapons.includes(w)} disabled={!c.weapons.includes(w) && c.weapons.length >= 6} onClick={() => set({ weapons: c.weapons.includes(w) ? c.weapons.filter((x) => x !== w) : [...c.weapons, w] })}>
-                    {weaponOf(w).name}
-                  </Btn>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend className="label mb-1.5">Acertar à mão</legend>
-              <p className="mb-2 text-sm text-graphite">Para PV rolados e item mágico. Em branco, vale a conta do site.</p>
-              <div className="grid max-w-sm grid-cols-2 gap-4">
-                <Fixed label="PV máximo" value={c.fixed?.maxHp} site={site.maxHp} max={999} onChange={(maxHp) => fix({ maxHp })} />
-                <Fixed label="CA" value={c.fixed?.ac} site={site.ac} max={40} onChange={(ac) => fix({ ac })} />
-              </div>
-            </fieldset>
-          </div>
-        </details>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <Btn look="main" className="text-lg" disabled={busy} onClick={() => void save()}>
-            {sheet ? "Salvar" : "Recortar e entrar no jogo"}
-          </Btn>
-          {from && (
-            <button type="button" className="link" onClick={onBring}>
-              Trazer outra
-            </button>
-          )}
-          {sheet &&
-            (armed ? (
-              <Btn look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: sheet.id }).then((ok) => ok && onClose())}>
-                Apagar mesmo {sheet.data.name}
-              </Btn>
-            ) : (
-              <button type="button" className="link" onClick={() => setArmed(true)}>
-                Apagar ficha
-              </button>
-            ))}
+              <fieldset>
+                <legend className="label mb-1.5">Acertar à mão</legend>
+                <p className="mb-2 text-sm text-graphite">Para PV rolados e item mágico. Em branco, vale a conta do site.</p>
+                <div className="grid max-w-sm grid-cols-2 gap-4">
+                  <Fixed label="PV máximo" value={c.fixed?.maxHp} site={site.maxHp} max={999} onChange={(maxHp) => fix({ maxHp })} />
+                  <Fixed label="CA" value={c.fixed?.ac} site={site.ac} max={40} onChange={(ac) => fix({ ac })} />
+                </div>
+              </fieldset>
+            </div>
+          </details>
         </div>
       </div>
-    </div>
+      {/* Preso embaixo: a ficha é comprida, e no celular o botão ficava várias telas abaixo. */}
+      <div data-foot className="sticky bottom-0 z-10 -mx-5 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-[1.6px] border-pen-soft bg-paper px-5 pt-3 pb-4">
+        <Btn look="main" className="text-lg" disabled={busy} onClick={() => void save()}>
+          {sheet ? "Salvar" : "Recortar e entrar no jogo"}
+        </Btn>
+        {from && (
+          <button type="button" className="link" onClick={onBring}>
+            Trazer outra
+          </button>
+        )}
+        {sheet &&
+          (armed ? (
+            <Btn look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: sheet.id }).then((ok) => ok && onClose())}>
+              Apagar mesmo {sheet.data.name}
+            </Btn>
+          ) : (
+            <button type="button" className="link" onClick={() => setArmed(true)}>
+              Apagar ficha
+            </button>
+          ))}
+      </div>
+    </>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { EmailSchema } from "../../shared/auth";
 import { api } from "../net/api";
 import { Btn, Dialog, Field } from "../ui/kit";
+import { byFinger } from "../ui/touch";
 
 export function InviteNote({ tableId, onClose }: { tableId: string; onClose: () => void }) {
   const [code, setCode] = useState<string | null>(null);
@@ -26,6 +27,10 @@ export function InviteNote({ tableId, onClose }: { tableId: string; onClose: () 
   };
   useEffect(() => void ask({}, ""), [tableId]);
 
+  /** No celular o convite sai direto para a conversa do grupo. */
+  const shares = byFinger() && "share" in navigator;
+  // Quem desiste de mandar fecha a lista de conversas, e isso chega como erro: não há o que dizer.
+  const share = () => void navigator.share({ text: "Tem lugar para você na minha mesa de D&D:", url: link }).catch(() => undefined);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -49,10 +54,15 @@ export function InviteNote({ tableId, onClose }: { tableId: string; onClose: () 
           </label>
           <div className="flex gap-2">
             <input id="convite" readOnly className="field min-w-0 flex-1" value={link || "Preparando…"} onFocus={(e) => e.target.select()} />
-            <Btn look="main" disabled={!link} onClick={() => void copy()}>
+            <Btn look={shares ? "plain" : "main"} disabled={!link} onClick={() => void copy()}>
               Copiar
             </Btn>
           </div>
+          {shares && (
+            <Btn look="main" className="mt-3 w-full" disabled={!link} onClick={share}>
+              Mandar para o grupo
+            </Btn>
+          )}
           <p className="mt-1.5 text-sm text-graphite">
             Vale 30 dias.{" "}
             <button type="button" className="link" disabled={busy} onClick={() => void ask({ renew: true }, "Link trocado. O antigo não funciona mais.")}>
