@@ -33,12 +33,13 @@ import { Find } from "./Find";
 import { NextUp, TurnCard } from "./TurnCard";
 import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
-import { Arrivals, DoorOffer, FarSignal, FirstSheet, GoneUndo, HpUndo, LeftOut } from "./Notices";
+import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
+import { SpellPicker } from "./Spells";
 import { HandsUp, LooseStickers, useStickers } from "./Stickers";
 import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
@@ -107,6 +108,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [tab, setTab] = useState<Tab>("um");
   const [reading, setReading] = useState<string | null>(null);
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
+  /** Ficha com a escolha de magias aberta, vinda do aviso. */
+  const [picking, setPicking] = useState<string | null>(null);
+  const scribe = view.sheets.find((s): s is FullSheet => s.full && s.id === picking);
   const [maker, setMaker] = useState<{ sheet?: FullSheet; bring?: boolean } | null>(null);
   const [inviting, setInviting] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -1018,6 +1022,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 )}
                 {!aiming && <LeftOut />}
                 <FirstSheet off={column} onMake={make} />
+                <FirstSpells onPick={setPicking} />
                 <Arrivals off={hidden || peek || aiming !== null} place={(list) => void place(list)} />
                 <HandsUp />
                 {!aiming && <LastTime />}
@@ -1081,6 +1086,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <YourTurn on={myTurn} />
 
         {hidden && word && <div className="pointer-events-none absolute inset-x-0 top-24 z-40 flex justify-center px-4">{word}</div>}
+        {scribe && <SpellPicker sheet={scribe} onClose={() => setPicking(null)} />}
         <SheetMaker key={maker?.sheet?.id ?? (maker ? "nova" : "nada")} open={maker !== null} onClose={() => setMaker(null)} sheet={maker?.sheet} bring={maker?.bring} startColor={PENCILS.find((p) => !used.has(p)) ?? PENCILS[5]} />
         <GuideNote open={guide} onClose={() => setGuide(false)} start={master ? "mestre" : "jogador"} />
         {inviting && invite?.(() => setInviting(false))}
