@@ -48,6 +48,14 @@ const BATCHES = [
     "giant-fire-beetle", "giant-wasp", "scorpion", "spider", "giant-wolf-spider", "swarm-of-beetles", "swarm-of-centipedes",
     "swarm-of-poisonous-snakes", "swarm-of-quippers", "swarm-of-ravens", "swarm-of-spiders", "swarm-of-wasps", "vampire-bat",
   ],
+  [
+    "acolyte", "archmage", "bandit-captain", "berserker", "commoner", "cult-fanatic", "deep-gnome-svirfneblin", "drow", "druid", "duergar",
+    "gladiator", "grimlock", "guard", "half-red-dragon-veteran", "merfolk", "noble", "priest", "sahuagin", "scout", "spy", "thug", "tribal-warrior",
+    "veteran", "werebear-human", "wereboar-human", "wererat-human", "weretiger-human", "werewolf-human", "werebear-bear", "wereboar-boar",
+    "wererat-rat", "weretiger-tiger", "werewolf-wolf", "werebear-hybrid", "wereboar-hybrid", "wererat-hybrid", "weretiger-hybrid", "ghast",
+    "minotaur-skeleton", "mummy-lord", "ogre-zombie", "vampire-mist", "warhorse-skeleton", "will-o-wisp", "oni", "storm-giant", "blink-dog", "dryad",
+    "satyr", "sprite", "green-hag", "sea-hag",
+  ],
 ];
 
 const SIZE = { Miúdo: 1, Pequeno: 1, Média: 1, Grande: 2, Enorme: 3, Imenso: 4 };
