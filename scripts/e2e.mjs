@@ -1,8 +1,8 @@
 /**
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
- * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, reforço no
- * combate, a vez de quem joga, gastos e descanso, resumo, cair e voltar.
+ * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -239,6 +239,24 @@ await g.send({ t: "relogio.editar", clockId: g.view.clocks[0].id, filled: 3 });
 await settle();
 assert.deepEqual(p.view.clocks.map((c) => [c.name, c.filled]), [["O gelo está cedendo", 3]]);
 console.log("ok  relógio de perigo");
+
+const secret = g.view.clocks[1];
+const calm = p.frames.length;
+await g.send({ t: "relogio.apagar", clockId: secret.id });
+await settle();
+assert.match(g.view.gone.at(-1).what, /Reforço dos goblins/);
+assert.equal(p.frames.length, calm, "apagar o relógio secreto não manda nada ao jogador");
+await g.send({ t: "devolver", id: g.view.gone.at(-1).id });
+await settle();
+assert.deepEqual(g.view.clocks[1], secret);
+assert.equal(p.frames.length, calm, "nem devolver");
+await g.send({ t: "peca.tirar", tokenIds: [foe.id] });
+const taken = g.view.gone.at(-1).id;
+assert.equal((await p.send({ t: "devolver", id: taken })).t, "erro", "quem devolve é o mestre");
+assert.deepEqual(p.view.gone, []);
+await g.send({ t: "devolver", id: taken });
+assert.ok(g.view.tokens.some((x) => x.id === foe.id), "a peça volta com o mesmo identificador");
+console.log("ok  devolver o que saiu da mesa");
 
 await g.send({ t: "iniciativa.rolar", tokenIds: [me.id, foe.id] });
 await g.send({ t: "iniciativa.proximo" });

@@ -76,6 +76,8 @@ export type View = {
   clocks: Clock[];
   /** Só o mestre: o resumo que abre a próxima sessão. */
   recap: Recap | null;
+  /** Só o mestre: o que ele tirou da mesa e ainda pode devolver. */
+  gone: { id: string; what: string }[];
 };
 
 export type ViewOptions = {
@@ -195,6 +197,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     hands: [...state.hands],
     clocks: state.clocks.filter((c) => gm || !c.hidden).map((c) => ({ id: c.id, name: c.name, size: c.size, filled: c.filled, hidden: c.hidden })),
     recap: gm && state.recap ? { session: state.recap.session, text: state.recap.text } : null,
+    gone: gm ? state.gone.map((g) => ({ id: g.id, what: g.what })) : [],
   };
 }
 

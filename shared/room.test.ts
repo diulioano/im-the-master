@@ -444,6 +444,83 @@ describe("olha aqui", () => {
   });
 });
 
+describe("o mestre devolve o que tirou", () => {
+  const last = (s: RoomState) => s.gone.at(-1)!;
+  const giveBack = (s: RoomState) => run(s, GM, { t: "devolver", id: last(s).id });
+  const fight = () => {
+    const open = run(base, GM, { t: "nevoa", mapId: map().id, cells: map().rooms.flatMap((r) => r.cells), revealed: true }).state;
+    return run(open, GM, { t: "iniciativa.rolar", tokenIds: [pcOf(LIA).id, pcOf(TEO).id, foe("Goblin").id, foe("Lobo").id] }).state;
+  };
+
+  it("a peça volta como estava, com PV, condições e a vez dela", () => {
+    let s = fight();
+    while (viewFor(s, GM)!.turn!.current !== foe("Goblin").id) s = run(s, GM, { t: "iniciativa.proximo" }).state;
+    s = run(s, GM, { t: "pv", tokenIds: [foe("Goblin").id], delta: -3 }).state;
+    s = run(s, GM, { t: "peca.editar", tokenId: foe("Goblin").id, conditions: ["caido"] }).state;
+    const out = run(s, GM, { t: "peca.tirar", tokenIds: [foe("Goblin").id, foe("Lobo").id] });
+    expect(last(out.state).what).toBe("2 peças saíram do mapa.");
+    expect(out.state.turn!.order).toHaveLength(2);
+    const back = giveBack(out.state);
+    expect(back.state).toEqual({ ...s, tokens: expect.anything(), gone: [] });
+    expect(back.state.tokens).toEqual(s.tokens);
+    expect([...out.log, ...back.log]).toEqual([]);
+  });
+  it("se o combate andou, ela volta para o lugar da iniciativa sem mexer na vez", () => {
+    const s = fight();
+    const goblin = s.turn!.order.find((e) => e.tokenId === foe("Goblin").id)!;
+    const out = run(run(s, GM, { t: "peca.tirar", tokenIds: [goblin.tokenId] }).state, GM, { t: "iniciativa.proximo" }).state;
+    const back = giveBack(out).state;
+    expect(back.turn!.order).toContainEqual(goblin);
+    expect(back.turn!.round).toBe(out.turn!.round);
+    expect(viewFor(back, GM)!.turn!.current).toBe(viewFor(out, GM)!.turn!.current);
+  });
+  it("tirar todos encerra o combate, e devolver reabre", () => {
+    const s = fight();
+    const out = run(s, GM, { t: "peca.tirar", tokenIds: s.turn!.order.map((e) => e.tokenId) }).state;
+    expect(out.turn).toBeNull();
+    expect(giveBack(out).state.turn).toEqual(s.turn);
+  });
+  it("personagem já posto de novo não vira dois", () => {
+    const out = run(base, GM, { t: "peca.tirar", tokenIds: [pcOf(LIA).id] }).state;
+    const again = run(out, GM, { t: "peca.por", mapId: map().id, x: 5, y: 8, what: { kind: "personagem", charId: sheetOf(LIA).id } }).state;
+    expect(refuse(again, GM, { t: "devolver", id: last(again).id })).toMatch(/mudou/);
+  });
+  it("combate encerrado por engano volta na mesma rodada; com outro andando, não", () => {
+    const s = run(fight(), GM, { t: "iniciativa.proximo" }).state;
+    const out = run(s, GM, { t: "iniciativa.encerrar" }).state;
+    expect(last(out).what).toBe("O combate terminou na rodada 1.");
+    expect(giveBack(out).state.turn).toEqual(s.turn);
+    const other = run(out, GM, { t: "iniciativa.rolar", tokenIds: [pcOf(LIA).id] }).state;
+    expect(refuse(other, GM, { t: "devolver", id: last(other).id })).toMatch(/outro combate/);
+    const away = run(out, GM, { t: "mapa.criar", name: "Outro", w: 8, h: 8, fill: "p" }).state;
+    const moved = run(away, GM, { t: "mapa.abrir", mapId: Object.keys(away.maps).find((id) => id !== map().id)! }).state;
+    expect(refuse(moved, GM, { t: "devolver", id: last(moved).id })).toMatch(/não está no mapa/);
+  });
+  it("sala e relógio voltam para o mesmo lugar da lista", () => {
+    let s = run(base, GM, { t: "relogio.criar", name: "Gelo", size: 6 }).state;
+    s = run(s, GM, { t: "relogio.criar", name: "Reforços", size: 4 }).state;
+    const noRoom = run(s, GM, { t: "sala.apagar", mapId: map().id, roomId: map().rooms[1]!.id }).state;
+    expect(giveBack(noRoom).state.maps).toEqual(s.maps);
+    expect(giveBack(run(s, GM, { t: "relogio.apagar", clockId: s.clocks[0]!.id }).state).state.clocks).toEqual(s.clocks);
+    const cut = run(noRoom, GM, { t: "mapa.editar", mapId: map().id, w: 20 }).state;
+    expect(refuse(cut, GM, { t: "devolver", id: last(cut).id })).toMatch(/Marque de novo/);
+  });
+  it("volta uma vez só, e quem joga nem fica sabendo que existe", () => {
+    const out = run(base, GM, { t: "peca.tirar", tokenIds: [foe("Ogro").id] }).state;
+    const { id } = last(out);
+    expect(viewFor(out, GM)!.gone).toEqual([{ id, what: "Ogro saiu do mapa." }]);
+    expect(viewFor(out, LIA)!.gone).toEqual([]);
+    expect(viewFor(out, GM, { asPlayer: true })!.gone).toEqual([]);
+    expect(patchBetween(viewFor(base, LIA)!, viewFor(out, LIA)!)).toBeNull();
+    expect(patchBetween(viewFor(out, LIA)!, viewFor(giveBack(out).state, LIA)!)).toBeNull();
+    expect(refuse(giveBack(out).state, GM, { t: "devolver", id })).toMatch(/já voltou/);
+  });
+  it("mesa gravada antes disto abre com a lista vazia", () => {
+    const rows = changedRows(null, base).put.filter((r) => r.id !== "gone");
+    expect(hydrate(rows)).toEqual(base);
+  });
+});
+
 describe("permissões", () => {
   const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
   const samples = (): Command[] => {
@@ -453,7 +530,7 @@ describe("permissões", () => {
       { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
-      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] },
+      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
       { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "efeito", name: "Escudo", kind: "escudo", form: "aura" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },
@@ -520,6 +597,8 @@ describe("transmissão e gravação", () => {
       [LIA, { t: "peca.mover", tokenId: pcOf(LIA).id, x: 9, y: 9 }],
       [GM, { t: "iniciativa.anterior" }],
       [GM, { t: "peca.tirar", tokenIds: [foes[0]!] }],
+      [GM, { t: "relogio.criar", name: "Reforços", size: 4 }],
+      [GM, { t: "sala.apagar", mapId: m.id, roomId: m.rooms[4]!.id }],
       [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
       [GM, { t: "mapa.criar", name: "Outro", w: 8, h: 8, fill: "p" }],
