@@ -7,6 +7,7 @@ import { Undo2 } from "lucide-react";
 import { deathState } from "../../shared/life";
 import { METERS_PER_TILE, formatMeters } from "../../shared/map";
 import { metersApart } from "../../shared/aim";
+import { magicOf } from "../../shared/classes";
 import { signed } from "../../shared/dice";
 import { CONDITION_RULES } from "../../shared/rules";
 import type { ConditionId } from "../../shared/srd";
@@ -123,16 +124,19 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
 
 /** Com o que atacar, a um clique. O alvo guardado aparece antes: rola nele, sem perguntar. */
 function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: boolean }) {
-  const { view, attack, preview, targetOf, dropTarget } = useTable();
+  const { view, attack, preview, targetOf, dropTarget, toSpells } = useTable();
   const [open, setOpen] = useState<ConditionId | null>(null);
-  const rows = useMemo(() => rowsOf(view, token), [view.sheets, token.id, token.monster]);
+  const sheet = view.sheets.find((s) => s.id === token.charId);
+  const casts = sheet?.full && (magicOf(sheet.data) !== null || (sheet.data.spells?.length ?? 0) > 0);
+  // O ataque de magia sem nome não rola dano nem gasta espaço: aqui, quem conjura vai à lista das suas magias.
+  const rows = useMemo(() => rowsOf(view, token).filter((k) => !casts || k.name !== "Magia"), [view.sheets, token.id, token.monster, casts]);
   const to = targetOf(token.id);
   const told = open && token.conditions.includes(open) ? open : null;
   return (
     <>
     <div data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? `no-bar overflow-x-auto ${low ? "" : "-mx-2.5 pl-2.5"}` : "flex-wrap"}`} role="group" aria-label="Atacar">
       <ConditionTags list={token.conditions} open={told} setOpen={setOpen} />
-      {!rows.length && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
+      {!rows.length && !casts && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (
         <span className="flex shrink-0 items-center text-sm whitespace-nowrap">
           em <strong className="marked mx-1 max-w-[120px] truncate px-1 text-pen">{to.name}</strong> {formatMeters(metersApart(token, to))}
@@ -146,6 +150,11 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
           </Btn>
         </span>
       ))}
+      {casts && (
+        <Btn small className="shrink-0 !gap-1.5 !px-2 whitespace-nowrap" title="Abrir as magias na ficha" onClick={() => toSpells(token)}>
+          <InkIcon name="magia" size={18} /> Magias
+        </Btn>
+      )}
     </div>
     {told && <p className="mt-1.5 text-sm leading-snug">{CONDITION_RULES[told].text}</p>}
     </>

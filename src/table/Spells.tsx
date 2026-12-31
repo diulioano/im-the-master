@@ -171,7 +171,7 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   return (
     <li className="border-b border-grid py-1">
       <details>
-        <summary className="roll cursor-pointer px-1 leading-snug">
+        <summary className="roll cursor-pointer px-1 leading-snug pointer-coarse:py-1.5">
           <span className="font-semibold">{s.name}</span>
           <span className="text-sm text-graphite">
             {[grantedTo(s, c) && "sempre preparada", tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}

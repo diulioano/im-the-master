@@ -166,6 +166,7 @@ const Opened = ({ onBack, children }: { onBack: () => void; children: ReactNode 
 
 function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: boolean; onOpen?: (() => void) | undefined; children?: ReactNode }) {
   const c = s.data;
+  const d = s.full ? derive(s.data) : null;
   const body = (
     <>
       <span className="portrait !m-1 !w-[70px] shrink-0 !px-1 !pt-1" style={{ "--hue": c.color } as CSSProperties}>
@@ -174,20 +175,26 @@ function SheetCard({ s, online, onOpen, children }: { s: SheetView; online: bool
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate font-title text-2xl leading-tight text-pen">{c.name}</span>
         <span className="block leading-tight">
-          {raceOf(c.race).name}, {classOf(c.cls).name.toLowerCase()} nível {c.level}
+          {raceOf(c.race).name}, {classOf(c.cls).name.toLowerCase()} nível{"\u00a0"}{c.level}
         </span>
         <span className="block text-sm text-graphite">
           {s.owner}
           {online ? "" : ", fora agora"}
         </span>
         {s.death && <span className="block text-sm font-semibold text-red">{deathText(s.death)}</span>}
-        {s.full && (
-          <span className="mt-1 flex items-center gap-2 text-sm tabular-nums">
-            <HpBar hp={s.data.hp} maxHp={derive(s.data).maxHp} h={10} />
-            <span className="shrink-0">
-              {s.data.hp}/{derive(s.data).maxHp}
+        {s.full && d && (
+          <>
+            <span className="mt-1 flex items-center gap-2 text-sm tabular-nums">
+              <HpBar hp={s.data.hp} maxHp={d.maxHp} h={10} />
+              <span className="shrink-0">
+                {s.data.hp}/{d.maxHp}
+              </span>
             </span>
-          </span>
+            {/* O que o mestre pergunta a noite inteira, sem abrir ficha por ficha. */}
+            <span className="mt-0.5 block text-sm">
+              CA <strong className="tabular-nums">{d.ac}</strong>, percepção passiva <strong className="tabular-nums">{d.passivePerception}</strong>
+            </span>
+          </>
         )}
       </span>
     </>
@@ -290,16 +297,16 @@ function Selected({ onEdit }: { onEdit: (s: FullSheet) => void }) {
 }
 
 const SIGHT = { "0": "Tem luz aqui.", "1": "Penumbra aqui.", "2": "Escuro, mas dá para enxergar.", "3": "Breu: não dá para ver nada." };
-/** Só aparece em mapa com escuridão, ou para apagar uma tocha esquecida. */
-export function Torch({ t }: { t: TokenView }) {
+/** Só aparece em mapa com escuridão, ou para apagar uma tocha esquecida. `short`: só a palavra, para caber no balão da peça. */
+export function Torch({ t, short }: { t: TokenView; short?: boolean }) {
   const { view, run, gm } = useTable();
   const { shade, map } = view;
   if ((!shade && !t.lit) || !map || t.kind === "objeto" || (!gm && !t.mine)) return null;
   const level = shade?.[t.y * map.w + t.x] as keyof typeof SIGHT | undefined;
   return (
-    <p className="my-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      <Btn small aria-pressed={t.lit === true} onClick={() => void run({ t: "tocha", tokenId: t.id, lit: !t.lit })} title="Luz até 6 m e penumbra até 12 m. Quem está longe também vê você.">
-        <InkIcon name="luz" size={18} /> {t.lit ? "Apagar a tocha" : "Acender tocha"}
+    <p className={short ? "" : "my-2 flex flex-wrap items-center gap-x-2.5 gap-y-1"}>
+      <Btn small aria-label={t.lit ? "Apagar a tocha" : "Acender tocha"} aria-pressed={t.lit === true} onClick={() => void run({ t: "tocha", tokenId: t.id, lit: !t.lit })} title="Luz até 6 m e penumbra até 12 m. Quem está longe também vê você.">
+        <InkIcon name="luz" size={18} /> {short ? "Tocha" : t.lit ? "Apagar a tocha" : "Acender tocha"}
       </Btn>
       {!t.lit && !gm && level && <span className={`text-sm ${level === PITCH ? "font-semibold text-red" : "text-graphite"}`}>{SIGHT[level]}</span>}
     </p>
@@ -359,7 +366,7 @@ function Overview() {
                   {r.name}
                 </span>
                 {here.length > 0 && (
-                  <button type="button" className="roll flex shrink-0 items-end px-0.5" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
+                  <button type="button" className="roll flex shrink-0 items-end px-0.5 pointer-coarse:min-h-9" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
                     {here.slice(0, 3).map((t) => (
                       <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
                         {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
@@ -371,7 +378,7 @@ function Overview() {
                 <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
                   {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
                 </button>
-                <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
+                <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red pointer-coarse:h-9" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
                   <Trash2 size={15} strokeWidth={2.4} />
                 </button>
               </li>

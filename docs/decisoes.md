@@ -141,6 +141,19 @@ As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 2
 | Ficha comprida | Rolar até as perícias tirava os PV da tela | Uma fita no alto acompanha: nome, vida e um atalho para cada parte. Nada desce quando ela entra |
 | Tela vazia enquanto carrega | Parece que travou | O d20 rola no lugar. Só aparece se demorar, para a espera curta não piscar |
 
+## Lugar para o que importa
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| "Próximo", voltar e "Encerrar" dentro do varal | Num notebook sobravam dois papéis da ordem para o mestre ver | Descem para baixo dos botões do alto. No celular, onde o varal tem a linha dele, continuam no fim |
+| A rodada só no varal | O papel rola para fora assim que a vez anda | Fica também na etiqueta, no lugar do número da sessão |
+| "Magia +5" no bilhete da vez | Rola o ataque sem nome, sem dano e sem gastar espaço, com a lista certa três telas abaixo | "Magias" abre a ficha já nas magias. O ataque sem nome continua lá e na busca |
+| Balão de vida no celular | Não cabia ao lado: tampava a ferramenta e a própria peça | Vai por cima da peça, ou por baixo. Cobre um pouco do varal, nunca o bilhete da vez |
+| Ponta do chapéu, asa e galhada | A caixa do desenho diz o tamanho da peça, e a tesoura cortava o que passava dela | O papel é medido pelo desenho (`paperOf`). A peça no mapa não muda de tamanho |
+| Todo personagem é bolinha na planta | Herói de lápis vermelho parecia monstro | Monstro é losango |
+| CA e percepção passiva só na ficha aberta | O mestre pergunta isso a noite inteira | Aparecem na lista de fichas, para quem pode ler a ficha |
+| Nome comprido na caixa da mesa | Empurrava a figura e o selo para fora | O nome encolhe e para na terceira linha; a figura se ajusta ao que sobra |
+
 ## Desfazer, morte, portas, bilhetes, sinal e sons
 
 A mesa joga normalmente on-line. Por isso não há modo de digitar dado físico, e o que chama a atenção de alguém (vez, bilhete, sinal) toca mesmo com a aba em segundo plano.

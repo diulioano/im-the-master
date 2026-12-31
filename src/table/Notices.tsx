@@ -23,7 +23,7 @@ function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: numbe
   }, []);
   return (
     <Paper {...(called ? { "data-called": called } : { "data-keep": true })} seed={seed} className="animate-drop-in pointer-events-auto flex items-center gap-2 px-4 py-2" role="status">
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">{children}</div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">{children}</div>
       <CloseX onClick={onDone} />
     </Paper>
   );

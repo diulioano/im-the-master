@@ -60,8 +60,17 @@ export function Plan({ map, width }: { map: Map; width: number }) {
     for (const t of view.tokens) {
       if (t.kind === "objeto") continue;
       const on = selection.some((s) => s.id === t.id);
+      const [cx, cy, r] = [(t.x + t.size / 2) * k, (t.y + t.size / 2) * k, Math.max(3, k * 0.42 * t.size) + (on ? 1.5 : 0)];
       ctx.beginPath();
-      ctx.arc((t.x + t.size / 2) * k, (t.y + t.size / 2) * k, Math.max(3, k * 0.42 * t.size) + (on ? 1.5 : 0), 0, Math.PI * 2);
+      // Monstro é losango: um herói de lápis vermelho parecia inimigo.
+      if (t.kind === "monstro") {
+        const q = r * 1.3;
+        ctx.moveTo(cx, cy - q);
+        ctx.lineTo(cx + q, cy);
+        ctx.lineTo(cx, cy + q);
+        ctx.lineTo(cx - q, cy);
+        ctx.closePath();
+      } else ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fillStyle = t.doll?.color ?? PIN[t.kind];
       ctx.globalAlpha = t.down ? 0.4 : 1;
       ctx.fill();

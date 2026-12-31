@@ -72,6 +72,12 @@ function Ribbon({ c, maxHp }: { c: Character; maxHp: number }) {
       .find((h) => h.dataset.part === part)
       ?.scrollIntoView({ block: "start", behavior: isCalm() ? "auto" : "smooth" });
   };
+  // A parte de agora nunca fica atrás da ponta da fita.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const [bar, on] = [nav.current, nav.current?.querySelector<HTMLElement>("[aria-current]")];
+    if (bar && on) bar.scrollTo({ left: on.offsetLeft + on.offsetWidth / 2 - bar.clientWidth / 2, behavior: isCalm() ? "auto" : "smooth" });
+  }, [at, parts]);
   return (
     <div ref={box} className="sticky top-0 z-20 -mx-4 h-0">
       {at !== null && (
@@ -87,7 +93,7 @@ function Ribbon({ c, maxHp }: { c: Character; maxHp: number }) {
               {c.tempHp > 0 && ` +${c.tempHp}`}
             </strong>
           </button>
-          <nav aria-label="Partes da ficha" className="no-bar flex justify-between overflow-x-auto px-2 pb-1">
+          <nav ref={nav} data-fade aria-label="Partes da ficha" className="no-bar relative flex justify-between overflow-x-auto pb-1 pl-2">
             {parts.map((p) => (
               <button key={p} type="button" aria-current={p === at || undefined} className={`min-h-7 shrink-0 rounded-[3px] px-1 font-hand text-[0.84rem] font-semibold text-pen pointer-coarse:min-h-9 ${p === at ? "marked" : "roll"}`} onClick={() => go(p)}>
                 {p}
@@ -248,7 +254,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
                   <span className="text-xs text-graphite tabular-nums">{d.abilities[a]}</span>
                 </span>
               </button>
-              <button type="button" disabled={!canRoll} onClick={() => go(withMod("1d20", sv.mod), `Resistência de ${ABILITY_NAME[a]}`)} title={`Rolar resistência de ${ABILITY_NAME[a]}${sv.proficient ? " (com proficiência)" : ""}`} className={`roll flex min-h-7 w-full items-center justify-center gap-1 !rounded-none border-t-[1.4px] border-grid text-[0.82rem] ${sv.proficient ? "bg-paper-2 font-semibold text-pen" : "text-graphite"}`}>
+              <button type="button" disabled={!canRoll} onClick={() => go(withMod("1d20", sv.mod), `Resistência de ${ABILITY_NAME[a]}`)} title={`Rolar resistência de ${ABILITY_NAME[a]}${sv.proficient ? " (com proficiência)" : ""}`} className={`roll flex min-h-7 w-full items-center justify-center pointer-coarse:min-h-9 gap-1 !rounded-none border-t-[1.4px] border-grid text-[0.82rem] ${sv.proficient ? "bg-paper-2 font-semibold text-pen" : "text-graphite"}`}>
                 <Shield size={12} strokeWidth={2.6} fill={sv.proficient ? "currentColor" : "none"} aria-hidden /> resiste {signed(sv.mod)}
               </button>
             </div>
@@ -303,7 +309,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       <p>
         {armorOf(c.armor).name}
         {c.shield && ", escudo"}
-        {race.darkvision && ". Enxerga no escuro até 18 m"}.
+        {race.darkvision && ". Enxerga no escuro até 18\u00a0m"}.
       </p>
       <div className="mt-2 flex gap-3">
         <NumberDraft label="Peças de ouro" value={c.gold} max={999_999} readOnly={!mine} onSave={(gold) => save({ gold })} />
@@ -347,7 +353,7 @@ function download(c: Character) {
 
 function Check({ on, twice, label, about, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; about: string; mod: number; onClick: () => void; disabled: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}. ${about}`}>
+    <button type="button" onClick={onClick} disabled={disabled} className="roll flex min-h-7 w-full break-inside-avoid pointer-coarse:min-h-9 items-center gap-1.5 px-1 text-left text-[0.95rem]" title={`Rolar ${label}${twice ? " (proficiência em dobro)" : on ? " (com proficiência)" : ""}. ${about}`}>
       <i aria-hidden className={`size-2.5 shrink-0 rounded-full border-[1.6px] border-pen ${on ? "bg-pen" : ""} ${twice ? "outline-[1.6px] outline-offset-[1.6px] outline-pen" : ""}`} />
       <span className="min-w-0 flex-1 leading-[1.15] hyphens-auto">{label}</span>
       <span className="font-semibold tabular-nums">{signed(mod)}</span>
