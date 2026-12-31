@@ -33,7 +33,7 @@ import { Find } from "./Find";
 import { NextUp, TurnCard } from "./TurnCard";
 import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
-import { DoorOffer, FarSignal, HpUndo, LeftOut } from "./Notices";
+import { Arrivals, DoorOffer, FarSignal, FirstSheet, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
@@ -63,6 +63,8 @@ const TOOL_OF: Record<Exclude<Verb, "pecas">, Tool> = {
   revelar: { kind: "nevoa", mode: "sala", brush: 2 },
   luz: { kind: "luz", mode: "sala", brush: 3 },
 };
+/** O que sai da mesa com um clique só, e por isso oferece voltar. */
+const REMOVALS = new Set<Command["t"]>(["peca.tirar", "iniciativa.encerrar", "sala.apagar", "relogio.apagar"]);
 const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "terreno" ? "terreno" : t.kind === "altura" ? "altura" : t.kind === "peca" ? "pecas" : t.kind === "luz" ? "luz" : "revelar");
 
 export function TableScreen(props: Props) {
@@ -112,6 +114,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [offer, setOffer] = useState<string[]>([]);
   const [harm, setHarm] = useState<LogView[]>([]);
+  /** O que o mestre acabou de tirar da mesa. */
+  const [gone, setGone] = useState<View["gone"][number] | null>(null);
   const [door, setDoorId] = useState<string | null>(null);
   const [far, setFar] = useState<(Signal & { id: number }) | null>(null);
   const [pointing, setPointing] = useState(false);
@@ -163,11 +167,17 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
       if (over && (cmd.t === "rolar" || cmd.t === "efeito" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
       if (hp) lastHp.current = [];
+      const lastGone = () => client.snapshot().view?.gone.at(-1);
+      const before = lastGone()?.id;
       const error = await client.send(cmd);
       // Deu certo: o recado do passo anterior já não interessa.
       setToast(null);
+      const out = REMOVALS.has(cmd.t) ? lastGone() : undefined;
       if (error) say(error);
-      else if (hp && lastHp.current.length) {
+      else if (out && out.id !== before) {
+        setGone(out);
+        setUndo((u) => [...u.slice(-29), [{ t: "devolver", id: out.id }]]);
+      } else if (hp && lastHp.current.length) {
         const lines = lastHp.current;
         setHarm(lines);
         setUndo((u) => [...u.slice(-29), [{ t: "pv.desfazer", ids: lines.map((l) => l.id) }]]);
@@ -203,6 +213,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     },
     [run],
   );
+  const giveBack = (id: string) => {
+    setUndo((old) => old.filter((cmds) => !cmds.some((c) => c.t === "devolver" && c.id === id)));
+    void run({ t: "devolver", id });
+  };
   const undone = useMemo(() => new Set(log.flatMap((l) => l.undid ?? [])), [log]);
   const writeTo = useCallback((userId: string) => {
     setLetterTo(userId);
@@ -673,8 +687,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     look(peek, id);
   };
 
-  /** Perto do grupo, num quadrado aberto e livre. */
-  const place = (s: SheetView) => {
+  /** Perto do grupo, cada um num quadrado aberto e livre. */
+  const place = async (list: SheetView[]) => {
     const { map, tokens } = view;
     if (!map) return;
     const party = tokens.filter((t) => t.kind === "personagem");
@@ -682,9 +696,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const busy = new Set(tokens.map((t) => t.y * map.w + t.x));
     const spots = [...map.terrain].flatMap((t, c) => (t === "." || isWall(t) || isHazard(t) || busy.has(c) ? [] : [c]));
     const near = (c: number) => Math.hypot((c % map.w) - cx, Math.floor(c / map.w) - cy) + (map.revealed[c] === "1" ? 0 : 1000);
-    const best = spots.sort((a, b) => near(a) - near(b))[0];
-    if (best === undefined) return say("Não achei um quadrado livre. Use a ferramenta Peças.");
-    void run({ t: "peca.por", mapId: map.id, x: best % map.w, y: Math.floor(best / map.w), what: { kind: "personagem", charId: s.id } });
+    const best = spots.sort((a, b) => near(a) - near(b)).slice(0, list.length);
+    if (best.length < list.length) return say("Não achei um quadrado livre. Use a ferramenta Peças.");
+    for (const [i, s] of list.entries()) if (!(await run({ t: "peca.por", mapId: map.id, x: best[i]! % map.w, y: Math.floor(best[i]! / map.w), what: { kind: "personagem", charId: s.id } }))) return;
   };
 
   /* ---------- teclado ---------- */
@@ -792,7 +806,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     </Paper>
   );
   const undoSlip = recent.length > 0 && !aiming && <HpUndo key={recent[0]!.id} lines={recent} onDone={() => setHarm([])} />;
+  const goneSlip = gone && !aiming && view.gone.some((g) => g.id === gone.id) && <GoneUndo key={gone.id} what={gone.what} onUndo={() => giveBack(gone.id)} onDone={() => setGone(null)} />;
   const hidden = over && column;
+  const make = (bring = false) => setMaker({ bring });
   const restCalls = !aiming && <RestCalls onSheet={() => (setColumn(true), setTab("um"))} />;
   useLayoutEffect(() => {
     if (balloon.current) balloon.current.dataset.token = (target ?? doorway)?.id ?? "";
@@ -877,7 +893,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     deeds[a.what]();
   };
   // Deitado, o varal só sai da gaveta no combate: fora dele, quem precisa de lugar é o mapa.
-  const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} />;
+  const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} onInvite={invite ? () => setInviting(true) : undefined} onMake={make} />;
   const used = new Set(view.sheets.map((s) => s.data.color));
 
   return (
@@ -945,6 +961,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
                 {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
                 {!hidden && undoSlip}
+                {!hidden && goneSlip}
                 {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
                 {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
                 {gm && offered.length > 0 && (
@@ -967,6 +984,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                   </Paper>
                 )}
                 {!aiming && <LeftOut />}
+                <FirstSheet off={column} onMake={make} />
+                <Arrivals off={hidden || peek || aiming !== null} place={(list) => void place(list)} />
                 <HandsUp />
                 {!aiming && <LastTime />}
                 <Letters mail={mail} />
@@ -1010,7 +1029,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {over && column && <div aria-hidden className="absolute inset-0 z-[29] bg-desk-dark/80" onClick={() => setColumn(false)} />}
         {column && (
           <aside className={`absolute z-30 ${over ? "inset-x-2 top-3 bottom-3" : "top-3 right-3 bottom-3"}`} style={over ? {} : { width: w }} aria-label="Caderno">
-            <Column tab={tab} setTab={setTab} open={reading} setOpen={setReading} onMake={(bring = false) => setMaker({ bring })} onEdit={(sheet) => setMaker({ sheet })} place={place} onClose={() => setColumn(false)} />
+            <Column tab={tab} setTab={setTab} open={reading} setOpen={setReading} onMake={make} onEdit={(sheet) => setMaker({ sheet })} place={(s) => void place([s])} onClose={() => setColumn(false)} />
           </aside>
         )}
 
@@ -1019,6 +1038,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             <TrialCall />
             {restCalls}
             {undoSlip}
+            {goneSlip}
           </div>
         )}
         <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} first={asking?.first} onClose={() => setAsking(null)} />

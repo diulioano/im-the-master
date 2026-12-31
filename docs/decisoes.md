@@ -119,6 +119,17 @@ A mesa joga à distância. Quem espera a vez abre outra aba, e o combate parava 
 
 As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 230 letras cada: cabem na ficha sem rolar.
 
+## Chegar à mesa
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Convite só no menu do nome da mesa | O mestre novo não acha, e a primeira noite para ali | Com o varal vazio, "Convidar jogadores" está nele. Chegando gente, volta a morar só no menu |
+| Ficha pronta entra sozinha no mapa | Cai no meio da emboscada que o mestre está montando | O mestre põe, com um clique num papel que chama por nome. O grupo inteiro vai de uma vez |
+| Quem terminou a ficha não se vê no mapa | Parece defeito, e a pessoa recarrega a página | Ela lê que quem põe é o mestre |
+| Avisar toda vez que alguém está fora do mapa | Personagem que o mestre tirou de propósito viraria cobrança | Chama uma vez por mapa. Quem já esteve ali, ou foi dispensado no X, não chama de novo |
+| Celular começa com o caderno fechado | Quem entra vê só o mapa e não sabe por onde começar | Um papel oferece recortar ou trazer a ficha, e o "?" da própria pessoa no varal abre o montador |
+| Clique fora fecha o montador | No celular, um toque errado jogava a ficha fora | Com algo mudado, sair pergunta antes. Sem mudança, fecha direto |
+
 ## Avisos e esperas
 
 | Dúvida | Risco | Ficou |
@@ -143,6 +154,9 @@ A mesa joga normalmente on-line. Por isso não há modo de digitar dado físico,
 | Abrir a porta revela a sala | Mostrar não tem volta | O site pergunta qual sala, e "Deixar coberto" é uma resposta. Só o mestre abre |
 | Jogador escreve bilhete para outro jogador | Vira conversa paralela que o mestre não vê | Só mestre para jogador e jogador para mestre |
 | Segurar o clique em cima de uma peça aponta o lugar | O mestre pensa com um monstro escondido na mão e entrega onde ele está | Segurar vale no chão e em peça que a pessoa não pode arrastar. Para o resto, tecla O ou o botão |
+| Confirmar antes de encerrar o combate, tirar peça, apagar relógio ou marcação | O mestre faz isso a noite inteira, e a pergunta vira clique automático | Um clique, com "Desfazer" por dez segundos e no Ctrl+Z. Ficam guardadas as doze últimas coisas |
+| Combate devolvido depois que a mesa mudou | A ordem antiga apontaria para peça que já saiu | Entra só quem ainda está no mapa. Se outro combate começou, o site recusa e diz por quê |
+| Tirar alguém da mesa e apagar ficha órfã | Não têm como voltar | Pedem um segundo clique, no mesmo lugar |
 | Som ligado de início | Assusta quem está de fone ou em chamada | Desligado, por aparelho, com volume |
 
 Regras do SRD 5.1 usadas: d20 de 10 para cima é sucesso; 1 natural vale duas falhas; 20 natural levanta com 1 PV; dano a 0 PV é uma falha, ou duas se for crítico; sobra de dano igual ao PV máximo mata na hora; quem está estável e leva dano recomeça a contagem.
