@@ -60,6 +60,7 @@ describe("peças de todo tamanho", () => {
     expect(at(put(W - 1, 8, { kind: "monstro", monster: "adult-red-dragon" }))).toEqual([W - 3, 6, 3]);
     expect(at(put(W - 1, 0, { kind: "monstro", monster: "ogro" }))).toEqual([W - 2, 0, 2]);
     expect(at(put(10, 3, { kind: "monstro", monster: "hydra" }))).toEqual([10, 3, 3]);
+    expect(at(put(W - 1, 8, { kind: "monstro", monster: "roc" }))).toEqual([W - 4, 5, 4]);
   });
   it("lanterna e lareira iluminam e se apagam como a tocha", () => {
     darken();

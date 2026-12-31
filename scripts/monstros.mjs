@@ -29,6 +29,15 @@ const BATCHES = [
     "young-red-dragon", "young-green-dragon", "young-black-dragon", "young-blue-dragon", "adult-red-dragon",
     "fire-elemental", "stone-golem", "gelatinous-cube", "treant",
   ],
+  [
+    "black-bear", "panther", "lion", "crocodile", "giant-eagle", "giant-toad", "boar", "giant-centipede", "swarm-of-rats", "swarm-of-insects",
+    "harpy", "chimera", "cockatrice", "worg", "roc", "wyvern",
+    "wight", "wraith", "specter", "shadow", "vampire-spawn",
+    "stone-giant", "frost-giant", "cloud-giant", "ettin",
+    "adult-black-dragon", "adult-green-dragon", "adult-blue-dragon", "adult-white-dragon",
+    "air-elemental", "earth-elemental", "water-elemental", "iron-golem", "clay-golem", "flesh-golem", "black-pudding", "gray-ooze",
+    "succubus-incubus", "werewolf-hybrid",
+  ],
 ];
 
 const SIZE = { Miúdo: 1, Pequeno: 1, Média: 1, Grande: 2, Enorme: 3, Imenso: 4 };
