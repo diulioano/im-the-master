@@ -104,7 +104,7 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved
         <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
         <div className="flex max-h-[92dvh] flex-col" style={{ clipPath }}>
           <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-3">
-            <h2 id={titleId} className="text-3xl text-pen">
+            <h2 id={titleId} className="text-3xl text-pen max-sm:text-[1.6rem]">
               {title}
             </h2>
             <button type="button" onClick={leave} aria-label="Fechar" className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center text-pen hover:text-red">

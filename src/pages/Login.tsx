@@ -81,8 +81,9 @@ export function LoginForm({ next, title, intro }: { next?: string; title: string
       <div className="flex flex-col items-start gap-4" role="status">
         <h2 className="text-3xl text-pen">Veja seu e-mail</h2>
         <p>
-          Mandamos um link para <strong className="break-all">{sent.email}</strong>. Ele vale 15 minutos e só funciona uma vez.
+          Mandamos um link para <strong className="break-all">{sent.email}</strong>. Abra neste aparelho: é nele que você entra. O link vale 15 minutos e só funciona uma vez.
         </p>
+        <p className="text-sm text-graphite">Não chegou em um minuto? Olhe no spam.</p>
         {sent.devLink && (
           <p className="text-sm">
             Servidor local, sem envio de e-mail:{" "}

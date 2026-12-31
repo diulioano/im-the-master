@@ -261,8 +261,11 @@
       --face: #39914b;
     }
   }
+  /* Com o ponteiro em cima também: era só clicar para o escolhido parecer solto. */
   .btn[aria-pressed="true"],
-  .btn[aria-checked="true"] {
+  .btn[aria-checked="true"],
+  .btn[aria-pressed="true"]:not(:disabled),
+  .btn[aria-checked="true"]:not(:disabled) {
     --face: var(--color-marker);
   }
   .btn-sm {
@@ -285,6 +288,8 @@
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
+    /* É botão em muitos lugares, e botão centraliza quando quebra a linha. */
+    text-align: left;
   }
   @media (hover: hover) {
     .link:hover {
