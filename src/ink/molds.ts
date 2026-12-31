@@ -77,13 +77,17 @@ export function quad(o: Quad): Shape[] {
 
 export type Dragon = { hide: string; wing: string; eye: string; horns?: Shape[] };
 /** O dragão sentado. O branco foi o primeiro; os outros trocam as cores e os chifres. */
+/** Só a cabeça, com centro em (113, 44). */
+export const dragonHead = (o: Dragon): Shape[] => [
+    ...(o.horns ?? [f(poly(86, 34, 66, 8, 100, 24), o.wing), f(poly(136, 34, 156, 6, 122, 22), o.wing)]),
+    f(p("M84 44 C82 20 142 18 142 44 C146 58 136 62 136 72 C134 86 94 86 90 72 C90 62 80 58 84 44 Z"), o.hide, { gap: 3.4 }), f(el(101, 44, 6, 7), o.eye, { ink: 2 }), f(el(126, 44, 6, 7), o.eye, { ink: 2 }), dot(102, 45, 2.6), dot(125, 45, 2.6), s(line(92, 34, 107, 39), 3.4), s(line(135, 34, 120, 39), 3.4), dot(107, 64, 2), dot(120, 64, 2), s(p("M94 72 Q113 82 132 72"), 2.6), f(poly(99, 74, 105, 76, 101, 85), K.bone, { ink: 1.7 }), f(poly(128, 74, 122, 76, 126, 85), K.bone, { ink: 1.7 }),
+];
 export const dragon = (o: Dragon): Sprite => ({ w: 230, h: 210, shapes: move([
     f(p("M92 92 C60 60 40 18 6 10 C16 34 4 46 14 62 C8 78 26 86 28 102 C44 98 52 114 66 116 C80 122 96 118 104 112 Z"), o.wing, { gap: 4 }), s(line(94, 96, 14, 18), 2.6), s(line(92, 102, 18, 64), 2.4), s(line(92, 108, 32, 100), 2.4),
     f(p("M128 90 C146 54 176 22 214 18 C200 38 214 52 202 66 C208 82 188 90 184 104 C170 102 160 112 148 112 C138 116 126 112 122 108 Z"), o.wing, { gap: 4 }), s(line(128, 94, 206, 24), 2.6), s(line(130, 102, 200, 68), 2.4),
     f(p("M60 158 C22 176 8 204 48 202 C76 202 78 192 66 190 C48 192 44 182 72 176 Z"), o.hide), f(p("M70 196 C68 176 100 176 102 196 Z"), o.hide), f(p("M122 196 C124 176 156 176 154 196 Z"), o.hide),
     f(p("M66 138 C68 100 92 92 108 92 C136 92 156 110 156 144 C158 176 138 190 112 190 C82 190 64 174 66 138 Z"), o.hide, { gap: 4 }), f(p("M92 116 Q112 104 130 116 C140 144 134 176 112 180 C90 176 82 144 92 116 Z"), o.wing), ...[128, 142, 156, 168].map((y) => s(p(`M${92 - (y - 142) * 0.02} ${y} Q112 ${y + 6} 132 ${y}`), 2)),
-    f(p("M98 106 C88 84 92 70 100 60 L134 62 C134 76 134 90 128 108 Z"), o.hide), ...(o.horns ?? [f(poly(86, 34, 66, 8, 100, 24), o.wing), f(poly(136, 34, 156, 6, 122, 22), o.wing)]),
-    f(p("M84 44 C82 20 142 18 142 44 C146 58 136 62 136 72 C134 86 94 86 90 72 C90 62 80 58 84 44 Z"), o.hide, { gap: 3.4 }), f(el(101, 44, 6, 7), o.eye, { ink: 2 }), f(el(126, 44, 6, 7), o.eye, { ink: 2 }), dot(102, 45, 2.6), dot(125, 45, 2.6), s(line(92, 34, 107, 39), 3.4), s(line(135, 34, 120, 39), 3.4), dot(107, 64, 2), dot(120, 64, 2), s(p("M94 72 Q113 82 132 72"), 2.6), f(poly(99, 74, 105, 76, 101, 85), K.bone, { ink: 1.7 }), f(poly(128, 74, 122, 76, 126, 85), K.bone, { ink: 1.7 }),
+    f(p("M98 106 C88 84 92 70 100 60 L134 62 C134 76 134 90 128 108 Z"), o.hide), ...dragonHead(o),
     f(p("M72 148 C60 150 58 164 66 168 L78 162 Z"), o.hide), f(p("M150 148 C162 150 164 164 156 168 L144 162 Z"), o.hide),
   ], 3, 8) });
 
@@ -106,8 +110,6 @@ export const bear = (hide: string, muzzle: string): Shape[] => quad({
     over: [f(p("M100 62 C108 36 140 34 150 62 C150 84 120 88 104 80 Z"), hide, { gap: 3.2 }), ...[36, 48, 128, 140].map((x) => s(line(x + 6, 146, x + 7, 150), 2))],
     head: [f(el(140, 28, 9), hide), f(el(166, 26, 8), hide), f(p("M128 46 C126 22 176 18 178 44 C190 48 196 54 192 62 C188 72 172 72 164 72 C142 78 130 66 128 46 Z"), hide, { gap: 2.8 }), f(p("M170 50 C184 46 198 54 192 64 C186 72 174 70 168 68 Z"), muzzle), f(el(191, 54, 5, 4), K.black, { tint: 0.95 }), dot(162, 42, 2.8), s(p("M170 66 Q180 66 188 63"), 2.2), fang(178, 65, 6)],
   });
-/** O dragão adulto: maior, com crista de espinhos na testa e o sopro escapando da boca. */
-export const adult = (o: Dragon & { horns: Shape[] }, breath: Shape[]): Sprite => fit([...dragon({ ...o, horns: [...o.horns, ...[100, 113, 126].map((x, i) => f(poly(x - 5, 28, x, i === 1 ? 2 : 10, x + 5, 28), o.wing))] }).shapes, ...breath], 320, 310);
 /** Asa de penas aberta, saindo de (0, 0) para a direita. */
 export const plume = (color: string, tip: string): Shape[] => [
   f(p("M0 4 C20 -30 52 -54 92 -56 C98 -44 92 -36 86 -32 C96 -28 92 -14 82 -12 C90 -4 82 8 72 6 C76 16 64 24 56 18 C56 30 42 32 36 24 C28 34 10 30 0 22 Z"), tip, { gap: 3.4 }),

@@ -6,7 +6,7 @@
 import { ellipse as el, line, poly } from "./ink";
 import { C } from "./colors";
 import { folk } from "./folk";
-import { RED, REINS, adult, bear, bolt, bones, both, boulder, brute, croc, dragon, fang, fit, flame, hands, hog, horse, plume, quad, raptor, rat, saddle, scorpion, shroud, skull, snake, snout, toad, tube, wing, wings } from "./molds";
+import { RED, REINS, bear, bolt, bones, both, boulder, brute, croc, fang, fit, flame, hands, hog, horse, plume, quad, raptor, rat, saddle, scorpion, shroud, skull, snake, snout, toad, tube, wing, wings } from "./molds";
 import { K, SKINS, axe, bow, dagger, dot, eyes, f, mace, mirror, move, p, s, shield, staff, sword, type Shape, type Sprite } from "./shapes";
 
 /* ---------- os desenhos ---------- */
@@ -245,14 +245,6 @@ export const BEAST_ART: Record<string, () => Sprite> = {
     front: [...move(sword(0, 0, 60), hands(29).r, 100, 1.45), f(el(hands(29).r, 97, 9), "#5f4a4c")],
   }), 290, 310),
 
-  /* dragões */
-  "young-red-dragon": () => dragon({ hide: "#d8453a", wing: "#a92f35", eye: K.gold, horns: both((d) => [f(p(`M${113 + d * 14} 32 C${113 + d * 28} 26 ${113 + d * 44} 10 ${113 + d * 46} -12 C${113 + d * 62} 10 ${113 + d * 50} 34 ${113 + d * 26} 44 Z`), K.bone)]) }),
-  "young-green-dragon": () => dragon({ hide: "#4f9f57", wing: "#8fbf4a", eye: K.gold, horns: [f(p("M90 32 C92 8 104 -10 122 -14 C118 -6 130 -4 126 4 C138 6 132 14 138 18 C134 22 138 28 134 34 Z"), "#8fbf4a"), s(line(100, 26, 118, -8), 2), s(line(114, 26, 125, 4), 2)] }),
-  "young-black-dragon": () => dragon({ hide: "#565a6e", wing: "#3b3e50", eye: "#a7e04a", horns: both((d) => [f(p(`M${113 + d * 18} 40 C${113 + d * 46} 34 ${113 + d * 50} 58 ${113 + d * 34} 72 C${113 + d * 38} 56 ${113 + d * 32} 50 ${113 + d * 22} 54 Z`), K.bone)]) }),
-  "young-blue-dragon": () => dragon({ hide: "#3f78c9", wing: "#8fb6e8", eye: K.gold, horns: [...both((d) => [f(poly(113 + d * 24, 34, 113 + d * 48, 18, 113 + d * 42, 34, 113 + d * 54, 42, 113 + d * 26, 54), "#8fb6e8")]), f(poly(106, 30, 114, -16, 121, 30), K.bone)] }),
-  "adult-red-dragon": () => adult({ hide: "#c9332c", wing: "#8f2530", eye: K.gold, horns: both((d) => [f(p(`M${113 + d * 12} 32 C${113 + d * 30} 26 ${113 + d * 50} 4 ${113 + d * 50} -26 C${113 + d * 72} 4 ${113 + d * 56} 36 ${113 + d * 26} 46 Z`), K.bone), f(p(`M${113 + d * 26} 54 C${113 + d * 38} 52 ${113 + d * 46} 44 ${113 + d * 50} 34 C${113 + d * 54} 52 ${113 + d * 42} 64 ${113 + d * 24} 64 Z`), K.bone)]) }, [
-    f(p("M112 90 C102 100 100 116 108 128 C108 118 114 116 116 106 C122 114 120 122 124 130 C134 116 128 100 122 90 Z"), K.fire, { ink: 2 }), f(p("M114 92 C110 100 112 108 116 112 C122 106 122 98 119 92 Z"), K.gold, { ink: 1.6 }),
-  ]),
   /* elementais, constructos, gosmas e plantas */
   "fire-elemental": () => fit([
     f(p("M60 190 C20 176 26 140 34 118 C16 124 2 112 -6 92 C10 100 22 94 26 78 C28 60 44 56 44 34 C56 42 60 54 60 62 C70 44 62 20 82 -4 C84 20 104 30 100 58 C108 52 110 42 110 32 C126 48 130 64 130 80 C140 94 150 92 162 82 C158 108 144 124 126 120 C140 148 134 178 100 190 C108 180 84 176 82 188 C76 180 60 182 60 190 Z"), K.fire, { gap: 4 }),
@@ -435,20 +427,6 @@ export const BEAST_ART: Record<string, () => Sprite> = {
       front: [...move(axe(0, 0), hands(31).r + 9, 112, 1), ...mirror(move([...staff(0, -20, -34), f(el(0, -44, 11), K.steel), ...[0, 60, 120, 180, 240, 300].map((a) => s(line(Math.cos(a / 57.3) * 11, -44 + Math.sin(a / 57.3) * 11, Math.cos(a / 57.3) * 18, -44 + Math.sin(a / 57.3) * 18), 3))], hands(31).r + 9, 116, 1), 50), ...both((d) => [f(el(50 + d * 49, 98, 8), "#c79a78")])],
     }), 220, 206);
   },
-
-  /* dragões */
-  "adult-black-dragon": () => adult({ hide: "#4a4d61", wing: "#2f3144", eye: "#a7e04a", horns: both((d) => [f(p(`M${113 + d * 16} 38 C${113 + d * 56} 22 ${113 + d * 70} 54 ${113 + d * 40} 84 C${113 + d * 48} 60 ${113 + d * 40} 48 ${113 + d * 22} 56 Z`), K.bone)]) }, [
-    f(p("M104 84 C100 100 108 104 104 120 C102 130 112 130 111 120 C111 108 116 108 116 98 C120 108 118 124 122 138 C128 140 130 132 127 124 C124 108 130 98 124 84 Z"), "#a7e04a", { ink: 2 }), f(el(98, 146, 4, 5), "#a7e04a", { ink: 1.8 }), f(el(130, 152, 3.4, 4.4), "#a7e04a", { ink: 1.8 }),
-  ]),
-  "adult-green-dragon": () => adult({ hide: "#3b8a49", wing: "#7eae3e", eye: K.gold, horns: [f(p("M88 34 C84 4 96 -24 122 -32 C116 -20 132 -20 128 -8 C142 -8 136 4 144 8 C140 16 146 26 138 36 Z"), "#7eae3e"), s(line(98, 28, 114, -22), 2.2), s(line(112, 26, 126, -8), 2.2), ...both((d) => [f(poly(113 + d * 26, 46, 113 + d * 50, 40, 113 + d * 42, 52, 113 + d * 48, 64, 113 + d * 24, 62), "#7eae3e")])] }, [
-    ...[[104, 98, 10], [122, 104, 12], [100, 116, 9], [114, 122, 11]].map(([x, y, r]) => f(el(x!, y!, r!, r! * 0.86), "#cfe58a", { ink: 1.9 })),
-  ]),
-  "adult-blue-dragon": () => adult({ hide: "#2f64b4", wing: "#7da9e2", eye: K.gold, horns: [...both((d) => [f(poly(113 + d * 22, 30, 113 + d * 54, 4, 113 + d * 47, 24, 113 + d * 66, 26, 113 + d * 50, 42, 113 + d * 58, 56, 113 + d * 26, 58), "#7da9e2")]), f(poly(103, 32, 114, -44, 124, 32), K.bone), s(line(108, 12, 120, 8), 2), s(line(110, -6, 118, -10), 2)] }, [
-    bolt(98, 84, 1.35), bolt(116, 86, 1.6), bolt(108, 120, 0.8),
-  ]),
-  "adult-white-dragon": () => adult({ hide: "#dfeaf5", wing: "#8cc4e4", eye: "#3f9fd0", horns: [...both((d) => [f(p(`M${113 + d * 16} 36 L${113 + d * 58} 6 L${113 + d * 50} 26 L${113 + d * 62} 30 L${113 + d * 26} 54 Z`), "#8cc4e4")]), f(p("M98 30 C98 2 106 -18 113 -24 C120 -18 128 2 128 30 Z"), "#8cc4e4"), s(line(113, -16, 113, 24), 2)] }, [
-    f(poly(102, 86, 108, 88, 100, 122), K.ice, { ink: 1.9 }), f(poly(109, 88, 118, 88, 113, 138), K.ice, { ink: 1.9 }), f(poly(119, 88, 126, 86, 128, 118), K.ice, { ink: 1.9 }), ...[[92, 132], [134, 134]].flatMap(([x, y]) => [0, 60, 120].map((a) => s(line(x! - Math.cos(a / 57.3) * 7, y! - Math.sin(a / 57.3) * 7, x! + Math.cos(a / 57.3) * 7, y! + Math.sin(a / 57.3) * 7), 2, "#3f9fd0"))),
-  ]),
 
   /* elementais, constructos e gosmas */
   "air-elemental": () => fit([

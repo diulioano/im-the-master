@@ -56,6 +56,14 @@ const BATCHES = [
     "minotaur-skeleton", "mummy-lord", "ogre-zombie", "vampire-mist", "warhorse-skeleton", "will-o-wisp", "oni", "storm-giant", "blink-dog", "dryad",
     "satyr", "sprite", "green-hag", "sea-hag",
   ],
+  [
+    "black-dragon-wyrmling", "blue-dragon-wyrmling", "brass-dragon-wyrmling", "bronze-dragon-wyrmling", "copper-dragon-wyrmling",
+    "gold-dragon-wyrmling", "green-dragon-wyrmling", "red-dragon-wyrmling", "silver-dragon-wyrmling", "white-dragon-wyrmling", "young-brass-dragon",
+    "adult-brass-dragon", "young-bronze-dragon", "adult-bronze-dragon", "young-copper-dragon", "adult-copper-dragon", "young-gold-dragon",
+    "adult-gold-dragon", "young-silver-dragon", "adult-silver-dragon", "ancient-black-dragon", "ancient-blue-dragon", "ancient-brass-dragon",
+    "ancient-bronze-dragon", "ancient-copper-dragon", "ancient-gold-dragon", "ancient-green-dragon", "ancient-red-dragon", "ancient-silver-dragon",
+    "ancient-white-dragon", "pseudodragon", "dragon-turtle",
+  ],
 ];
 
 const SIZE = { Miúdo: 1, Pequeno: 1, Média: 1, Grande: 2, Enorme: 3, Imenso: 4 };

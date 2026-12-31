@@ -2,11 +2,11 @@
 import type { CharacterSummary } from "../../shared/character";
 import { ANIMAL_ART } from "./animals";
 import { BEAST_ART } from "./beasts";
+import { DRAGON_ART } from "./dragons";
 import { PEOPLE_ART } from "./people";
 import { C } from "./colors";
 import { POSES, folk } from "./folk";
 import { ellipse as el, hash, ink, line, pencil, poly, rng, trace } from "./ink";
-import { dragon } from "./molds";
 import { HAIRS, K, SKINS, axe, bow, dagger, dot, eyes, f, mace, mirror, move, p, s, shield, staff, sword, type Shape, type Sprite } from "./shapes";
 
 export type { Shape, Sprite } from "./shapes";
@@ -191,7 +191,6 @@ const MONSTER_ART: Record<string, () => Sprite> = {
     f(poly(42, 112, 58, 112, 56, 148, 44, 148), "#c98a4a"), f(poly(116, 112, 132, 112, 132, 148, 120, 148), "#c98a4a"), f(p("M34 92 C44 74 118 76 138 84 L144 116 C120 128 60 128 42 120 C32 114 30 102 34 92 Z"), "#c98a4a", { gap: 3.4 }), f(poly(56, 116, 72, 118, 68, 148, 56, 148), "#c98a4a"), f(poly(132, 112, 148, 110, 148, 148, 136, 148), "#c98a4a"),
     f(p("M116 66 C104 30 132 14 154 18 C182 14 200 36 194 66 C196 96 172 112 154 110 C130 112 112 92 116 66 Z"), "#8a3d2c", { gap: 2.8 }), f(p("M132 60 C132 38 178 38 178 60 C180 82 168 92 155 92 C142 92 130 82 132 60 Z"), "#e8b98a"), ...eyes(155, 60, 20, 2.8), s(line(140, 50, 151, 55), 3), s(line(170, 50, 159, 55), 3), s(p("M143 76 Q155 84 167 76"), 2.4), f(poly(146, 78, 151, 80, 148, 86), K.bone, { ink: 1.4 }), f(poly(164, 78, 159, 80, 162, 86), K.bone, { ink: 1.4 }),
   ], 0, 10) }),
-  dragao: () => dragon({ hide: K.snow, wing: K.ice, eye: "#58b7e0" }),
 };
 
 /* ---------- NPCs ---------- */
@@ -570,7 +569,7 @@ const PROP_ART: Record<string, () => Sprite> = {
   cogumelo: () => ({ w: 116, h: 128, shapes: [f(p("M46 122 C52 100 50 80 46 60 L72 60 C68 80 68 100 76 122 Q60 128 46 122 Z"), K.bone), f(p("M4 62 C2 22 34 4 60 4 C88 4 116 24 112 62 C92 74 24 74 4 62 Z"), "#9a5fd0", { gap: 3.6 }), s(p("M8 64 Q58 52 108 64"), 2), ...[[34, 32, 8], [66, 22, 9], [90, 42, 7], [54, 48, 6]].map(([x, y, q]) => f(el(x!, y!, q!, q! * 0.8), "#8fe6dc", { ink: 1.8 })), f(p("M18 124 C20 114 20 108 18 102 L28 102 C27 108 28 116 31 124 Z"), K.bone, { ink: 2 }), f(p("M6 104 C6 88 40 88 40 104 Q23 110 6 104 Z"), "#44c2c2", { ink: 2.2 })] }),
 };
 
-const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...BEAST_ART, ...ANIMAL_ART, ...PEOPLE_ART, ...NPC_ART, ...PROP_ART };
+const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...BEAST_ART, ...ANIMAL_ART, ...PEOPLE_ART, ...DRAGON_ART, ...NPC_ART, ...PROP_ART };
 export const hasArt = (look: string): boolean => look in ART;
 /** Cada desenho é montado uma vez só: o tabuleiro pede o mesmo a cada quadro. */
 const drawn = new Map<string, Sprite>();
