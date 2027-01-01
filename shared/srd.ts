@@ -920,6 +920,57 @@ const PALACE_PROPS = {
   caramanchao: "Arco de rosas",
 } as const;
 
+/** O que enfeita uma taverna, estalagem, cozinha, estábulo e vila de estrada. */
+const TAVERN_PROPS = {
+  balcao: "Balcão de taverna",
+  tonel: "Tonel de cerveja",
+  prateleira: "Prateleira de garrafas",
+  banqueta: "Banqueta",
+  mesaredonda: "Mesa de taverna",
+  palco: "Palco de bardo",
+  feno: "Fardo de feno",
+  cocho: "Cocho de água",
+  fogao: "Fogão a lenha",
+  castical: "Castiçal de mesa",
+  tabuleta: "Tabuleta de taverna",
+  alcapao: "Alçapão",
+  quadroavisos: "Quadro de avisos",
+  barricada: "Barricada",
+} as const;
+
+/** O que compõe uma forja anã, fundição vulcânica e mina de pedra. */
+const FORGE_PROPS = {
+  fornalha: "Fornalha",
+  fole: "Fole de forja",
+  cadinho: "Cadinho de ferro",
+  armeria: "Suporte de armas",
+  vagoneta: "Vagoneta de minério",
+  trilho: "Trilho de mina",
+  engrenagem: "Engrenagem gigante",
+  pilhaferro: "Pilha de lingotes",
+  runa: "Pedra rúnica",
+  espinhos: "Armadilha de espinhos",
+  tina: "Tina de têmpera",
+  estalagmite: "Estalagmite",
+  gema: "Veio de minério",
+} as const;
+
+/** O que guarda um templo no deserto, oásis, ossário e cripta antiga. */
+const TEMPLE_PROPS = {
+  sarcofago: "Sarcófago",
+  obelisco: "Obelisco",
+  urna: "Urna funerária",
+  pilhaossos: "Pilha de ossos",
+  pira: "Pira sagrada",
+  incensario: "Incensário",
+  esfinge: "Estátua de esfinge",
+  cacto: "Cacto",
+  pavilhao: "Tenda do deserto",
+  espelhosol: "Disco solar",
+  bacia: "Bacia ritual",
+  estatuacobra: "Estátua de serpente",
+} as const;
+
 export const PROPS = {
   pinheiro: "Pinheiro",
   arvore: "Árvore",
@@ -958,8 +1009,14 @@ export const PROPS = {
   cogumelo: "Cogumelo gigante",
   ...SEA_PROPS,
   ...PALACE_PROPS,
+  ...TAVERN_PROPS,
+  ...FORGE_PROPS,
+  ...TEMPLE_PROPS,
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];
 export const isSeaProp = (p: PropId): boolean => p in SEA_PROPS;
 export const isPalaceProp = (p: PropId): boolean => p in PALACE_PROPS;
+export const isTavernProp = (p: PropId): boolean => p in TAVERN_PROPS;
+export const isForgeProp = (p: PropId): boolean => p in FORGE_PROPS;
+export const isTempleProp = (p: PropId): boolean => p in TEMPLE_PROPS;

@@ -287,7 +287,281 @@ VV####VVVV#####ddMMQQQZQQQMMdd#####VVVV####VV`),
   sounds: [],
 };
 
-const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE };
+/** Estalagem de estrada no outono, com praça, salão, cozinha, estábulo, quartos, adega e túnel de contrabandistas. */
+const TAVERN: Sample = {
+  name: "Estalagem do Javali Caolho",
+  about: "Uma estalagem de estrada no outono, com praça, salão, cozinha, estábulo, quartos, adega e um túnel de contrabandistas.",
+  rows: drawing(`
+VVVVVVVhhhhhhVVVVVVVVVRRRRRRRRRRRRRV
+VyyyyyyhhgggggttttttttRuuuuTTuuuuuRV
+Vyyyyyyh//::::::kkkkkkkkkkuuuTuuuuRV
+Vyyyyyyh/:______kpppppppkkuuuuuuuuRV
+Vyyyyggh/:______kpppppppkzuuuTuuuzRV
+VyyggggF/:______ppppppppppuzuuuuuuRV
+VqqgggFF/:______kpppppppkzuuuuuuuuRV
+VqqgggFF/:______kpppppppkkuuuuuuuuRV
+VggggFFF/:::_:::kkkkkkkkkRRRRRRRRRRV
+VggFFFgg/:mmmmmmmmmm:mmmmm:tttttttRV
+VggFFggF/:mmmmmmmmmm:mmmmm::::::::/V
+VggFgggg/:mmccccccmm:mmmmm:%%%%%%:/V
+VggFggFF/:mmccccccmmmmmmmm:%%%%%%:/V
+VggggggF/:mmccccccmm:mmmmm:%%%%%%:/V
+VggggFFF/:mmccccccmm::::m::%%%%%%:/V
+VqqgFFFg/:mmmmmmmmmm:mmmmm:%%%%%%:/V
+VqqgFFgg/:mmmmmmmmmm:mmmmm:%%%%%%:/V
+VqqgFggg//::::::d::::::d::::::t:::/V
+VgFFggFddddddddddddddddddddddttzzggV
+VgFggFFdddddddddddddddddddddddttzggV
+VgggggddddFFddddddddFFdddddddddtzgFV
+VqqggddddFFFddddddddFddddddddddgFFqV
+VqqgddddFFggggggggggggggFFddddddgqqV
+VVVVddddVVVVVVVVVVVVVVVVVVddddddVVVV`),
+  heights: { ":": "3", "/": "4", k: "3", R: "3", V: "3", z: "0" },
+  raised: [[0, 0, 6, 3, 2], [10, 9, 12, 10, 2, "m"]],
+  props: [
+    // Praça da Vila
+    ["porta", 16, 17], ["porta", 23, 17], ["porta", 30, 17],
+    ["tabuleta", 15, 18], ["quadroavisos", 18, 18], ["poco", 11, 20],
+    ["carroca", 26, 20], ["cocho", 29, 18], ["lanterna", 17, 19], ["lanterna", 24, 19],
+    ["barril", 14, 18], ["placa", 8, 19], ["banco", 20, 21],
+    // Salão da Estalagem
+    ["porta", 12, 8], ["porta", 20, 12],
+    ["lareira", 10, 13], ["palco", 10, 9],
+    ["prateleira", 15, 9], ["prateleira", 17, 9], ["tonel", 19, 9], ["alcapao", 19, 10],
+    ["balcao", 14, 11], ["balcao", 15, 11], ["balcao", 16, 11],
+    ["banqueta", 14, 12], ["banqueta", 15, 12], ["banqueta", 16, 12],
+    ["mesaredonda", 13, 14], ["mesaredonda", 17, 15], ["mesaredonda", 12, 16],
+    ["cadeira", 12, 14], ["cadeira", 18, 15], ["cadeira", 11, 16],
+    ["castical", 13, 13], ["castical", 18, 14, false],
+    // Cozinha
+    ["porta", 16, 5],
+    ["fogao", 10, 3], ["caldeirao", 10, 5], ["mesa", 13, 4], ["barril", 10, 7], ["caixote", 11, 7], ["prateleira", 14, 3],
+    // Adega
+    ["porta", 24, 5],
+    ["tonel", 18, 3], ["tonel", 20, 3], ["barril", 22, 3], ["barril", 18, 7], ["caixote", 21, 7],
+    ["lampiao", 23, 6, false], ["castical", 17, 4],
+    // Túnel dos Contrabandistas
+    ["barricada", 28, 4], ["barricada", 28, 6], ["tocha", 27, 3], ["caixote", 31, 3], ["caixote", 32, 3],
+    ["tesouro", 33, 6], ["bau", 33, 3],
+    // Quartos dos Hóspedes
+    ["porta", 24, 14],
+    ["cama", 21, 9], ["cadeira", 22, 9], ["castical", 25, 9, false], ["bau", 25, 11],
+    ["cama", 21, 16], ["estante", 25, 15], ["mesa", 21, 15],
+    // Estábulo
+    ["feno", 27, 11], ["feno", 28, 11], ["feno", 32, 12], ["cocho", 32, 15], ["barril", 27, 16], ["lanterna", 31, 11, false],
+    // Quintal e Trigal
+    ["arvore", 3, 11], ["arvore", 6, 15], ["arvore", 2, 18], ["arvore", 33, 21],
+    ["arbusto", 4, 14], ["arbusto", 14, 22], ["tronco", 5, 6], ["pedra", 13, 1],
+  ],
+  foes: [
+    ["bandido", 11, 15], ["thug", 17, 13], ["spy", 23, 12],
+    ["giant-rat", 19, 6], ["giant-rat", 22, 4], ["swarm-of-rats", 20, 5],
+    ["wererat-hybrid", 29, 4], ["wererat-hybrid", 30, 6], ["bandit-captain", 32, 5], ["mimico", 33, 7, "bau"],
+    ["bandido", 30, 14], ["scout", 5, 10], ["mastiff", 30, 9],
+  ],
+  folk: [["estalajadeiro", 16, 19], ["mensageira", 20, 19], ["taverneira", 15, 10], ["cozinheiro", 12, 5]],
+  rooms: [
+    ["Praça da Vila", [[7, 17, 34, 23], [4, 18, 6, 23]]],
+    ["Salão da Estalagem", [[9, 8, 20, 17]]],
+    ["Cozinha", [[9, 2, 16, 8]]],
+    ["Adega", [[16, 2, 24, 8]]],
+    ["Túnel dos Contrabandistas", [[24, 1, 34, 8]]],
+    ["Quartos dos Hóspedes", [[20, 8, 26, 17]]],
+    ["Estábulo", [[26, 10, 34, 17]]],
+  ],
+  rest: "Quintal e Trigal",
+  dark: { rooms: ["Adega", "Túnel dos Contrabandistas", "Quartos dos Hóspedes", "Estábulo"], terrain: "puzTmc_%" },
+  weather: "folhas",
+  sounds: ["fogueira", "vento"],
+};
+
+/** Forja anã escavada em basalto e obsidiana, com trilhos, engrenagens, salão de bigornas, ponte sobre magma e cofre de runas. */
+const FORGE: Sample = {
+  name: "Forja de Cinza e Ferro",
+  about: "Uma forja anã escavada em basalto e obsidiana, com trilhos, engrenagens, salão de bigornas, ponte sobre magma e cofre de runas.",
+  rows: drawing(`
+RRRRRRRRRR]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+RRRCCC[[[[Rpppppppppp]]]][[[[[[[[[[[[]
+RRCC[[[[[[Rpp&&&&&&pp]]]eeejjjppppp[]]
+RRC[[[!![[Rpp&&&&&&pp]]]eeeeeeepppp[]]
+RR[[[!!![[Rpp&&&&&&pp]]]ejjjeeepppp[]]
+RR[[[[[[[[Rpp&&&&&&pp]]]ppppppppppp[]]
+RCCC[[[[[[Rpppppppppp]]]ppppppppppp[]]
+R[[[[[[[[[]]]]]p]]]]]]]]]]]p]]]]]]]]]]
+R[[[[[[[[[Rppp[p[ppp]ll!ll!p[[[[[[[[]]
+RC[[[[[[[[Rpp[[[[[pp]l!lll!p[[&&&[[[]]
+RC[[[[[[[[Rpp[[[[[pp]l&&&&&[[[&!&[[[]]
+RC[[[&&&[[]pp[[[[[pp]l&&&&&[[[&l&[[[]]
+RC[[[&&&[[Cpp[[[[[pp&&&&&&&[[[&l&[[[]]
+RC[[[&&&[[]pp[[[[[pp]l&&&&&[[[&!&[[[]]
+RCCC[[[[[[Rpp[[[[[pp]l!lll![[[&&&[[[]]
+RRCC[[[[[[Rppppppppp]ll!ll![[[[[[[[[]]
+RRR[[[[[[[]]]]]p]]]]]]l!ll!][[[[[[[[]]
+RRR[[[!![[Rppppppppp]lll!ll][[[l!l[[]]
+RRCC[[!![[Rpp[[[[[pp]l!lll!][[lf!fl[]]
+RRCCC[[[[[Rpp[[[[[pp]ll!ll!][[[l!l[[]]
+RRRCCC[[[[Rpp[[[[[pp]]]]]]]]][[[[[[[]]
+RRRR[[[[[[Rpp[[[[[pp]xxxxxxx][[[[[[[]]
+RRRRR[[[[[Rppppppppp]xxxxxxx][[[[[[[]]
+RRRRRRCC[[Rppppppppp]xxxxxxx][[[[[[[]]
+RRRRRRRCCC]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+RRRRRRRRRRxxxxxxxxxxxxxxxxxxxxxxxxxxxx`),
+  heights: { "]": "3", R: "3", l: "0", "!": "0", x: "0", f: "1" },
+  raised: [[0, 0, 3, 5, 2], [0, 21, 5, 25, 2], [24, 2, 30, 4, 2, "ej"], [13, 21, 17, 23, 2, "[p"]],
+  props: [
+    // Patamar das Cinzas
+    ["porta", 10, 12],
+    ["fogueira", 5, 10], ["tenda", 4, 8], ["vagoneta", 7, 13], ["trilho", 8, 12], ["trilho", 9, 12],
+    ["estalagmite", 3, 14], ["estalagmite", 8, 16], ["gema", 9, 9], ["caixote", 5, 15], ["barril", 4, 15],
+    // Galeria dos Trilhos
+    ["porta", 15, 7], ["porta", 15, 16],
+    ["trilho", 11, 12], ["trilho", 13, 12], ["trilho", 15, 12], ["trilho", 17, 12], ["trilho", 19, 12],
+    ["vagoneta", 12, 11], ["espinhos", 16, 11], ["espinhos", 18, 14],
+    ["estalagmite", 11, 9], ["estalagmite", 18, 15], ["gema", 12, 15], ["gema", 19, 9], ["tocha", 14, 10],
+    // Casa das Engrenagens
+    ["engrenagem", 12, 2], ["engrenagem", 18, 2], ["engrenagem", 15, 5],
+    ["alavanca", 11, 4], ["alavanca", 19, 4], ["runa", 15, 2], ["espinhos", 13, 6],
+    ["caixote", 11, 6], ["barril", 19, 6], ["tocha", 12, 4, false],
+    // Salão das Bigornas
+    ["fornalha", 14, 22], ["fornalha", 16, 22, false], ["fole", 12, 22], ["fole", 18, 22],
+    ["bigorna", 14, 19], ["bigorna", 16, 19], ["tina", 13, 19], ["tina", 17, 19],
+    ["armeria", 11, 18], ["armeria", 19, 18], ["pilhaferro", 11, 20], ["pilhaferro", 19, 20],
+    ["tocha", 12, 17], ["braseiro", 18, 17],
+    // Ponte sobre o Magma
+    ["tocha", 22, 10], ["tocha", 26, 10, false],
+    // Câmara de Fundição
+    ["porta", 27, 7],
+    ["cadinho", 30, 14], ["cadinho", 34, 14, false], ["fornalha", 35, 9], ["fole", 34, 9],
+    ["pilhaferro", 29, 21], ["armeria", 35, 22], ["tina", 30, 22], ["estalagmite", 35, 16], ["tocha", 28, 11],
+    // Cofre das Runas
+    ["altar", 28, 3], ["runa", 25, 3], ["runa", 31, 3, false],
+    ["pilhaferro", 34, 2], ["tesouro", 35, 4], ["bau", 35, 2], ["cristal", 25, 5], ["cristal", 35, 6],
+    // Fendas de Obsidiana
+    ["estalagmite", 6, 5], ["gema", 5, 19],
+  ],
+  foes: [
+    ["duergar", 13, 10], ["duergar", 17, 13], ["magma-mephit", 14, 14], ["magma-mephit", 18, 10],
+    ["duergar", 17, 4], ["magmin", 13, 3], ["gargoyle", 19, 5, "estatua"],
+    ["azer", 13, 21], ["azer", 17, 21], ["animated-armor", 11, 22, "armadura"],
+    ["hell-hound", 24, 11], ["hell-hound", 24, 13],
+    ["salamander", 31, 21], ["azer", 29, 15], ["magmin", 34, 20],
+    ["earth-elemental", 32, 5], ["mimico", 34, 5, "bau"],
+    ["giant-fire-beetle", 8, 4], ["giant-fire-beetle", 8, 19],
+  ],
+  folk: [["mineira", 6, 11], ["ferreiro", 4, 11], ["engenhoqueiro", 14, 4]],
+  rooms: [
+    ["Patamar das Cinzas", [[2, 7, 10, 17]]],
+    ["Galeria dos Trilhos", [[10, 7, 20, 16]]],
+    ["Casa das Engrenagens", [[10, 0, 22, 7]]],
+    ["Salão das Bigornas", [[10, 16, 20, 24]]],
+    ["Ponte sobre o Magma", [[20, 8, 27, 19]]],
+    ["Câmara de Fundição", [[27, 7, 37, 24]]],
+    ["Cofre das Runas", [[22, 0, 37, 7]]],
+  ],
+  rest: "Fendas de Obsidiana",
+  dark: { rooms: ["Galeria dos Trilhos", "Casa das Engrenagens", "Salão das Bigornas", "Ponte sobre o Magma", "Câmara de Fundição", "Cofre das Runas"], terrain: "p[&ej" },
+  weather: "brasas",
+  sounds: ["caverna", "fogueira"],
+};
+
+/** Santuário de arenito cercado por oásis e dunas, com pátio de obeliscos, galeria das serpentes, salão solar, ossário e cripta do faraó. */
+const TEMPLE: Sample = {
+  name: "Santuário das Areias Esquecidas",
+  about: "Um santuário de arenito cercado por oásis e dunas, com pátio de obeliscos, galeria das serpentes, salão solar, ossário e cripta do faraó.",
+  rows: drawing(`
+sssssssssssss)))))))))))))))))))))))))))
+ssRRssss--sss)v(TT(((((v)TT;;;;;;TT;;;;)
+sRRRsss---sss)v((((((((v);;;;;;;;;;;;;;)
+sssssEEssssss)(((((((((()T;;;;;;;TT;;;;)
+sssssssEsssss)(((((((((()T;;;;;;;;;;;;;)
+sssss--ssssss)(((((((((()T;;;;;;;;;;;;;)
+sssss--ssssss)((((((((((;;T;;;;;;;;;;;;)
+ssEssssssssss)v((((((((v);;;;;;;;;;;;;;)
+sssssssRRssss)v(TT(((((v);;;;;;;;;;;;;;)
+ssssssRRRssss)))))())))))))));))))))))))
+sssssssssssss)((((((((()(((((;()O;;;;;;)
+sssssss(((((()((((((((()((YYY(()O;;ee;;)
+ssssss((((((()((((((((()((YYY((;O;eeee;)
+ssssss((((((()((((((((()((YYY(()O;;ee;;)
+ssssgAAgg(((((((((((((((((YYY(()O;;;;;;)
+sssgAAaAgg((()((((((((()((((((()O;;;;;;)
+ssggAaaAggs(()((((((((()((((((()O;;;;;;)
+sssgAAaAggsss)((((((((())))))())O;;;;;;)
+ssssgAAggssss)((((((((();;OOOO();;;;;;;)
+sssssggssssss)))))))))));;OOOO();;;;;;;)
+sssssssssssss)ss--sssss);;;;;;;;;;;;;;;)
+ss--ssssEssss)sssssssss);;;;;;;);;;;;;;)
+ss--ssssssssssssssEssss);;OOOO();;;;;;;)
+sssssssssssss)sssssssss);;;;;;;);;;;;;;)
+sssssEsssssss)))))))))))))))))))))))))))
+ssssssssssssssssssssssssssssssssssssssss`),
+  heights: { ")": "3", R: "3", a: "0", A: "0", v: "0", "-": "0" },
+  raised: [[0, 0, 5, 4, 2], [0, 22, 6, 25, 2], [13, 10, 13, 19, 4, ")"], [26, 11, 28, 14, 2, "Y"], [34, 11, 37, 13, 2, "e"]],
+  props: [
+    // Oásis da Caravana
+    ["porta", 13, 14],
+    ["coqueiro", 3, 15], ["coqueiro", 9, 14], ["coqueiro", 4, 19],
+    ["cacto", 1, 16], ["cacto", 11, 19], ["cacto", 6, 22],
+    ["pavilhao", 6, 20], ["pavilhao", 10, 21], ["fogueira", 8, 20],
+    ["barril", 7, 20], ["urna", 11, 22], ["placa", 11, 16],
+    // Pátio dos Obeliscos
+    ["porta", 18, 9], ["porta", 23, 14],
+    ["obelisco", 16, 12], ["obelisco", 16, 16],
+    ["esfinge", 21, 12], ["pira", 19, 12], ["pira", 19, 16],
+    ["bacia", 18, 14], ["espelhosol", 20, 14], ["urna", 15, 18],
+    // Galeria das Serpentes
+    ["porta", 24, 6],
+    ["estatuacobra", 16, 3], ["estatuacobra", 21, 3],
+    ["incensario", 17, 5], ["incensario", 20, 5, false],
+    ["urna", 15, 2], ["urna", 22, 2], ["urna", 15, 7],
+    ["espinhos", 18, 6], ["bacia", 18, 2],
+    // Salão do Disco Solar
+    ["porta", 29, 9], ["porta", 31, 12], ["porta", 29, 17],
+    ["espelhosol", 27, 12], ["espelhosol", 27, 14],
+    ["pira", 25, 11], ["pira", 25, 15, false],
+    ["obelisco", 29, 11], ["incensario", 30, 15], ["bacia", 25, 13], ["pilhaossos", 30, 11],
+    // Câmara das Urnas
+    ["urna", 27, 2], ["urna", 29, 2], ["urna", 33, 2], ["urna", 36, 2],
+    ["pilhaossos", 28, 7], ["pilhaossos", 35, 7], ["incensario", 32, 4, false],
+    ["bau", 37, 3], ["caixao", 37, 6],
+    // Ossário Soterrado
+    ["porta", 31, 20],
+    ["caixao", 25, 19], ["caixao", 25, 22], ["pilhaossos", 27, 23], ["pilhaossos", 29, 19],
+    ["urna", 30, 23], ["incensario", 26, 21, false],
+    // Cripta do Faraó
+    ["sarcofago", 36, 12], ["sarcofago", 37, 18],
+    ["pira", 33, 11], ["pira", 33, 14, false],
+    ["estatuacobra", 33, 19], ["urna", 37, 10], ["urna", 37, 15],
+    ["pilhaossos", 34, 17], ["tesouro", 37, 12], ["altar", 35, 10],
+    // Dunas e Espinheiros
+    ["cacto", 3, 6], ["cacto", 9, 4], ["obelisco", 10, 7], ["pedra", 5, 10],
+  ],
+  foes: [
+    ["jackal", 5, 8], ["jackal", 8, 6], ["giant-scorpion", 2, 10],
+    ["gargoyle", 21, 16, "esfinge"], ["dust-mephit", 17, 15], ["dust-mephit", 20, 17],
+    ["giant-poisonous-snake", 17, 4], ["giant-poisonous-snake", 20, 7], ["basilisk", 19, 3],
+    ["cult-fanatic", 28, 13], ["acolyte", 26, 15], ["acolyte", 29, 14], ["esqueleto", 29, 16, "pilhaossos"],
+    ["swarm-of-beetles", 30, 5], ["swarm-of-beetles", 34, 4], ["shadow", 31, 7], ["mimico", 36, 5, "bau"],
+    ["ghoul", 27, 20], ["minotaur-skeleton", 28, 21],
+    ["mummy", 35, 15], ["wight", 34, 21], ["esqueleto", 35, 19, "pilhaossos"],
+  ],
+  folk: [["comerciante", 8, 19], ["batedora", 10, 15], ["sacerdotisa", 26, 16]],
+  rooms: [
+    ["Oásis da Caravana", [[0, 13, 13, 25]]],
+    ["Pátio dos Obeliscos", [[13, 9, 23, 19]]],
+    ["Galeria das Serpentes", [[13, 0, 24, 9]]],
+    ["Salão do Disco Solar", [[23, 9, 31, 17]]],
+    ["Câmara das Urnas", [[24, 0, 39, 9]]],
+    ["Ossário Soterrado", [[23, 17, 31, 24]]],
+    ["Cripta do Faraó", [[31, 9, 39, 24]]],
+  ],
+  rest: "Dunas e Espinheiros",
+  dark: { rooms: ["Galeria das Serpentes", "Salão do Disco Solar", "Câmara das Urnas", "Ossário Soterrado", "Cripta do Faraó"], terrain: "(;OYevT" },
+  weather: "polen",
+  sounds: ["vento", "caverna"],
+};
+
+const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE, estalagem: TAVERN, forja: FORGE, templo: TEMPLE };
 export type SampleId = keyof typeof SAMPLES;
 export const SAMPLE_IDS = Object.keys(SAMPLES) as [SampleId, ...SampleId[]];
 export const sampleInfo = (id: SampleId) => {

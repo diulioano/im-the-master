@@ -194,17 +194,20 @@ Com a ferramenta Luz, o mestre escurece uma sala por clique, com o pincel, ou o 
 - Monstro no breu some da tela de quem não o enxerga. Os colegas aparecem sempre.
 - Ao rolar a iniciativa, só entra quem o grupo vê. Se alguém já mostrado ficou no breu, o mestre recebe um papel com o nome dele e o botão para pôr no combate.
 
-A mina que vem de exemplo já é escura, o porão do navio naufragado também, e os salões internos do palácio jogam com candelabros e braseiros acesos e apagados.
+A mina que vem de exemplo já é escura, o porão do navio naufragado também, e o palácio, a estalagem, a forja e o templo jogam com luzes acesas e apagadas (candelabros, braseiros, castiçais, fornalhas, cadinhos, runas, piras e incensários).
 
 ## Mapas prontos
 
-São três, com salas marcadas, objetos no lugar e monstros escondidos:
+São seis, com salas marcadas, objetos no lugar e monstros escondidos:
 
 - **Mina do Uivo:** uma trilha na neve e a mina embaixo dela.
 - **Naufrágio da Andorinha:** um navio partido ao meio no recife. O grupo começa na praia e chega à cabine do capitão, ao porão alagado, ao alojamento e ao paiol.
 - **Palácio da Rosa Dourada:** um palácio de mármore com jardins de rosas e espelhos d'água, saguão, salão do trono em desnível, salão de banquetes, galeria de retratos, jardim de inverno, câmara do conselho, aposentos reais, observatório arcano e cofre da coroa.
+- **Estalagem do Javali Caolho:** uma estalagem de estrada no outono, com praça, salão, cozinha, estábulo, quartos, adega e um túnel de contrabandistas.
+- **Forja de Cinza e Ferro:** uma forja anã escavada em basalto e obsidiana, com trilhos, casa das engrenagens, salão das bigornas, ponte sobre magma, câmara de fundição e cofre das runas.
+- **Santuário das Areias Esquecidas:** um santuário de arenito cercado por oásis e dunas, com pátio de obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário e cripta do faraó.
 
-A mesa nova já vem com os três, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
+A mesa nova já vem com os seis, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
 ### Levar um mapa a outra mesa
 

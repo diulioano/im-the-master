@@ -402,7 +402,7 @@ function Mood({ map }: { map: MapView }) {
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "c", "Z", "n", "s", "b", "a", "o", "D", "N", "u", "e", "j", "w"];
+const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run, view } = useTable();

@@ -222,7 +222,7 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
           <input type="checkbox" className="mt-1 size-5 accent-pen" checked={sample} onChange={(e) => setSample(e.target.checked)} />
           <span>
             <span className="label block">Começar com mapas prontos</span>
-            <span className="text-sm text-graphite">Uma mina na neve, um navio naufragado e um palácio real, com salas marcadas e monstros escondidos. Dá para apagar depois.</span>
+            <span className="text-sm text-graphite">Seis cenários prontos — mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto — com salas marcadas e monstros escondidos. Dá para apagar depois.</span>
           </span>
         </label>
         <Btn type="submit" look="main" className="self-start" disabled={busy}>

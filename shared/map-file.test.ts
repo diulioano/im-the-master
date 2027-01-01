@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe("mapa em arquivo", () => {
-  it("os três mapas prontos vão e voltam iguais, em outra mesa", () => {
+  it("todos os mapas prontos vão e voltam iguais, em outra mesa", () => {
     for (const id of SAMPLE_IDS) {
       state = withSampleMap(start(), ctx.newId, id);
       const out = fileNow();
