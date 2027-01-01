@@ -64,20 +64,35 @@ export const TERRAINS = {
   "~": { id: "jardim", name: "Jardim real", height: 1 },
   "^": { id: "telhado", name: "Telhado real", height: 3 },
   "@": { id: "escadaria", name: "Escadaria", height: 1 },
+  // Taverna e vila
+  "%": { id: "palha", name: "Palha", height: 1 },
+  ":": { id: "enxaimel", name: "Parede enxaimel", height: 3 },
+  "/": { id: "telhabarro", name: "Telha de barro", height: 3 },
+  "_": { id: "lajota", name: "Lajota de barro", height: 1 },
+  // Forja e vulcão
+  "[": { id: "basalto", name: "Basalto", height: 1 },
+  "]": { id: "obsidiana", name: "Obsidiana", height: 3 },
+  "&": { id: "gradechao", name: "Grade metálica", height: 1 },
+  "!": { id: "brasa", name: "Brasas vivas", height: 0 },
+  // Templo e cripta
+  "(": { id: "arenito", name: "Arenito", height: 1 },
+  ")": { id: "muroarenito", name: "Muro de arenito", height: 3 },
+  ";": { id: "catacumba", name: "Laje de cripta", height: 1 },
+  "-": { id: "areiamovedica", name: "Areia movediça", height: 0 },
 } as const;
 export type Terrain = keyof typeof TERRAINS;
 export const TERRAIN_KEYS = Object.keys(TERRAINS) as Terrain[];
 
 /** Paredes inteiras: bloqueiam o passo, o alcance pintado e o posicionamento automático. */
-const WALLS = new Set<string>(["r", "k", "R", "V", "K", "I", "J", "#", "^"]);
+const WALLS = new Set<string>(["r", "k", "R", "V", "K", "I", "J", "#", "^", ":", "/", "]", ")"]);
 export const isWall = (t: string): boolean => WALLS.has(t);
 
 /** Perigos que ninguém pisa por engano num clique (quem quiser mesmo, arrasta a peça). */
-const HAZARDS = new Set<string>(["l", "v", "f", "x", "E", "W"]);
+const HAZARDS = new Set<string>(["l", "v", "f", "x", "E", "W", "!", "-"]);
 export const isHazard = (t: string): boolean => HAZARDS.has(t);
 
 /** Terrenos vivos que ganham traços animados no tabuleiro (respeitando o modo calmo). */
-export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A", "D", "U", "W", "G", "X", "Y", "J", "*"];
+export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A", "D", "U", "W", "G", "X", "Y", "J", "*", "&", "!", "-"];
 const ANIMATED = new Set<string>(ANIMATED_TERRAINS);
 export const isAnimatedTerrain = (t: string): t is Terrain => ANIMATED.has(t);
 

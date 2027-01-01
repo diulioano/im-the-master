@@ -5,7 +5,7 @@ import { isLit } from "./light";
 import { FOG, TERRAINS, cellOf, isHazard, isWall } from "./map";
 import { CommandSchema, apply, emptyRoom, type RoomState } from "./room";
 import { SAMPLE_IDS, sampleInfo, withEverySample, withSampleMap, type SampleId } from "./sample";
-import { PROP_IDS, isPalaceProp, monsterOf } from "./srd";
+import { PROP_IDS, isForgeProp, isPalaceProp, isTavernProp, isTempleProp, monsterOf } from "./srd";
 import { viewFor } from "./view";
 import { pathsFrom, type Walker } from "./walk";
 
@@ -114,6 +114,86 @@ describe("palácio", () => {
     expect(tokens.some((t) => t.monster === "animated-armor" && t.look === "armadura" && !t.hidden)).toBe(true);
     expect(tokens.some((t) => t.monster === "flying-sword" && t.look === "panoplia" && !t.hidden)).toBe(true);
     expect(tokens.some((t) => t.monster === "gargoyle" && t.look === "leao" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "mimico" && t.look === "bau" && !t.hidden)).toBe(true);
+  });
+});
+
+describe("estalagem", () => {
+  const { map, tokens } = lay("estalagem");
+  const room = (name: string) => map.rooms.find((r) => r.name === name)!.cells;
+
+  it("não sobra quadrado fora de sala e todos os terrenos e objetos novos aparecem na estalagem", () => {
+    expect(new Set(map.rooms.flatMap((r) => r.cells)).size).toBe(map.w * map.h);
+    for (const t of ["%", ":", "/", "_"]) expect(map.terrain, t).toContain(t);
+    const looks = new Set(tokens.map((t) => t.look));
+    for (const p of PROP_IDS.filter(isTavernProp)) expect(looks.has(p), p).toBe(true);
+  });
+  it("do quintal se veem as paredes de fora sem escuro nem paredes internas", () => {
+    const outside = room("Quintal e Trigal");
+    expect(outside.some((c) => map.terrain[c] === ":" || map.terrain[c] === "/")).toBe(true);
+    for (const c of outside) expect(map.dark![c], String(c)).toBe("0");
+    for (const [x, y] of [[16, 4], [24, 4], [20, 11]] as const) expect(isWall(map.terrain[cellOf(map, x, y)]!) && !outside.includes(cellOf(map, x, y))).toBe(true);
+  });
+  it("castiçais combinam acesos e apagados, e o mímico nasce disfarçado de baú", () => {
+    const litStates = (look: string) => tokens.filter((t) => t.look === look).map((t) => isLit(t));
+    expect(litStates("castical")).toContain(true);
+    expect(litStates("castical")).toContain(false);
+    expect(tokens.some((t) => t.monster === "mimico" && t.look === "bau" && !t.hidden)).toBe(true);
+  });
+});
+
+describe("forja", () => {
+  const { map, tokens } = lay("forja");
+  const room = (name: string) => map.rooms.find((r) => r.name === name)!.cells;
+
+  it("não sobra quadrado fora de sala e todos os terrenos e objetos novos aparecem na forja", () => {
+    expect(new Set(map.rooms.flatMap((r) => r.cells)).size).toBe(map.w * map.h);
+    for (const t of ["[", "]", "&", "!"]) expect(map.terrain, t).toContain(t);
+    const looks = new Set(tokens.map((t) => t.look));
+    for (const p of PROP_IDS.filter(isForgeProp)) expect(looks.has(p), p).toBe(true);
+  });
+  it("das fendas externas se veem as paredes de obsidiana sem escuro nem paredes internas", () => {
+    const outside = room("Fendas de Obsidiana");
+    expect(outside.some((c) => map.terrain[c] === "]")).toBe(true);
+    for (const c of outside) expect(map.dark![c], String(c)).toBe("0");
+    for (const [x, y] of [[22, 3], [27, 18], [14, 16]] as const) expect(isWall(map.terrain[cellOf(map, x, y)]!) && !outside.includes(cellOf(map, x, y))).toBe(true);
+  });
+  it("fornalhas, cadinhos e runas combinam acesos e apagados, e emboscadas nascem disfarçadas", () => {
+    const litStates = (look: string) => tokens.filter((t) => t.look === look).map((t) => isLit(t));
+    for (const lamp of ["fornalha", "cadinho", "runa"]) {
+      expect(litStates(lamp), lamp).toContain(true);
+      expect(litStates(lamp), lamp).toContain(false);
+    }
+    expect(tokens.some((t) => t.monster === "gargoyle" && t.look === "estatua" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "animated-armor" && t.look === "armadura" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "mimico" && t.look === "bau" && !t.hidden)).toBe(true);
+  });
+});
+
+describe("templo", () => {
+  const { map, tokens } = lay("templo");
+  const room = (name: string) => map.rooms.find((r) => r.name === name)!.cells;
+
+  it("não sobra quadrado fora de sala e todos os terrenos e objetos novos aparecem no templo", () => {
+    expect(new Set(map.rooms.flatMap((r) => r.cells)).size).toBe(map.w * map.h);
+    for (const t of ["(", ")", ";", "-"]) expect(map.terrain, t).toContain(t);
+    const looks = new Set(tokens.map((t) => t.look));
+    for (const p of PROP_IDS.filter(isTempleProp)) expect(looks.has(p), p).toBe(true);
+  });
+  it("das dunas externas se veem os muros de arenito sem escuro nem paredes internas", () => {
+    const outside = room("Dunas e Espinheiros");
+    expect(outside.some((c) => map.terrain[c] === ")")).toBe(true);
+    for (const c of outside) expect(map.dark![c], String(c)).toBe("0");
+    for (const [x, y] of [[23, 12], [24, 3], [31, 14]] as const) expect(isWall(map.terrain[cellOf(map, x, y)]!) && !outside.includes(cellOf(map, x, y))).toBe(true);
+  });
+  it("piras e incensários combinam acesos e apagados, e emboscadas nascem disfarçadas", () => {
+    const litStates = (look: string) => tokens.filter((t) => t.look === look).map((t) => isLit(t));
+    for (const lamp of ["pira", "incensario"]) {
+      expect(litStates(lamp), lamp).toContain(true);
+      expect(litStates(lamp), lamp).toContain(false);
+    }
+    expect(tokens.some((t) => t.monster === "gargoyle" && t.look === "esfinge" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "esqueleto" && t.look === "pilhaossos" && !t.hidden)).toBe(true);
     expect(tokens.some((t) => t.monster === "mimico" && t.look === "bau" && !t.hidden)).toBe(true);
   });
 });

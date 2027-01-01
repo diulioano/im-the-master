@@ -497,6 +497,18 @@ As cinco últimas letras maiúsculas (`I`, `J`, `Q`, `Y`, `Z`) entraram aqui; de
 
 O **Palácio da Rosa Dourada** (45 por 30, 11 áreas) junta todos os terrenos e objetos novos: começa revelado nos jardins da entrada, já mostrando a fachada de mármore e vitrais, traz emboscadas disfarçadas (`armadura`, `panoplia`, `leao` e `bau`) e alterna salões ensolarados com salas escuras à luz de candelabros e braseiros.
 
+## Taverna, forja e templo
+
+Doze terrenos novos (4 por cenário, usando símbolos ASCII imprimíveis sem dígitos nem `.` ou `?`): palha (`%`), parede enxaimel (`:`), telha de barro (`/`) e lajota de barro (`_`) para taverna e vila; basalto (`[`), obsidiana (`]`), grade metálica (`&`) e brasas vivas (`!`) para forja e vulcão; arenito (`(`), muro de arenito (`)`), laje de cripta (`;`) e areia movediça (`-`) para templo e cripta. Parede enxaimel, telha de barro, obsidiana e muro de arenito são paredes; brasas vivas e areia movediça são perigos; grade metálica, brasas vivas e areia movediça são animadas. Brasas vivas também soltam fagulhas no clima `brasas`, e `%`, `:`, `_`, `&` e `;` contam como áreas abrigadas.
+
+Foram adicionados 39 objetos desenhados à mão em três módulos novos (`src/ink/tavern.ts`, `src/ink/forge.ts` e `src/ink/temple.ts`), organizados nos grupos "Taverna e vila", "Forja e masmorra" e "Templo e cripta" da gaveta de Peças e com palavras-chave próprias na busca. Sete deles iluminam e tremeluzem (com versão apagada): `fogao`, `castical`, `fornalha`, `cadinho`, `runa`, `pira` e `incensario`. Os itens estruturais e grandes bloqueiam o passo em `shared/walk.ts`; os baixos e planos (como `alcapao`, `trilho` e `urna`) ficam livres.
+
+Os três novos mapas prontos fecham o conjunto com seis cenários:
+
+- **Estalagem do Javali Caolho** (36 por 24, 8 áreas, clima `folhas`, sons `fogueira` e `vento`): praça da vila, salão, cozinha, estábulo, quartos, adega, túnel dos contrabandistas e quintal com trigal.
+- **Forja de Cinza e Ferro** (38 por 26, 8 áreas, clima `brasas`, sons `caverna` e `fogueira`): patamar das cinzas, galeria dos trilhos, casa das engrenagens, salão das bigornas, ponte sobre o magma, câmara de fundição, cofre das runas e fendas de obsidiana.
+- **Santuário das Areias Esquecidas** (40 por 26, 8 áreas, clima `polen`, sons `vento` e `caverna`): oásis da caravana, pátio dos obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário soterrado, cripta do faraó e dunas com espinheiros.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

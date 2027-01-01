@@ -10,7 +10,7 @@ import { formatMeters, roomRevealed } from "../../shared/map";
 import { PAPER_LOOKS } from "../../shared/papers";
 import type { BookItem } from "../../shared/items";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
-import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isPalaceProp, isSeaProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isForgeProp, isPalaceProp, isSeaProp, isTavernProp, isTempleProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
 import type { Spell } from "../../shared/spells";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
@@ -138,7 +138,22 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
               text: `${RACE_LABEL[race]}. Entra escondido, com 4 PV.`,
             });
           }),
-          ...PROP_IDS.map((id) => put({ kind: "objeto", prop: id }, PROPS[id], "objeto", id, { ...(isSeaProp(id) ? { words: "por peca objeto navio mar praia pirata naufragio" } : isPalaceProp(id) ? { words: "por peca objeto palacio corte castelo real salao nobre trono jardim" } : {}), text: "Entra à vista de todos." })),
+          ...PROP_IDS.map((id) =>
+            put({ kind: "objeto", prop: id }, PROPS[id], "objeto", id, {
+              ...(isSeaProp(id)
+                ? { words: "por peca objeto navio mar praia pirata naufragio" }
+                : isPalaceProp(id)
+                  ? { words: "por peca objeto palacio corte castelo real salao nobre trono jardim" }
+                  : isTavernProp(id)
+                    ? { words: "por peca objeto taverna vila estalagem bar pousada estabulo adega" }
+                    : isForgeProp(id)
+                      ? { words: "por peca objeto forja masmorra vulcao mina ferreiro anao lava" }
+                      : isTempleProp(id)
+                        ? { words: "por peca objeto templo cripta deserto tumba ruinas farao oasis" }
+                        : {}),
+              text: "Entra à vista de todos.",
+            }),
+          ),
           tool("terreno", "Terreno", "Pinta o chão, a água, a parede.", "pintar desenhar chao"),
           tool("altura", "Altura", "Sobe e desce o terreno.", "pintar nivel buraco"),
           tool("revelar", "Revelar", "Abre e cobre salas, ou um pedaço com o pincel.", "nevoa cobrir marcar sala"),

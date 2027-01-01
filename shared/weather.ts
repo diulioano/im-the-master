@@ -12,9 +12,9 @@ export const BED_IDS = Object.keys(BEDS) as [Bed, ...Bed[]];
 export const BEDS_MAX = 3;
 
 /** Chão que costuma ficar a céu aberto. Piso de pedra, madeira, tapete e mármore são de dentro. */
-const OUTDOORS = new Set("ghtdaobnislvwxqyzFACERVNBDUWGPSHL*~^");
+const OUTDOORS = new Set("ghtdaobnislvwxqyzFACERVNBDUWGPSHL*~^/[]!()-");
 /** De onde sobe brasa, quando o mapa tem. */
-const EMBERS = new Set("lfC");
+const EMBERS = new Set("lfC!");
 
 /**
  * Onde o clima cai, um caractere por quadrado. O que o mestre pintou escuro é coberto: não neva no

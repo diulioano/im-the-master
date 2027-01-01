@@ -82,6 +82,24 @@ describe("alcance a pé", () => {
     }
     const palaceOpen = row("pQYZ=+*~@", "111111011");
     expect(stopsWithin(from(palaceOpen, piece("a", 0, 0)), 30).size).toBe(8);
+    for (const wall of [":", "/", "]", ")"] as const) {
+      const m = row(`p${wall}p`, "131");
+      expect(stopsWithin(from(m, piece("a", 0, 0)), 30).size, wall).toBe(0);
+    }
+    for (const [h, lvl] of [["!", "0"], ["-", "0"]] as const) {
+      const m = row(`p${h}p`, `1${lvl}1`);
+      expect(stopsWithin(from(m, piece("a", 0, 0)), 30).size, h).toBe(0);
+    }
+    const newOpen = row("p%_[&(;p", "11111111");
+    expect(stopsWithin(from(newOpen, piece("a", 0, 0)), 30).size).toBe(7);
+    // Objetos sólidos barram o caminho; os baixos ou planos, não.
+    const hall = ground(["     "]);
+    for (const solid of ["balcao", "fornalha", "sarcofago"] as const) {
+      expect(stopsWithin(from(hall, piece("a", 0, 0), piece("o", 2, 0, { kind: "objeto", look: solid })), 30).size, solid).toBe(1);
+    }
+    for (const flat of ["alcapao", "trilho", "urna"] as const) {
+      expect(stopsWithin(from(hall, piece("a", 0, 0), piece("o", 2, 0, { kind: "objeto", look: flat })), 30).size, flat).toBe(4);
+    }
   });
 });
 

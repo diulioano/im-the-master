@@ -31,6 +31,8 @@ describe("clima do mapa", () => {
   it("brasa sobe da lava e do fogo; sem eles, do chão todo", () => {
     expect(skyOf({ terrain: "plf.", weather: "brasas" })).toBe("0110");
     expect(skyOf({ terrain: "pgr.", weather: "brasas" })).toBe("1110");
+    expect(skyOf({ terrain: "p!l.", weather: "brasas" })).toBe("0110");
+    expect(skyOf({ terrain: "/[(-%_&;", weather: "chuva" })).toBe("11110000");
   });
 
   it("quem joga não descobre pela neve o que a névoa cobre, e não recebe o nome do mapa", () => {

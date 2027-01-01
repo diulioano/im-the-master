@@ -123,7 +123,7 @@ const FILL_UP_TO = 9;
 /** Segurar parado este tempo aponta o lugar para a mesa. */
 const HOLD_MS = 520;
 const SIGNAL_MS = 3600;
-const FLICKERS = new Set(["fogueira", "tocha", "lareira", "lampiao", "candelabro", "braseiro", "lustre"]);
+const FLICKERS = new Set(["fogueira", "tocha", "lareira", "lampiao", "candelabro", "braseiro", "lustre", "fogao", "castical", "fornalha", "cadinho", "runa", "pira", "incensario"]);
 /** Quanto de tapete sobra em volta da folha, em quadrados. */
 const MAT_EDGE = 4.2;
 /** Mesa sem mapa: o tapete vazio. */
