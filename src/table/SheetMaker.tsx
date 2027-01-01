@@ -1,8 +1,10 @@
 /** Criar um personagem é recortar um boneco: escolhe pela figura, o site faz as contas. */
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PENCILS, baseFor, derive, draftCharacter, finalAbilities, modOf, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
+import { CLASS_GIST } from "../../shared/classes.text";
 import { SUBCLASSES, bumpsOf, expertiseOf, featuresOf, gainsAt, type Feature } from "../../shared/classes";
 import { signed } from "../../shared/dice";
+import { formatMeters } from "../../shared/map";
 import { plain, type Imported } from "../../shared/import";
 import { ABILITIES, ABILITY_NAME, ARMOR_IDS, CLASS_IDS, RACE_IDS, SKILLS, SKILL_IDS, WEAPON_IDS, armorOf, classOf, raceOf, weaponOf, type Ability, type ClassId, type RaceId, type SkillId } from "../../shared/srd";
 import { Btn, Cutout, Dialog, Field } from "../ui/kit";
@@ -11,6 +13,14 @@ import { useTable } from "./ctx";
 import type { FullSheet } from "./Sheet";
 
 const COLOR_NAME = ["vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa"];
+
+/** O que a raça dá, tirado da própria tabela. */
+function raceGist(id: RaceId): string {
+  const r = raceOf(id);
+  const plus = ABILITIES.filter((a) => r.bonus[a]);
+  const bonus = plus.length === ABILITIES.length ? "+1 em todos os atributos" : [...plus.map((a) => `+${r.bonus[a]} em ${ABILITY_NAME[a]}`), r.freeBonus && `+1 em ${r.freeBonus} à escolha`].filter(Boolean).join(", ");
+  return [bonus, r.darkvision && "Enxerga no escuro", r.speed < 9 && `Anda ${formatMeters(r.speed).replace(" ", "\u00a0")}, menos que os outros`].filter(Boolean).map((t) => `${String(t)}.`).join(" ");
+}
 
 type Props = { open: boolean; onClose: () => void; sheet?: FullSheet | undefined; startColor?: Character["color"]; /** Abre direto em trazer uma ficha pronta. */ bring?: boolean | undefined };
 export function SheetMaker({ open, onClose, sheet, startColor = PENCILS[5], bring = false }: Props) {
@@ -120,16 +130,18 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
       {SKILLS[s].name}
     </Btn>
   );
+  // No celular o retrato encolhe para o lado do nome: grande, ele escondia que se escolhe raça e classe.
+  const tight = window.innerWidth < 760;
   const trained = SKILL_IDS.filter((s) => c.skills.includes(s) || rules.given.includes(s));
 
   return (
     <>
       <div className="grid gap-x-8 gap-y-6 min-[760px]:grid-cols-[230px_1fr]">
         {from && <Came from={from} />}
-        <div className="flex flex-col gap-4 min-[760px]:sticky min-[760px]:top-0 min-[760px]:self-start">
-          <div className="relative grid h-64 place-items-center border-[2px] border-dashed border-pen-soft bg-paper-2">
+        <div className="flex flex-col gap-4 max-[759px]:grid max-[759px]:grid-cols-[112px_minmax(0,1fr)] max-[759px]:gap-y-2.5 min-[760px]:sticky min-[760px]:top-0 min-[760px]:self-start">
+          <div className="relative grid h-64 place-items-center border-[2px] max-[759px]:row-span-2 max-[759px]:h-auto border-dashed border-pen-soft bg-paper-2">
             <span key={`${c.race}${c.cls}`} className="animate-drop-in">
-              <Cutout of={{ ...c, name: c.name || "?" }} h={230} maxW={205} label={`${race.name}, ${cls.name}`} />
+              <Cutout of={{ ...c, name: c.name || "?" }} h={tight ? 140 : 230} maxW={tight ? 100 : 205} label={`${race.name}, ${cls.name}`} />
             </span>
           </div>
           <Field ref={nameField} label="Nome" autoFocus={!sheet && !from} maxLength={40} value={c.name} onChange={(e) => (set({ name: e.target.value }), setError(null))} error={error} autoComplete="off" />
@@ -141,7 +153,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
               ))}
             </div>
           </fieldset>
-          <p className="border-y-[1.6px] border-pen py-1.5 text-center">
+          <p className="border-y-[1.6px] border-pen py-1.5 text-center max-[759px]:hidden">
             <strong>{hp < d.maxHp && from ? `${hp} de ${d.maxHp}` : d.maxHp}</strong> PV · CA <strong>{d.ac}</strong> · iniciativa <strong>{signed(d.initiative)}</strong>
           </p>
         </div>
@@ -155,8 +167,8 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
               </button>
             </p>
           )}
-          <Picks legend="Raça" ids={RACE_IDS} current={c.race} onPick={pickRace} name={(id) => raceOf(id).name} art={(id) => ({ name: c.name || "?", race: id, cls: c.cls, level: 1, color: c.color })} />
-          <Picks legend="Classe" ids={CLASS_IDS} current={c.cls} onPick={pickClass} name={(id) => classOf(id).name} art={(id) => ({ name: c.name || "?", race: c.race, cls: id, level: 1, color: c.color })} />
+          <Picks legend="Raça" about={raceGist(c.race)} ids={RACE_IDS} current={c.race} onPick={pickRace} name={(id) => raceOf(id).name} art={(id) => ({ name: c.name || "?", race: id, cls: c.cls, level: 1, color: c.color })} />
+          <Picks legend="Classe" about={CLASS_GIST[c.cls]} ids={CLASS_IDS} current={c.cls} onPick={pickClass} name={(id) => classOf(id).name} art={(id) => ({ name: c.name || "?", race: c.race, cls: id, level: 1, color: c.color })} />
 
           <div className="flex flex-col gap-2">
             <fieldset className="flex items-center gap-3">
@@ -298,7 +310,10 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
         </div>
       </div>
       {/* Preso embaixo: a ficha é comprida, e no celular o botão ficava várias telas abaixo. */}
-      <div data-foot className="sticky bottom-0 z-10 -mx-5 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-[1.6px] border-pen-soft bg-paper px-5 pt-3 pb-4">
+      <div data-foot className="sticky bottom-0 z-10 -mx-5 mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t-[1.6px] border-pen-soft bg-paper px-5 pt-3 pb-4 max-[759px]:pt-2">
+        <p className="w-full text-sm min-[760px]:hidden">
+          {race.name}, {cls.name.toLowerCase()} · <strong>{d.maxHp}</strong> PV · CA <strong>{d.ac}</strong>
+        </p>
         <Btn look="main" className="text-lg" disabled={busy} onClick={() => void save()}>
           {sheet ? "Salvar" : "Recortar e entrar no jogo"}
         </Btn>
@@ -357,19 +372,26 @@ function Fixed({ label, value, site, max, onChange }: { label: string; value: nu
   return <Field label={label} inputMode="numeric" className="tabular-nums" placeholder={String(site)} value={value ?? ""} onChange={(e) => onChange(Math.min(max, Number(e.target.value.replace(/\D/g, ""))) || undefined)} hint={value && value !== site ? `A conta do site dá ${site}.` : ""} autoComplete="off" />;
 }
 
-function Picks<T extends string>({ legend, ids, current, onPick, name, art }: { legend: string; ids: T[]; current: T; onPick: (id: T) => void; name: (id: T) => string; art: (id: T) => CharacterSummary }) {
+function Picks<T extends string>({ legend, about, ids, current, onPick, name, art }: { legend: string; /** Uma frase sobre a escolhida. */ about: string; ids: T[]; current: T; onPick: (id: T) => void; name: (id: T) => string; art: (id: T) => CharacterSummary }) {
+  const titleId = useId();
   return (
-    <fieldset>
-      <legend className="label mb-1.5">{legend}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1.5">
+    // No computador a frase fica ao lado do título, para tudo caber numa tela; no celular, embaixo das figuras, para não as empurrar.
+    <div role="group" aria-labelledby={titleId} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
+      <span id={titleId} className="label max-[759px]:col-span-2">
+        {legend}
+      </span>
+      <p className="leading-snug max-[759px]:order-3 max-[759px]:col-span-2" aria-live="polite">
+        <strong className="text-pen">{name(current)}.</strong> {about}
+      </p>
+      <div className="col-span-2 grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1.5 max-[480px]:grid-cols-4 max-[480px]:gap-1">
         {ids.map((id) => (
-          <button key={id} type="button" aria-pressed={id === current} onClick={() => onPick(id)} className={`flex flex-col items-center justify-end gap-1 border-[1.6px] px-1 pt-1.5 pb-1 transition-transform hover:-translate-y-0.5 ${id === current ? "border-pen bg-marker" : "border-grid hover:border-pen-soft"}`}>
+          <button key={id} type="button" aria-pressed={id === current} onClick={() => onPick(id)} className={`flex flex-col items-center justify-end gap-1 border-[1.6px] px-0.5 pt-1.5 pb-1 transition-transform hover:-translate-y-0.5 ${id === current ? "border-pen bg-marker" : "border-grid hover:border-pen-soft"}`}>
             <Cutout of={art(id)} h={66} maxW={78} />
-            <span className="font-hand text-[0.84rem] leading-tight font-semibold text-pen">{name(id)}</span>
+            <span className="max-w-full font-hand text-[0.84rem] leading-tight font-semibold text-pen max-[480px]:text-[0.74rem]">{name(id)}</span>
           </button>
         ))}
       </div>
-    </fieldset>
+    </div>
   );
 }
 

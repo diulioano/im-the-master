@@ -58,11 +58,56 @@ const HUES = { monstro: "#d8262f", npc: "#f2c230", personagem: "#2f6fde", objeto
 /** Largura de um papel mais o vão, no varal folgado e no apertado. */
 const STEP = { big: 91, small: 73 };
 
-type VaralProps = { onSheet: (sheetId: string) => void; slim: boolean; onInvite: (() => void) | undefined; /** Abre o montador de ficha. */ onMake: () => void };
-export function Varal({ onSheet, slim, onInvite, onMake }: VaralProps) {
-  const { view, gm, run, select, online, passTurn } = useTable();
-  const { turn, tokens, sheets } = view;
+/** Começar, passar, voltar e encerrar o combate: só o mestre. */
+export function CombatButtons({ row }: { /** Numa linha só, embaixo dos outros botões. */ row?: boolean }) {
+  const { view, gm, run, passTurn } = useTable();
   const { ready, start } = useStart();
+  if (!gm || (!view.turn && !ready)) return null;
+  if (!view.turn)
+    return (
+      <Btn small onClick={start} title="Rolar a iniciativa de quem os jogadores estão vendo">
+        <Swords size={17} strokeWidth={2.4} /> <span className={row ? "" : "sr-only"}>Combate</span>
+      </Btn>
+    );
+  const next = (
+    <Btn small look="main" onClick={passTurn} title="Passar a vez (N)">
+      Próximo
+    </Btn>
+  );
+  const back = (
+    <Btn small icon onClick={() => void run({ t: "iniciativa.anterior" })} title="Voltar uma vez (Shift+N)" aria-label="Voltar uma vez">
+      <Undo2 size={16} strokeWidth={2.6} />
+    </Btn>
+  );
+  const end = (
+    <Btn small className={row ? "" : "flex-1 !px-2"} onClick={() => void run({ t: "iniciativa.encerrar" })} title="Encerrar o combate">
+      Encerrar
+    </Btn>
+  );
+  // "Próximo" é clicado a noite inteira: "Encerrar" não encosta nele.
+  if (row)
+    return (
+      <>
+        {end}
+        {back}
+        {next}
+      </>
+    );
+  return (
+    <>
+      {next}
+      <span className="flex gap-1">
+        {back}
+        {end}
+      </span>
+    </>
+  );
+}
+
+type VaralProps = { onSheet: (sheetId: string) => void; slim: boolean; /** O varal tem uma linha só dele: os botões do combate vêm na ponta. */ alone: boolean; onInvite: (() => void) | undefined; /** Abre o montador de ficha. */ onMake: () => void };
+export function Varal({ onSheet, slim, alone, onInvite, onMake }: VaralProps) {
+  const { view, gm, select, online } = useTable();
+  const { turn, tokens, sheets } = view;
   const soon = nextUp(view)?.id;
   const line = useRef<HTMLOListElement>(null);
   const [width, setWidth] = useState(0);
@@ -191,29 +236,9 @@ export function Varal({ onSheet, slim, onInvite, onMake }: VaralProps) {
           )}
         </ol>
       </div>
-      {gm && (
+      {gm && alone && (
         <span className="pointer-events-auto relative z-10 flex shrink-0 flex-col items-stretch gap-1 pt-1">
-          {turn ? (
-            <>
-              <Btn small look="main" onClick={passTurn} title="Passar a vez (N)">
-                Próximo
-              </Btn>
-              <span className="flex gap-1">
-                <Btn small icon onClick={() => void run({ t: "iniciativa.anterior" })} title="Voltar uma vez (Shift+N)" aria-label="Voltar uma vez">
-                  <Undo2 size={16} strokeWidth={2.6} />
-                </Btn>
-                <Btn small className="flex-1 !px-2" onClick={() => void run({ t: "iniciativa.encerrar" })} title="Encerrar o combate">
-                  Encerrar
-                </Btn>
-              </span>
-            </>
-          ) : (
-            ready && (
-              <Btn small onClick={start} title="Rolar a iniciativa de quem os jogadores estão vendo">
-                <Swords size={17} strokeWidth={2.4} /> <span className="max-[1100px]:sr-only">Combate</span>
-              </Btn>
-            )
-          )}
+          <CombatButtons />
         </span>
       )}
     </section>

@@ -75,6 +75,8 @@ export type TableCtx = {
   toggleRoom: (roomId: string) => void;
   /** Abre o diário com o bilhete endereçado. */
   writeTo: (userId: string) => void;
+  /** Abre a ficha de quem conjura já nas magias. */
+  toSpells: (t: TokenView) => void;
   /** Para quem vai o que está sendo escrito no diário; vazio = a mesa toda. */
   letterTo: string;
   /** A figurinha colada agora no papel de cada pessoa. */

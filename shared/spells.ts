@@ -77,6 +77,36 @@ export function chosenCount(picked: Spell[], c: Who): { cantrips: number; spells
   return { cantrips: counted.filter((s) => !s.level).length, spells: counted.filter((s) => s.level && !(c.cls === "bruxo" && s.level > 5)).length };
 }
 
+/** Quantas ainda cabem. */
+export function roomLeft(all: Spell[], c: Character, ids: ReadonlySet<string>): { cantrips: number; spells: number } {
+  const [room, have] = [allowance(c), chosenCount(all.filter((s) => ids.has(s.id)), c)];
+  return { cantrips: Math.max(0, room.cantrips - have.cantrips), spells: Math.max(0, room.spells - have.spells) };
+}
+
+/** Um começo que serve a qualquer mesa, da mais certa para a menos: quem nunca conjurou não lê trezentas magias antes de jogar. */
+export const STARTERS: Partial<Record<ClassId, readonly string[]>> = {
+  bardo: ["vicious-mockery", "minor-illusion", "mage-hand", "light", "healing-word", "hideous-laughter", "thunderwave", "charm-person", "sleep", "heroism", "cure-wounds", "invisibility", "shatter", "hold-person", "suggestion", "lesser-restoration", "hypnotic-pattern", "dispel-magic", "fear"],
+  bruxo: ["eldritch-blast", "minor-illusion", "mage-hand", "chill-touch", "hellish-rebuke", "burning-hands", "charm-person", "protection-from-evil-and-good", "misty-step", "hold-person", "invisibility", "shatter", "counterspell", "hypnotic-pattern", "fly"],
+  clerigo: ["sacred-flame", "guidance", "light", "thaumaturgy", "spare-the-dying", "bless", "cure-wounds", "healing-word", "guiding-bolt", "shield-of-faith", "sanctuary", "inflict-wounds", "command", "detect-magic", "spiritual-weapon", "aid", "hold-person", "prayer-of-healing", "lesser-restoration", "silence", "spirit-guardians", "revivify", "mass-healing-word", "dispel-magic"],
+  druida: ["produce-flame", "guidance", "shillelagh", "druidcraft", "entangle", "healing-word", "faerie-fire", "goodberry", "thunderwave", "cure-wounds", "speak-with-animals", "detect-magic", "moonbeam", "pass-without-trace", "flaming-sphere", "spike-growth", "barkskin", "call-lightning", "conjure-animals", "dispel-magic"],
+  feiticeiro: ["fire-bolt", "mage-hand", "light", "shocking-grasp", "minor-illusion", "prestidigitation", "magic-missile", "shield", "burning-hands", "mage-armor", "sleep", "scorching-ray", "misty-step", "mirror-image", "invisibility", "fireball", "counterspell", "haste", "fly"],
+  mago: ["fire-bolt", "mage-hand", "light", "ray-of-frost", "minor-illusion", "magic-missile", "shield", "mage-armor", "sleep", "burning-hands", "detect-magic", "feather-fall", "misty-step", "scorching-ray", "invisibility", "web", "hold-person", "mirror-image", "fireball", "counterspell", "haste", "fly", "lightning-bolt"],
+  paladino: ["bless", "cure-wounds", "shield-of-faith", "divine-favor", "command", "heroism", "detect-magic", "aid", "branding-smite", "find-steed", "lesser-restoration", "revivify", "dispel-magic"],
+  patrulheiro: ["hunters-mark", "cure-wounds", "goodberry", "fog-cloud", "longstrider", "pass-without-trace", "spike-growth", "silence", "lesser-restoration", "conjure-animals"],
+};
+
+/** O que falta para completar a conta, sem mexer no que a pessoa já escolheu. Um de cada círculo por vez, do maior para o menor. */
+export function suggestSpells(all: Spell[], c: Character, picked: ReadonlySet<string>): string[] {
+  const left = roomLeft(all, c, picked);
+  const offered = new Map(choosable(all, c).map((s) => [s.id, s]));
+  const order = (STARTERS[c.cls] ?? []).flatMap((id) => (picked.has(id) ? [] : (offered.get(id) ?? [])));
+  const out = order.filter((s) => !s.level).slice(0, left.cantrips);
+  const rows = Array.from({ length: maxCircle(c) }, (_, i) => order.filter((s) => s.level === maxCircle(c) - i));
+  for (let i = 0; rows.some((r) => r[i]); i++) out.push(...rows.flatMap((r) => r[i] ?? []));
+  const cantrips = out.filter((s) => !s.level);
+  return [...cantrips, ...out.filter((s) => s.level).slice(0, left.spells)].map((s) => s.id);
+}
+
 /** O que a ficha mostra: as escolhidas e as que vêm de graça, por círculo. */
 export const spellsOf = (all: Spell[], c: Character): Spell[] => all.filter((s) => c.spells?.includes(s.id) || grantedTo(s, c));
 

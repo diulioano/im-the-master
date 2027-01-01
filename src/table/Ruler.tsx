@@ -98,7 +98,7 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
     const dark = map.dark?.includes("1");
     return (
       <Panel title="Luz" onClose={close}>
-        <div className="min-h-0 overflow-y-auto">
+        <div className="fade-down min-h-0 overflow-y-auto">
           <div className="flex flex-col gap-1.5">
             {light("sala", "Uma sala por clique")}
             {light("escuro", "Pincel: escurecer")}
@@ -117,14 +117,14 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
   if (verb === "terreno" && tool.kind === "terreno")
     return (
       <Panel title="Terreno" onClose={close} wide>
-        <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+        <div className="fade-down -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           <div className="grid grid-cols-3 gap-1.5">
             {TERRAIN_KEYS.map((t: Terrain) => (
               <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ ...tool, terrain: t })} className={`flex min-w-0 flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
                 <span className="border border-pen-soft">
                   <Swatch size={42} source={() => previewTexture(t)} />
                 </span>
-                <span className="max-w-full break-words text-center font-hand text-[0.74rem] leading-tight font-semibold text-pen">{t === "." ? "Apagar" : TERRAINS[t].name}</span>
+                <span className="max-w-full break-words hyphens-auto text-center font-hand text-[0.74rem] leading-tight font-semibold text-pen">{t === "." ? "Apagar" : TERRAINS[t].name}</span>
               </button>
             ))}
           </div>
@@ -210,7 +210,7 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
   const item = (key: string, label: string, note: string, what: What, art: ReactNode, placeName = label) => (
     <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name: placeName })} className={`flex min-w-0 flex-col items-center justify-end overflow-hidden border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
       {art}
-      <span className="mt-1 max-w-full break-words text-center font-hand text-[0.72rem] leading-tight font-semibold text-pen">{label}</span>
+      <span className="mt-1 max-w-full break-words hyphens-auto text-center font-hand text-[0.72rem] leading-tight font-semibold text-pen">{label}</span>
       {note && <span className="max-w-full truncate text-center text-[0.7rem] leading-tight text-graphite">{note}</span>}
     </button>
   );
@@ -234,7 +234,7 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
         ))}
       </div>
       <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
-      <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+      <div className="fade-down -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         {!only && group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
         {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} lazy />))))}
         {shows("Gente") && group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} lazy />, NPCS[n])))}

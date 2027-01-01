@@ -78,7 +78,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   }, [had, view.maps, lookAt]);
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
-  const word = "flex min-w-0 items-center gap-1 text-left hover:text-red";
+  const word = "reach flex min-w-0 items-center gap-1 text-left hover:text-red";
 
   return (
     <div className="pointer-events-auto flex min-w-0 flex-col items-start gap-2 max-sm:flex-1">
@@ -187,7 +187,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
             )}
           </Pop>
         </div>
-        <div className="flex min-h-7 items-center gap-2 px-2 font-hand text-[0.95rem] font-semibold">
+        <div className="flex min-h-7 items-center gap-2 px-2 font-hand text-[0.95rem] font-semibold max-sm:gap-1 max-sm:px-1.5">
           {gm ? (
             <Pop
               title="Trocar, criar e ajustar mapas"
@@ -238,11 +238,12 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
           ) : (
             table.campaign && <span className="truncate">{table.campaign}</span>
           )}
-          <span className="ml-auto shrink-0 text-sm font-normal text-graphite">{live ? `sessão ${session.number}` : session ? "encerrada" : "sem sessão"}</span>
+          {/* No combate o papel da rodada rola para fora do varal; aqui ela fica sempre à vista. No celular do mestre ela encolhe: o lugar é do nome do mapa. */}
+          <span className={`ml-auto shrink-0 text-sm ${view.turn ? "marked px-1 text-pen" : `font-normal text-graphite ${gm && live ? "max-sm:hidden" : ""}`}`}>{view.turn ? <>{gm ? <><span className="max-sm:hidden">rodada</span><abbr title="rodada" className="no-underline sm:hidden">rod.</abbr></> : "rodada"} {view.turn.round}</> : live ? `sessão ${session.number}` : session ? "encerrada" : "sem sessão"}</span>
           {gm && (
             <button
               type="button"
-              className={`-mr-1 grid size-7 shrink-0 place-items-center rounded-[3px] ${table.locked ? "bg-marker text-red" : "text-pen hover:bg-marker"}`}
+              className={`reach -mr-1 grid size-7 shrink-0 place-items-center rounded-[3px] ${table.locked ? "bg-marker text-red" : "text-pen hover:bg-marker"}`}
               aria-pressed={table.locked}
               aria-label="Travar o movimento dos jogadores"
               title={table.locked ? "Movimento travado: só você move as peças. Clique para soltar." : "Travar o movimento dos jogadores enquanto você narra"}

@@ -1,12 +1,14 @@
 /** Papéis que aparecem no alto do mapa por um motivo só e somem sozinhos ou num clique. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Swords, X } from "lucide-react";
+import { magicOf } from "../../shared/classes";
 import { deathState } from "../../shared/life";
 import { roomsAtDoor, type Room } from "../../shared/map";
 import type { LogView, SheetView, Signal, TokenView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
 import { useTable } from "./ctx";
 import { inDark } from "./hand";
+import { useRead } from "./Letters";
 
 export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; label?: string }) => (
   <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
@@ -23,7 +25,7 @@ function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: numbe
   }, []);
   return (
     <Paper {...(called ? { "data-called": called } : { "data-keep": true })} seed={seed} className="animate-drop-in pointer-events-auto flex items-center gap-2 px-4 py-2" role="status">
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">{children}</div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">{children}</div>
       <CloseX onClick={onDone} />
     </Paper>
   );
@@ -118,6 +120,29 @@ export function FirstSheet({ off, onMake }: { off: boolean; onMake: (bring?: boo
       <button type="button" className="link text-sm" onClick={() => onMake(true)}>
         Já tenho uma ficha
       </button>
+    </Slip>
+  );
+}
+
+/** Quem conjura nasce sem magia nenhuma, e a lista mora três telas abaixo na ficha: a pessoa só descobria na primeira vez de jogar. */
+export function FirstSpells({ onPick }: { onPick: (sheetId: string) => void }) {
+  const { view } = useTable();
+  const mine = view.you.role === "jogador" ? view.sheets.find((s) => s.full && s.ownerId === view.you.userId) : undefined;
+  if (!mine?.full || mine.data.spells?.length || !magicOf(mine.data)) return null;
+  return <NoSpells key={mine.id} id={mine.id} name={mine.data.name} onPick={() => onPick(mine.id)} />;
+}
+function NoSpells({ id, name, onPick }: { id: string; name: string; onPick: () => void }) {
+  // Tem quem deixe as magias no papel: dispensado uma vez, não volta a cada noite.
+  const [later, setLater] = useRead(`mesa:semmagia:${id}`);
+  if (later) return null;
+  return (
+    <Slip seed={33} called={`${name} sem magias`} onDone={() => setLater(Date.now())}>
+      <span>
+        <strong className="text-pen">{name}</strong> ainda não tem magias.
+      </span>
+      <Btn small look="main" onClick={onPick}>
+        Escolher
+      </Btn>
     </Slip>
   );
 }

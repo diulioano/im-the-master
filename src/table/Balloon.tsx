@@ -55,12 +55,15 @@ export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
             <HpBar hp={first.hp!} maxHp={first.maxHp!} h={10} />
           </div>
         )}
-        {alive.length === 1 && first.charId && <Torch t={first} />}
+        {!gm && alive.length === 1 && first.charId && <Torch t={first} />}
         <HpInput full key={alive.map((t) => t.id).join()} id="pv-rapido" onDelta={hurt} />
         {gm && (
-          <button type="button" className="link mt-1.5 text-sm" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? "Fechar condições" : "Condições"}
-          </button>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <button type="button" className="link text-sm" aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? "Fechar condições" : "Condições"}
+            </button>
+            {alive.length === 1 && first.charId && <Torch short t={first} />}
+          </div>
         )}
         {gm && more && (
           <div className="mt-1.5 max-h-40 overflow-y-auto">

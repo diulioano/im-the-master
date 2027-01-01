@@ -48,7 +48,7 @@ export function Invite({ code }: { code: string }) {
           <h2 className="text-3xl text-pen">Tem lugar para você</h2>
           <p>{about}</p>
           {!user.name ? (
-            <NameForm action="Continuar" />
+            <NameForm action="Sentar à mesa" onDone={() => (invite.tableId ? go(`/mesa/${invite.tableId}`, true) : void join())} />
           ) : invite.tableId ? (
             <Btn look="main" onClick={() => go(`/mesa/${invite.tableId}`, true)}>
               Voltar para a mesa

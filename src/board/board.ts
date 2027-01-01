@@ -13,7 +13,7 @@ import type { LogView, MapView, Signal, TokenView } from "../../shared/view";
 import { metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
 import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
-import { EDGE, doll, paintSprite, spriteOf, type Sprite } from "../ink/sprites";
+import { doll, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
 import { LEVEL, TILE, basisOf, depth, paintOrder, pick, project, unproject, type Basis, type Camera } from "./camera";
 import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintAreaSwing, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
@@ -1994,14 +1994,15 @@ export class Board {
     const fall = this.falls.get(t.id);
     const crossed = fall ? (fall.down ? now - fall.at > FALL_MS * 0.6 : false) : t.down;
     const image = this.spriteImage(t, sprite, alive ? this.boil : 0, k, crossed);
-    const e = EDGE * k;
+    const paper = paperOf(sprite);
+    const [ox, oy, pw, ph] = [paper.x * k, paper.y * k * s.stand, paper.w * k, paper.h * k * s.stand];
     ctx.globalAlpha = ghost * (this.gm && (t.hidden || t.unseen) && !s.prop ? 0.62 : 1) * (this.drag?.kind === "token" && this.drag.moved && this.drag.id === t.id ? 0.92 : 1);
-    if (pose === REST) ctx.drawImage(image, rect.x - e, rect.y - e * s.stand, w + e * 2, h + e * 2 * s.stand);
+    if (pose === REST) ctx.drawImage(image, rect.x - ox, rect.y - oy, pw, ph);
     else {
       ctx.save();
       ctx.translate(cx, bottom + py - pose.lift * b.up);
       ctx.rotate(pose.turn);
-      ctx.drawImage(image, -w / 2 - e, -h - e * s.stand, w + e * 2, h + e * 2 * s.stand);
+      ctx.drawImage(image, -w / 2 - ox, -h - oy, pw, ph);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -2027,8 +2028,8 @@ export class Board {
   private paintTorch(x: number, y: number, k: number): void {
     const sprite = spriteOf("tocha");
     const image = this.spriteImage({ look: "tocha" }, sprite, 0, k, false);
-    const [w, h, e] = [sprite.w * k, sprite.h * k, EDGE * k];
-    this.ctx.drawImage(image, x - w / 2 - e, y - h * 0.62 - e, w + e * 2, h + e * 2);
+    const paper = paperOf(sprite);
+    this.ctx.drawImage(image, x - (sprite.w / 2 + paper.x) * k, y - (sprite.h * 0.62 + paper.y) * k, paper.w * k, paper.h * k);
   }
 
   private paintRing(x: number, y: number, r: number, squash: number, kind: "pode" | "longe" | "alvo"): void {
@@ -2066,7 +2067,8 @@ export class Board {
     const key = `${lookKey(t)}|${frame}|${scale}|${down ? 1 : 0}`;
     let image = spriteCache.get(key);
     if (!image) {
-      const [canvas, ctx] = makeCanvas((sprite.w + EDGE * 2) * scale, (sprite.h + EDGE * 2) * scale);
+      const paper = paperOf(sprite);
+      const [canvas, ctx] = makeCanvas(paper.w * scale, paper.h * scale);
       paintSprite(ctx, sprite, { scale, seed: hash(lookKey(t), frame), down });
       if (spriteCache.size > 700) spriteCache.clear();
       spriteCache.set(key, (image = canvas));

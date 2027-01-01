@@ -74,7 +74,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("raio"),
       text: (
         <>
-          Os papéis pendurados no alto são a ordem do combate. Quando chega em você, sobe um bilhete com quanto falta andar, seus ataques e <On>Passar a vez</On>. A seta volta a peça para onde a vez começou. Está em outra aba? O nome dela avisa.
+          Os papéis pendurados no alto são a ordem do combate. Quando chega em você, sobe um bilhete com quanto falta andar, seus ataques, suas magias e <On>Passar a vez</On>. A seta volta a peça para onde a vez começou. Está em outra aba? O nome dela avisa.
         </>
       ),
     },
@@ -101,7 +101,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("revelar"),
       text: (
         <>
-          No <On>Diário</On>, escolha “só” o mestre antes de escrever. O bilhete não aparece para mais ninguém.
+          O que você escreve no <On>Diário</On> vai só para o mestre. O bilhete não aparece para mais ninguém.
         </>
       ),
     },
@@ -228,8 +228,9 @@ const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "?", does: "Abrir este folheto" },
 ];
 
-/** Escolha do lado e os passos dele. `wide`: em página inteira, os passos cabem em duas colunas. */
-export function Guide({ start, wide }: { start: Side; wide?: boolean }) {
+/** Escolha do lado e os passos dele. `wide`: os passos cabem em duas colunas. `page`: na página, os títulos vêm logo depois do principal. */
+export function Guide({ start, wide, page }: { start: Side; wide?: boolean; page?: boolean }) {
+  const H = page ? "h2" : "h3";
   const [side, setSide] = useState(start);
   const keys = KEYS.filter((k) => !k.only || k.only === side);
   return (
@@ -244,19 +245,19 @@ export function Guide({ start, wide }: { start: Side; wide?: boolean }) {
       </div>
       <ol key={side} className={`mt-5 grid gap-x-10 ${wide ? "min-[860px]:grid-cols-2" : ""}`}>
         {STEPS[side].map((s, i) => (
-          <li key={s.title} className={`flex items-center gap-4 border-b-[1.4px] border-grid py-3.5 ${wide ? "min-[860px]:last:odd:col-span-2" : ""}`}>
+          <li key={s.title} className={`flex items-start gap-4 border-b-[1.4px] border-grid py-3.5 ${wide ? "min-[860px]:last:odd:col-span-2" : ""}`}>
             <span className="grid w-[78px] shrink-0 place-items-center">{s.art}</span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-[1.5rem] leading-tight text-pen">
+              <H className="text-[1.5rem] leading-tight text-pen">
                 {i + 1}. {s.title}
-              </h3>
+              </H>
               <p className="mt-0.5 leading-snug">{s.text}</p>
             </div>
           </li>
         ))}
       </ol>
       <section className="mt-6 [@media(hover:none)]:hidden" aria-label="Atalhos do teclado">
-        <h3 className="text-[1.5rem] text-pen">Atalhos do teclado</h3>
+        <H className="text-[1.5rem] text-pen">Atalhos do teclado</H>
         <dl className={`mt-2 grid gap-x-10 gap-y-1.5 ${wide ? "sm:grid-cols-2" : ""}`}>
           {keys.map((k) => (
             <div key={k.keys} className="flex items-baseline gap-3">
