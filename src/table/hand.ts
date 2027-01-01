@@ -1,6 +1,6 @@
 /** O que a pessoa tem na mão agora: a peça da vez, quanto ela anda, com o que ataca e quem vem depois. */
 import { derive, type Derived } from "../../shared/character";
-import { monsterAttackEffect, type AbilityAction } from "../../shared/effects";
+import { guessEffectKind, monsterAttackEffect, type AbilityAction } from "../../shared/effects";
 import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
 import { bodiesIn, closedDoors } from "../../shared/aim";
 import { isProp } from "../../shared/room";
@@ -33,7 +33,7 @@ export function speedOf(view: View, t: TokenView): number | undefined {
 }
 
 export const sheetRows = (d: Derived, tokenId?: string): AttackRow[] =>
-  d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }));
+  d.attacks.map(({ name, hit, damage, strike, reach, range, type, magic, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), ...(magic ? { kind: guessEffectKind(magic) } : {}), detail: note ? `${type}, ${note}` : type }));
 export const monsterRows = (id: MonsterId, tokenId: string): AttackRow[] =>
   monsterOf(id).attacks.map(({ dmg, type, ...k }) => {
     const fx = monsterAttackEffect({ ...k, dmg, type });

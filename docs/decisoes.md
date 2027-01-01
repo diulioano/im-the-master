@@ -316,6 +316,18 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 | Limitar as perícias à conta da regra | Talento e mestre dão perícia a mais | Conta e avisa, mas deixa |
 | Abrir o folheto sozinho na primeira vez | Tapa a mesa de quem já sabe | Fica no `?`, no nome da mesa, na entrada e onde falta ficha |
 
+Armas mágicas e ataques próprios:
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Aceitar qualquer arma em `weapons` | Ficha já salva ou baixada deixaria de abrir | `weapons` continua igual. As próprias ficam em `arms`, um campo opcional |
+| Ataque em branco, com acerto e dano digitados | Sobe de nível e o número fica velho; o site não sabe se é arco ou espada | Toda arma parte de uma do livro, que dá alcance, desenho e atributo. Só muda o que a pessoa disser |
+| Três armas: a comum, a mágica e a encantada | A lista de ataques fica maior que a tela | Dar algo a uma arma do livro a tira da lista comum |
+| Dano extra em botão separado | Duas rolagens por golpe, e o crítico dobraria só uma | Uma fórmula só (`1d8+1d6+4`); o crítico dobra todos os dados |
+| Resistência a um dos dois tipos de dano | O site não sabe quanto do total é fogo | O tipo aparece na linha; quem aplica é o mestre, como nos monstros |
+| Adivinhar arma mágica ao importar | +2 só no acerto costuma ser estilo de luta | Vira mágica só se acerto e dano sobem o mesmo tanto, de 1 a 3, e a lista de conferência avisa |
+| Espada de fogo solta bola de fogo | Parece magia | O golpe é o da arma, na cor do elemento |
+
 Duas correções sobre a base: os aumentos de atributo do ladino e uma característica do domínio da Vida que ela não marca como de subclasse. Estão comentadas no script.
 
 O PDF do D&D Beyond não declara formulário: os valores estão nas anotações de cada página, e por isso a leitura é por página. Na ficha oficial há quem escreva o modificador no lugar do valor; o par "16 e +3" se explica em qualquer ordem.

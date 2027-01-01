@@ -13,6 +13,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } 
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
+import { ArmsFold } from "./Arms";
 import { Attacks } from "./Attacks";
 import { DeathPanel } from "./Death";
 import { InspirationSeal } from "./Inspiration";
@@ -271,6 +272,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         tokenId={tokenId}
         rows={sheetRows(d, tokenId)}
       />
+      {mine && <ArmsFold c={c} onChange={save} />}
       <Spells sheet={sheet} canRoll={canRoll} mine={mine} tokenId={tokenId} />
       <Resources sheet={sheet} canUse={canRoll} tokenId={tokenId} onRoll={canRoll ? go : undefined} />
 

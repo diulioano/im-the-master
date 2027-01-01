@@ -16,7 +16,7 @@ import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
 import { doll, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
 import { LEVEL, TILE, basisOf, depth, paintOrder, pick, project, unproject, type Basis, type Camera } from "./camera";
-import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, paintAreaSwing, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
+import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, isThemed, paintAreaSwing, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
 import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
@@ -322,7 +322,7 @@ export class Board {
     const times = swingTimes(fx.strike, squares, area !== null, form);
     this.swings.set(by.id, { by: by.id, to: to?.id ?? null, strike: fx.strike, ...(kind ? { kind } : {}), ...(form ? { form } : {}), at: now, ...times, ms: this.calm ? STILL_MS : times.ms, crit, color, seed: hash(by.id, Math.floor(now)), area });
     if (to && to.id !== by.id) this.impacts.set(to.id, now + times.impact);
-    this.on.cue(kind ? `fx:${kind}` : fx.strike, { hit: times.impact });
+    this.on.cue(kind && isThemed(fx) ? `fx:${kind}` : fx.strike, { hit: times.impact });
     if (crit) this.on.cue(crit, { wait: times.impact + 60 });
     if (this.calm) this.later(STILL_MS + 20, () => this.redraw());
     else if (crit === "acerto")

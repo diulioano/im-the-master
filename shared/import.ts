@@ -7,7 +7,7 @@
  */
 import { SUBCLASSES } from "./classes";
 import { CharacterSchema, baseFor, derive, draftCharacter, modOf, proficiencyOf, type Character } from "./character";
-import { signed } from "./dice";
+import { addUp, signed } from "./dice";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf, weaponOf, type Ability, type ArmorId, type ClassId, type RaceId, type SkillId, type WeaponId } from "./srd";
 
 export type Imported = { character: Character; /** De onde veio, para a tela dizer. */ from: string; read: string[]; check: string[] };
@@ -376,9 +376,19 @@ function assemble(l: Loose, color: Character["color"]): ImportResult {
 
   /* contas que não batem: quase sempre é arma mágica */
   for (const { id, from } of kept) {
-    const ours = derive(c).attacks.find((x) => x.id === id)!;
+    const ours = derive({ ...c, arms: undefined }).attacks.find((x) => x.id === id)!;
     if (from.hit === undefined || from.hit === ours.hit) continue;
-    check.push(`${weaponOf(id).name}: na ficha o ataque é ${signed(from.hit)}, no site ${signed(ours.hit)}. Se for arma mágica, some na hora de rolar.`);
+    // O mesmo tanto a mais no acerto e no dano é arma mágica. Só no acerto costuma ser estilo de luta.
+    const bonus = from.hit - ours.hit;
+    const dealt = /\d+ ?d ?\d+(?: ?[+−–-] ?\d+)?/.exec(from.damage ?? "")?.[0].replace(/ /g, "").replace(/[−–]/, "-");
+    if (bonus >= 1 && bonus <= 3 && dealt === addUp([ours.damage], bonus)) {
+      const name = from.name.trim().slice(0, 30);
+      c.arms = [...(c.arms ?? []), { base: id, bonus, ...(name && plain(name) !== plain(weaponOf(id).name) ? { name } : {}) }];
+      c.weapons = c.weapons.filter((w) => w !== id);
+      check.push(`${weaponOf(id).name}: pelos números da ficha, entrou como arma mágica +${bonus}.`);
+      continue;
+    }
+    check.push(`${weaponOf(id).name}: na ficha o ataque é ${signed(from.hit)}, no site ${signed(ours.hit)}. Se for arma mágica ou estilo de luta, acerte em Equipamento.`);
     own.push([from.name.trim(), `${signed(from.hit)}${from.damage ? `, ${from.damage.trim()}` : ""}`]);
   }
 

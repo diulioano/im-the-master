@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EFFECT_FORMS, EFFECT_KINDS, EFFECT_STYLE, type EffectForm, type EffectKind } from "../../shared/effects";
 import { AREA_SHAPES, type Strike } from "../../shared/srd";
 import { play } from "../ui/sound";
-import { attackerPose, paintAreaSwing, paintSwing, swingTimes, type Swing } from "./fx";
+import { attackerPose, isThemed, paintAreaSwing, paintSwing, swingTimes, type Swing } from "./fx";
 
 /** Canvas mínimo que confere se nenhuma coordenada vira NaN ou Infinity. */
 function fakeCtx() {
@@ -48,6 +48,22 @@ function fakeCtx() {
 }
 
 describe("animações no tabuleiro (src/board/fx.ts)", () => {
+  it("arma encantada golpeia como arma, na cor do elemento", () => {
+    const strikes: Strike[] = ["corte", "estocada", "impacto", "garra", "mordida", "flecha", "arremesso"];
+    for (const strike of strikes) {
+      const times = swingTimes(strike, 3, false);
+      const swing: Swing = { by: "a", to: "b", strike, kind: "fogo", at: 1000, ...times, crit: null, color: EFFECT_STYLE.fogo.color, seed: 7, area: null };
+      expect(isThemed(swing), strike).toBe(false);
+      for (const t of [0, times.impact - 30, times.impact + 90, times.ms]) {
+        const { ctx, ops } = fakeCtx();
+        paintSwing(ctx, swing, 1000 + t, { from: [120, 120], to: [300, 210], size: 56 }, false);
+        expect(ops()).toBeGreaterThan(0);
+      }
+    }
+    expect(isThemed({ kind: "fogo", strike: "magia" })).toBe(true);
+    expect(isThemed({ kind: "fogo", strike: "garra", form: "area" })).toBe(true);
+    expect(isThemed({ strike: "magia" })).toBe(false);
+  });
   it("renderiza todas as combinações de 19 temas × 7 formas em movimento e em modo calmo sem erro", () => {
     for (const kind of EFFECT_KINDS) {
       for (const form of EFFECT_FORMS) {

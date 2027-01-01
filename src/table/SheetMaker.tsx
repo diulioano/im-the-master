@@ -1,7 +1,7 @@
 /** Criar um personagem é recortar um boneco: escolhe pela figura, o site mostra cada detalhe e faz as contas. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Dices } from "lucide-react";
-import { PENCILS, baseFor, derive, draftCharacter, finalAbilities, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
+import { PENCILS, armName, baseFor, derive, draftCharacter, finalAbilities, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
 import { CLASS_GIST } from "../../shared/classes.text";
 import { SUBCLASSES, bumpsOf, countersOf, expertiseOf, featuresOf, gainsAt, magicOf, type Feature } from "../../shared/classes";
 import { signed } from "../../shared/dice";
@@ -231,12 +231,12 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
   if (freeLeft > 0) pending.push({ label: `+${freeLeft} livre (${race.name})`, action: () => goTab("atributos") });
   if (left.own > 0 || left.free > 0) pending.push({ label: `Escolher perícias`, action: () => goTab("pericias") });
   if (expertLeft > 0) pending.push({ label: `${expertLeft} prof. em dobro`, action: () => goTab("pericias") });
-  if (c.weapons.length === 0) pending.push({ label: "Sem arma", action: () => goTab("equipamento") });
+  if (c.weapons.length + (c.arms?.length ?? 0) === 0) pending.push({ label: "Sem arma", action: () => goTab("equipamento") });
 
   const tabBadge = (id: MakerTab): string | null => {
     if (id === "atributos" && points + freeLeft > 0) return String(points + freeLeft);
     if (id === "pericias" && left.own + Math.max(0, left.free) + expertLeft > 0) return String(left.own + Math.max(0, left.free) + expertLeft);
-    if (id === "equipamento") return String(c.weapons.length);
+    if (id === "equipamento") return String(c.weapons.length + (c.arms?.length ?? 0));
     return null;
   };
 
@@ -377,7 +377,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                 Equipamento: <span className="font-body font-normal text-ink">{armorOf(c.armor).name}{c.shield ? " + esc." : ""}</span>
               </span>
               <span className="block truncate text-[0.72rem] text-graphite">
-                {c.weapons.length ? c.weapons.map((id) => weaponOf(id).name).join(", ") : "Nenhuma arma"}
+                {[...(c.arms ?? []).map(armName), ...c.weapons.map((id) => weaponOf(id).name)].join(", ") || "Nenhuma arma"}
               </span>
             </button>
 
@@ -710,6 +710,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                 onToggleWeapon={(w) =>
                   set({ weapons: c.weapons.includes(w) ? c.weapons.filter((x) => x !== w) : [...c.weapons, w].slice(0, 6) })
                 }
+                onChangeArms={set}
                 onResetStarter={resetGear}
               />
             )}

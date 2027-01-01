@@ -315,7 +315,7 @@ export function shieldPreview(c: Character): { proficient: boolean; bonus: numbe
   if (c.cls === "monge") {
     warnings.push("Com escudo, o monge perde Defesa e Movimento sem Armadura.");
   }
-  const twoHanded = c.weapons.filter((id) => weaponOf(id).props.includes("duasmaos"));
+  const twoHanded = [...c.weapons, ...(c.arms ?? []).map((a) => a.base)].filter((id) => weaponOf(id).props.includes("duasmaos"));
   if (twoHanded.length > 0) {
     warnings.push("Você escolheu arma de duas mãos — em combate, não dá para usar os dois ao mesmo tempo.");
   }

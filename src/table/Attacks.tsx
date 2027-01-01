@@ -29,16 +29,17 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
     <>
       {!disabled && tokenId && <Target tokenId={tokenId} rows={rows} />}
       <ul>
-        {rows.map((k) => (
-          <li key={k.name} className="flex items-center gap-2 border-b border-grid py-1.5">
+        {rows.map((k, i) => (
+          <li key={`${i}${k.name}`} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-grid py-1.5">
             <InkIcon name={k.strike} size={26} />
-            <span className="min-w-0 flex-1 leading-tight">
+            {/* Espada com três dados no dano tem botão largo: aí os botões descem, e o nome não quebra em quatro. */}
+            <span className="min-w-[7.25rem] flex-1 leading-tight">
               <span className="font-semibold">{k.name}</span>
               <span className="block text-sm text-graphite">
                 {[k.detail, reachText(k), k.save && `${ABILITY_NAME[k.save.ability]} CD ${k.save.dc}`].filter(Boolean).join(", ").replace(/(\d) m\b/g, "$1\u00a0m")}
               </span>
             </span>
-            <span className="flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
+            <span className="ml-auto flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
               {k.hit !== undefined && (
                 <Btn small disabled={disabled} title="Rolar o ataque" onClick={() => attack(k, "golpe")}>
                   {signed(k.hit)}
