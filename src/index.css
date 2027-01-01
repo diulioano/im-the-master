@@ -590,6 +590,17 @@
   .tool + .tool {
     border-top: 1.4px solid var(--color-grid);
   }
+  /* Celular deitado: em pé, a tira passava do fim da tela. Sobra é largura. */
+  .strip-two {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+  }
+  .strip-two .tool:nth-child(2) {
+    border-top: 0;
+  }
+  .strip-two .tool:nth-child(even) {
+    border-left: 1.4px solid var(--color-grid);
+  }
   .tool:first-child {
     border-radius: 2px 2px 0 0;
   }

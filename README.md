@@ -83,7 +83,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | N | Passa a vez. Quem joga aperta duas vezes, porque só o mestre pode voltar |
 | Shift+N | Volta uma vez (mestre) |
 | G | Leva a vista até a sua peça; para o mestre, a escolhida ou a da vez |
-| M, T, A, R, L, P | Mover, Terreno, Altura, Revelar, Luz, Peças (mestre) |
+| M, T, A, R, L, Z, P | Mover, Terreno, Altura, Revelar, Luz, Área, Peças (mestre) |
 | V segurado | Mostra o que os jogadores veem (mestre) |
 | C | Alterna entre visto de cima e em pé |
 | Q, E | Gira o mapa |
@@ -152,6 +152,7 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
 - **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
 - **Concentração:** quem lança uma magia de concentração fica com ela marcada na peça e no varal, e quem olha a peça lê o nome. Levou dano? Sobe um papel com a resistência de Constituição e a CD já calculada. Lançar outra avisa antes qual vai acabar. Largar é um clique, na ficha ou no bilhete da vez, e o mestre pode dispensar o teste.
+- **Áreas que ficam:** Teia, Nuvem de névoa, Raio lunar e as outras magias que duram continuam no mapa depois de lançadas, com nome e rodadas. A caixa "Fica no mapa", na mira, desliga isso. Quem lançou arrasta a área pela etiqueta, muda o prazo ou apaga. Guardiões espirituais e outras auras andam junto com a pessoa. Com a ferramenta "Área", o mestre põe as dele: círculo, quadrado, cone ou linha, à vista ou escondida. Clicar na etiqueta diz quem está dentro e, para o mestre, seleciona todos. Acabou o prazo ou a concentração? Um papel avisa, e quem apaga é a mesa.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.

@@ -94,6 +94,29 @@ Regras do SRD 5.1 usadas: resistência de Constituição com CD 10 ou metade do 
 
 `shared/focus.ts` tem a conta; `src/table/Focus.tsx`, os papéis.
 
+## Áreas que ficam no mapa
+
+A animação mostra a magia acontecer; o que faltava era lembrar, três turnos depois, onde estava a teia.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um botão "Fixar no mapa" depois de lançar | Mais um clique, esquecido no meio do combate | Magia que dura já fica. A caixa "Fica no mapa", na mira, desliga para aquela vez |
+| O site apaga a área quando o prazo ou a concentração acaba | A mesa pode ter decidido outra coisa, e o que some sozinho ninguém vê sumir | A etiqueta diz "acabou" e um papel oferece "Apagar" ou "Deixar no mapa" |
+| Quando passa uma rodada | No fim da lista, a magia de quem joga por último duraria menos | Quando a vez volta a quem jogava no momento em que a área entrou. Fora do combate ninguém conta, e o que faltava continua faltando |
+| Lançar de novo para mudar de lugar | Duas esferas flamejantes no mapa, e a contagem do zero | Enquanto a pessoa segura a mesma magia, a área só muda de lugar |
+| Arrastar pelo desenho | A área cobre meio mapa, e mover a vista viraria mover a névoa | Só pela etiqueta, que fica sempre à vista na beira da tela |
+| Aura em volta de alguém (Guardiões espirituais, Campo antimagia) | Apontar o centro em si mesmo, e arrastar a cada passo | Nasce em volta de quem lança, conta da borda da criatura e anda com ela. Cabana e globo ficam parados, como no livro |
+| O site tira os PV de quem entra | Cada magia cobra de um jeito, na entrada ou no começo da vez | O bilhete da vez diz "dentro de Teia". O balão da área seleciona quem está nela, e o mestre aplica |
+| Névoa que atrapalha a visão | Cegueira em área tem exceções demais, e o mapa do jogador apagaria no meio da luta | É desenho. Quem vê o quê, ali dentro, é da mesa |
+
+O que o tabuleiro não pode contar:
+
+- O jogador recebe a área lançada por um personagem, a que anda com uma peça que ele vê e a que nasce em lugar revelado. A que está na névoa diria que ali tem algo.
+- Magia de quem está escondido, e não é personagem, nasce escondida.
+- Quantas rodadas faltam numa área que não veio de um personagem, e qual concentração a mantém, só o mestre sabe.
+
+São até 40 por mapa. `shared/zones.ts` tem o lugar, a contagem e a lista das 44 magias que ficam; `src/table/Zones.tsx`, o balão, o papel e a ferramenta; o desenho está em `src/board/board.ts` e entra na imagem do chão parado, sem custo por quadro.
+
 ## A vez, o caminho e o bilhete
 
 Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha para achar o ataque e esperava o mestre clicar em "Próximo". Agora o que ela precisa está num papel só, perto da mão, e o mapa mostra o resto.

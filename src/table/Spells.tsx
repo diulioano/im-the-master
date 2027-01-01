@@ -7,6 +7,7 @@ import { EFFECT_STYLE, spellEffect } from "../../shared/effects";
 import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, roomLeft, spellsOf, suggestSpells, type Spell } from "../../shared/spells";
 import { ABILITY_NAME, classOf, type Ability } from "../../shared/srd";
 import { plain } from "../../shared/import";
+import { spellArea, stayOf } from "../../shared/zones";
 import { Btn, Dialog, Field } from "../ui/kit";
 import { SpellForm } from "./Attacks";
 import { useTable, type AttackAsk } from "./ctx";
@@ -162,7 +163,9 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   const slot = open.find((p) => p.pool.id === want) ?? open[0];
   const rolls = rollsOf(s, c, slot?.circle ?? Math.max(s.level, pools[0]?.circle ?? 0));
   const save: Ability | undefined = s.save;
-  const fx = spellEffect(s);
+  const area = spellArea(s);
+  const stay = stayOf(s);
+  const fx = spellEffect({ ...s, area });
   const style = EFFECT_STYLE[fx.kind];
   const ask: AttackAsk = {
     ...(tokenId ? { tokenId } : {}),
@@ -175,9 +178,10 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
     ...(fx.instant ? { instant: true } : {}),
     ...(!s.attack && rolls.damage ? { cast: true } : {}),
     ...(s.attack && d.spell ? { hit: d.spell.attack } : {}),
-    ...(!fx.instant && s.area ? { area: s.area } : {}),
+    ...(!fx.instant && area ? { area } : {}),
     ...(save && d.spell ? { save: { ability: save, dc: d.spell.dc } } : {}),
     ...(s.concentration ? { focus: s.name.slice(0, 60) } : {}),
+    ...(stay ? { stays: { name: s.name.slice(0, 60), ...stay } } : {}),
     verb: "lançou",
   };
   const dot = <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} />;
@@ -196,14 +200,14 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
           <About spell={s} />
         </div>
       </details>
-      <div className="flex flex-wrap items-center gap-1.5 px-1" onPointerEnter={(e) => e.pointerType === "mouse" && canRoll && s.area && preview(ask)} onPointerLeave={() => s.area && preview(null)}>
+      <div className="flex flex-wrap items-center gap-1.5 px-1" onPointerEnter={(e) => e.pointerType === "mouse" && canRoll && area && preview(ask)} onPointerLeave={() => area && preview(null)}>
         {ask.hit !== undefined && (
           <Btn small disabled={!canRoll} title={`Rolar o ataque de ${s.name} (${style.label})`} onClick={() => attack(ask, "golpe")}>
             {dot} {signed(ask.hit)}
           </Btn>
         )}
         {rolls.damage && (
-          <Btn small disabled={!canRoll} title={s.area ? `Apontar no mapa e rolar o dano (${style.label})` : `Rolar o dano de ${s.name} (${style.label})`} onClick={() => attack(ask, "dano")}>
+          <Btn small disabled={!canRoll} title={area ? `Apontar no mapa e rolar o dano (${style.label})` : `Rolar o dano de ${s.name} (${style.label})`} onClick={() => attack(ask, "dano")}>
             {ask.hit === undefined && dot} dano {rolls.damage}
           </Btn>
         )}

@@ -17,7 +17,7 @@ import { FollowRow, type Follow } from "./Attacks";
 import { ConditionTags } from "./Conditions";
 import { useDeathRoll } from "./Death";
 import { EndFocus } from "./Focus";
-import { nextUp, rowsOf, speedOf } from "./hand";
+import { insideOf, nextUp, rowsOf, speedOf } from "./hand";
 import { CloseX } from "./Notices";
 import { useTable } from "./ctx";
 
@@ -131,11 +131,17 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
   const casts = sheet?.full && (magicOf(sheet.data) !== null || (sheet.data.spells?.length ?? 0) > 0);
   // O ataque de magia sem nome não rola dano nem gasta espaço: aqui, quem conjura vai à lista das suas magias.
   const rows = useMemo(() => rowsOf(view, token).filter((k) => !casts || k.name !== "Magia"), [view.sheets, token.id, token.monster, casts]);
+  const zones = useMemo(() => view.zones.filter((z) => insideOf(view, z).some((t) => t.id === token.id)), [view.zones, view.map, view.tokens, token.id]);
   const to = targetOf(token.id);
   const told = open && token.conditions.includes(open) ? open : null;
   return (
     <>
     <div data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? `no-bar overflow-x-auto ${low ? "" : "-mx-2.5 pl-2.5"}` : "flex-wrap"}`} role="group" aria-label="Atacar">
+      {zones.length > 0 && (
+        <span className="shrink-0 text-sm whitespace-nowrap">
+          dentro de <strong className="text-pen">{zones.map((z) => z.name).join(" e ")}</strong>
+        </span>
+      )}
       <ConditionTags of={token} open={told} setOpen={setOpen} />
       {!rows.length && !casts && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (

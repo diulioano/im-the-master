@@ -129,6 +129,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
           tool("altura", "Altura", "Sobe e desce o terreno.", "pintar nivel buraco"),
           tool("revelar", "Revelar", "Abre e cobre salas, ou um pedaço com o pincel.", "nevoa cobrir marcar sala"),
           tool("luz", "Luz", "Escurece uma sala, ou um pedaço com o pincel.", "escurecer clarear escuro noite"),
+          tool("area", "Área", "Marca no mapa a névoa, a teia, o óleo em chamas, e deixa lá.", "magia efeito fixar circulo cone linha quadrado zona"),
           tool("pecas", "Peças", "Abre a gaveta com monstros, gente e objetos.", "gaveta monstro npc"),
         ]
       : []),

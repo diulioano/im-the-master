@@ -57,6 +57,9 @@ describe("segredos do mestre", () => {
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
       { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
+      { t: "area.por", mapId: m.id, name: "Armadilha de gás", kind: "veneno", area: { shape: "circulo", size: 3, x: 8, y: 8 }, hidden: true },
+      { t: "area.por", mapId: m.id, name: "Lago de lava", kind: "fogo", area: { shape: "quadrado", size: 6, x: 24, y: 14 }, rounds: 5 },
+      { t: "efeito", name: "Guardiões espirituais", kind: "radiante", form: "onda", verb: "lançou", tokenId: foe("Orc").id, focus: "Guardiões espirituais", stays: { name: "Guardiões espirituais", around: 4.5, follows: true } },
     ];
   };
 
@@ -524,7 +527,7 @@ describe("o mestre devolve o que tirou", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar"]);
+  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -542,6 +545,7 @@ describe("permissões", () => {
       { t: "mao", up: true }, { t: "relogio.criar", name: "x", size: 4 }, { t: "relogio.editar", clockId: "x", filled: 1 }, { t: "relogio.apagar", clockId: "x" }, { t: "resumo.salvar", text: "x" },
       { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
       { t: "concentrar", tokenId: t, spell: "Teia" }, { t: "concentrar.rolar", tokenId: t, of: "x" },
+      { t: "area.por", mapId: m, name: "x", kind: "fogo", area: { shape: "circulo", size: 3, x: 5, y: 5 } }, { t: "area.mover", zoneId: "x", x: 1, y: 1 }, { t: "area.editar", zoneId: "x", rounds: 2 }, { t: "area.tirar", zoneIds: ["x"] },
     ];
   };
 
@@ -621,7 +625,10 @@ describe("transmissão e gravação", () => {
       [GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 6 }],
       [GM, { t: "iniciativa.entrar", tokenIds: [foe("Anciã").id] }],
       [LIA, { t: "gasto", sheetId: sheetOf(LIA).id, pool: "e1", by: 2 }],
-      [LIA, { t: "efeito", name: "Teia", kind: "natureza", form: "area", verb: "lançou", focus: "Teia" }],
+      [LIA, { t: "efeito", name: "Teia", kind: "natureza", form: "area", verb: "lançou", focus: "Teia", area: { shape: "quadrado", size: 6, x: 9, y: 9 }, stays: { name: "Teia", rounds: 10 } }],
+      [GM, { t: "area.por", mapId: m.id, name: "Óleo em chamas", kind: "fogo", area: { shape: "circulo", size: 3, x: 8, y: 9 }, rounds: 3 }],
+      [GM, { t: "efeito", name: "Nuvem", kind: "veneno", form: "onda", verb: "lançou", tokenId: foes[1]!, stays: { name: "Nuvem", around: 3, follows: true } }],
+      [GM, { t: "iniciativa.proximo" }],
       [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 }],
       [GM, { t: "peca.editar", tokenId: foes[1]!, conditions: ["concentrando"] }],
       [GM, { t: "concentrar", tokenId: foes[1]!, spell: "Escuridão" }],

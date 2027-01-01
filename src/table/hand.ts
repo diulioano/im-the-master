@@ -2,9 +2,19 @@
 import { derive, type Derived } from "../../shared/character";
 import { monsterAttackEffect, type AbilityAction } from "../../shared/effects";
 import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
-import type { TokenView, View } from "../../shared/view";
+import { bodiesIn, closedDoors } from "../../shared/aim";
+import { isProp } from "../../shared/room";
+import type { TokenView, View, ZoneView } from "../../shared/view";
 import { onFoot } from "../../shared/walk";
+import { zoneCells } from "../../shared/zones";
 import type { AttackAsk, AttackRow } from "./ctx";
+
+/** Quem está dentro da área agora, com o mapa e as peças que esta tela conhece. A aura não pega quem a carrega. */
+export function insideOf({ map, tokens }: View, z: ZoneView): TokenView[] {
+  if (!map) return [];
+  const cells = new Set(zoneCells({ ...map, doors: closedDoors(map, tokens) }, z, z.on ? tokens.find((t) => t.id === z.on) : undefined));
+  return bodiesIn(map, cells, tokens).filter((t) => !isProp(t.look) && t.id !== z.on);
+}
 
 /** Quem não está no bestiário anda como gente. */
 const USUAL = 9;

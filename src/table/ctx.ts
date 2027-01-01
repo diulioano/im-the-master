@@ -6,6 +6,7 @@ import type { Rest } from "../../shared/rest";
 import type { Command } from "../../shared/room";
 import type { Ability, Area, Strike } from "../../shared/srd";
 import type { LogView, StickerId, TokenView, View } from "../../shared/view";
+import type { Stay } from "../../shared/zones";
 import type { Tool } from "../board/board";
 import type { TableClient } from "../net/table";
 
@@ -37,6 +38,8 @@ export type AttackAsk = {
   verb?: "lançou" | "usou";
   /** Magia de concentração: lançada, é ela que a peça passa a segurar. */
   focus?: string;
+  /** A área continua no mapa depois de lançada. */
+  stays?: Stay & { name: string };
 };
 /** Como aparece na lista: com o tipo de dano e o que mais couber. */
 export type AttackRow = AttackAsk & { detail: string };

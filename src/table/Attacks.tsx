@@ -97,7 +97,7 @@ const FarSwitch = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => 
 
 /* ---------- magia ---------- */
 
-const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
+export const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
 
 /** Para a magia que não está na ficha: quem conjura diz os dados e o que ela pega. */
 export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: number }) {
@@ -109,6 +109,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
   const [size, setSize] = useState(6);
   const [save, setSave] = useState<Ability | "">("des");
   const [kind, setKind] = useState<EffectKind | "">("");
+  const [stays, setStays] = useState(false);
   const [bad, setBad] = useState(false);
   const autoKind = guessEffectKind(name);
   const submit = (e: FormEvent) => {
@@ -125,6 +126,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
         form: shape === "alvo" ? "projetil" : "area",
         ...(shape === "alvo" ? { cast: true } : { area: { shape, size } }),
         ...(save && shape !== "alvo" ? { save: { ability: save, dc } } : {}),
+        ...(stays && shape !== "alvo" ? { stays: { name: name.trim() || "Magia" } } : {}),
         verb: "lançou",
       },
       "dano",
@@ -189,6 +191,10 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
                   ))}
                 </select>
               </label>
+              <label className="flex items-center gap-2 self-end pb-1 text-sm">
+                <input type="checkbox" className="size-4 accent-pen" checked={stays} onChange={(e) => setStays(e.target.checked)} />
+                Fica no mapa
+              </label>
             </>
           )}
           <Btn small look="main" type="submit" className="self-end">
@@ -202,13 +208,13 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
 
 /* ---------- a mira ---------- */
 
-/** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. */
-export type Aiming = { ask: AttackAsk; part: AttackPart; from: TokenView; back: boolean };
+/** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. `stays`: a área fica no mapa depois. */
+export type Aiming = { ask: AttackAsk; part: AttackPart; from: TokenView; back: boolean; stays: boolean };
 
-type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
+type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onStays: (on: boolean) => void; onPoint: (id: string | null) => void; onCancel: () => void };
 
 /** O caminho sem mouse: os mais próximos viram botões, e Enter rola sem alvo. */
-export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel }: BannerProps) {
+export function AimBanner({ aiming, slim, low, onPick, onArea, onStays, onPoint, onCancel }: BannerProps) {
   const { view, farHurts, setFarHurts } = useTable();
   const { ask, part, from: start } = aiming;
   const from = view.tokens.find((t) => t.id === start.id) ?? start;
@@ -305,6 +311,12 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
         <div className={`mt-1 flex ${slim ? "" : "justify-center"}`}>
           <FarSwitch on={farHurts} set={setFarHurts} />
         </div>
+      )}
+      {ask.stays && ask.area && (
+        <label className={`mt-1 flex items-center gap-2 text-sm ${slim ? "" : "justify-center"}`}>
+          <input type="checkbox" className="size-4 accent-pen" checked={aiming.stays} onChange={(e) => onStays(e.target.checked)} />
+          Fica no mapa{ask.stays.rounds ? ` por ${ask.stays.rounds === 1 ? "1 rodada" : `${ask.stays.rounds} rodadas`}` : ""}
+        </label>
       )}
       {!low && list}
     </Paper>

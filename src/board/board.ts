@@ -2,15 +2,16 @@
  * O tabuleiro. Desenha sob demanda: sem animação, nada roda. A mesma grade
  * serve para a vista de cima e para a perspectiva; só a câmera muda.
  */
-import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isCentered, isShot, metersApart, snapArea, wallBetween, type Band, type Point } from "../../shared/aim";
+import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isCentered, isShot, metersApart, snapArea, wallBetween, type Band, type Body, type Point } from "../../shared/aim";
 import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
 import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
 import type { Area, Size } from "../../shared/srd";
-import type { LogView, MapView, Signal, TokenView } from "../../shared/view";
+import type { LogView, MapView, Signal, TokenView, ZoneView } from "../../shared/view";
 import { metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
+import { shifted, zoneCells } from "../../shared/zones";
 import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
 import { doll, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
@@ -19,7 +20,7 @@ import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose
 import { isCalm } from "../ui/motion";
 import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
-import { TEX, animSideTexture, animTexture, blast, danger, gloom, scribble, sideTexture, terrainFrame, topTexture, vellum } from "./textures";
+import { TEX, animSideTexture, animTexture, blast, danger, gloom, scribble, sideTexture, terrainFrame, topTexture, vellum, zoneTexture } from "./textures";
 
 export type Tool =
   | { kind: "mover" }
@@ -28,6 +29,7 @@ export type Tool =
   | { kind: "nevoa"; mode: "sala" | "revelar" | "cobrir"; brush: number }
   | { kind: "luz"; mode: "sala" | "escuro" | "claro"; brush: number }
   | { kind: "laco"; brush: number }
+  | { kind: "area"; area: Area; look: EffectKind }
   | { kind: "peca"; size: Size };
 
 /** A mira: de quem sai, até onde vai e, se `live`, o ponteiro escolhe o alvo. */
@@ -66,6 +68,11 @@ export type BoardEvents = {
   stroke(cells: number[]): void;
   place(x: number, y: number): void;
   room(roomId: string): void;
+  /** Tocou na etiqueta de uma área que esta pessoa pode mexer. */
+  zone(zoneId: string): void;
+  /** Para onde vai o meio dela, ou a ponta de onde o cone e a linha saem. */
+  zoneMove(zoneId: string, x: number, y: number): void;
+  zonePlace(x: number, y: number, from?: Body): void;
   /** Alguém quer mostrar este quadrado à mesa. */
   signal(x: number, y: number): void;
   /** Som do que acabou de entrar em cena. */
@@ -77,7 +84,11 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Drag =
   | { kind: "pan"; x: number; y: number; panX: number; panY: number; moved: boolean; pointer: string; /** Soltar sem arrastar é atirar. */ aim?: true; /** Soltar sem arrastar é apontar. */ point?: true; /** Soltar sem arrastar usa a ferramenta. */ tap?: () => void }
   | { kind: "token"; id: string; x: number; y: number; sx: number; sy: number; moved: boolean; cell: number; touch: boolean; /** Soltar sem arrastar. */ tap?: () => void }
-  | { kind: "stroke"; cells: Set<number>; heights: string; last: number };
+  | { kind: "stroke"; cells: Set<number>; heights: string; last: number }
+  /** A área vai pela etiqueta. `x` e `y`: o ponto da folha em que ela foi pega. */
+  | { kind: "zone"; id: string; sx: number; sy: number; x: number; y: number; dx: number; dy: number; moved: boolean }
+  /** Cone e linha: aperta de onde saem e arrasta para onde vão. */
+  | { kind: "cast"; from: Body; to: Point | null };
 
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Cantos do lado voltado para cada direção, da esquerda para a direita de quem olha de fora. */
@@ -117,6 +128,10 @@ const CLOSE = 50;
 type Edge = [number, number, number, number, number];
 type Hop = { x: number; y: number; at: number; ms: number; via?: (readonly [number, number])[] };
 type Reach = { paths: Paths; left: number; stops: Map<number, number>; edges: Edge[] };
+/** As áreas onde estão agora, e quais delas cobrem cada quadrado. */
+type Zoned = { key: string; map: MapView; list: { z: ZoneView; cells: Set<number> }[]; at: Map<number, number[]> };
+/** A área que ainda está na ponta do lápis. */
+const DRAFT = "rascunho";
 type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolean }[]; rings: Map<string, "pode" | "longe" | "alvo">; target: TokenView | null; point: Point | null };
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
@@ -187,6 +202,15 @@ export class Board {
   /** Quadrados de terreno animado, já na ordem de pintura. */
   private animIndex: { map: MapView; orderKey: string; cells: number[] } | null = null;
   private shade: Shade | null = null;
+  private zones: ZoneView[] = [];
+  private zoned: Zoned | null = null;
+  /** A escolhida, com o contorno mais forte. */
+  private zoneOn: string | null = null;
+  /** Solta nesta tela e ainda sem resposta do servidor. */
+  private readonly zonesSent = new Map<string, { dx: number; dy: number }>();
+  /** Etiquetas das áreas neste quadro: é por elas que se pega. */
+  private zoneTags: { id: string; rect: Rect; held: boolean }[] = [];
+  private zonePoint: Point | null = null;
 
   private marks = new Set<number>();
   private hover = -1;
@@ -430,12 +454,16 @@ export class Board {
     this.redraw();
   }
 
-  private areaPoint(sx: number, sy: number): Point | null {
-    const { map, aim } = this;
+  private areaPoint(sx: number, sy: number, area = this.aim?.area): Point | null {
+    const { map } = this;
+    if (!map || !area) return null;
+    const [x, y] = this.groundPoint(map, sx, sy);
+    return snapArea(area, clamp(x, 0, map.w - 0.01), clamp(y, 0, map.h - 0.01));
+  }
+  /** O ponto da folha debaixo do ponteiro, no relevo de onde ele está. */
+  private groundPoint(map: MapView, sx: number, sy: number): readonly [number, number] {
     const cell = this.cellAt(sx, sy);
-    if (!map || !aim?.area) return null;
-    const [x, y] = unproject(this.basis(), sx, sy, cell < 0 ? 0 : this.groundAt(map, cell));
-    return snapArea(aim.area, clamp(x, 0, map.w - 0.01), clamp(y, 0, map.h - 0.01));
+    return unproject(this.basis(), sx, sy, cell < 0 ? 0 : this.groundAt(map, cell));
   }
 
   /** Soltou sem arrastar. No toque não há prévia antes do dedo: a área pede um segundo toque. */
@@ -611,8 +639,19 @@ export class Board {
     this.shade = shade;
     this.redraw();
   }
+  setZones(zones: ZoneView[], on: string | null): void {
+    if (zones !== this.zones) this.zonesSent.clear();
+    [this.zones, this.zoneOn] = [zones, on];
+    this.redraw();
+  }
+  /** O servidor recusou: a área volta para onde estava. */
+  releaseZone(id: string): void {
+    this.zonesSent.delete(id);
+    this.redraw();
+  }
   setTool(tool: Tool): void {
     this.tool = tool;
+    if (tool.kind !== "area") this.zonePoint = null;
     this.dress();
     this.redraw();
   }
@@ -760,11 +799,11 @@ export class Board {
   }
 
   get dragging(): boolean {
-    return this.drag?.kind === "token" && this.drag.moved;
+    return (this.drag?.kind === "token" || this.drag?.kind === "zone") && this.drag.moved;
   }
-  /** Onde a peça está na tela, para prender o balão nela. */
-  rectOf(tokenId: string): Rect | null {
-    return this.rects.find((r) => r.id === tokenId)?.rect ?? null;
+  /** Onde a peça, ou a etiqueta da área, está na tela: é onde o balão se prende. */
+  rectOf(id: string): Rect | null {
+    return (this.rects.find((r) => r.id === id) ?? this.zoneTags.find((r) => r.id === id))?.rect ?? null;
   }
 
   /* ---------- ponteiro ---------- */
@@ -819,6 +858,12 @@ export class Board {
       if (e.button !== 0 || this.space) return pan();
       if (this.pointing) return pan({ point: true });
       if (this.aim?.live) return pan({ aim: true });
+      const zone = this.tool.kind === "mover" || this.tool.kind === "area" ? this.zoneAt(sx, sy, touch) : null;
+      if (zone && this.map) {
+        const [x, y] = this.groundPoint(this.map, sx, sy);
+        this.drag = { kind: "zone", id: zone.id, sx, sy, x, y, dx: 0, dy: 0, moved: false };
+        return;
+      }
       const cell = this.cellAt(sx, sy);
       // No toque a ferramenta age ao soltar: o dedo também arrasta o mapa e abre a pinça.
       const use = (go: () => void) => (touch ? pan({ tap: go }) : go());
@@ -845,6 +890,19 @@ export class Board {
         case "peca":
           use(() => cell >= 0 && this.map && this.on.place(cell % this.map.w, Math.floor(cell / this.map.w)));
           return;
+        case "area": {
+          const { area } = this.tool;
+          if (cell < 0 || !this.map) return pan();
+          if (isCentered(area)) {
+            const p = this.areaPoint(sx, sy, area);
+            return use(() => p && this.on.zonePlace(p.x, p.y));
+          }
+          // Apertou numa criatura: sai da borda dela, como quando é ela quem lança.
+          const t = this.tokenAt(sx, sy, false);
+          this.drag = { kind: "cast", from: t ? { x: t.x, y: t.y, size: t.size } : { x: cell % this.map.w, y: Math.floor(cell / this.map.w), size: 0 }, to: null };
+          this.redraw();
+          return;
+        }
         default:
           if ((this.tool.kind === "nevoa" || this.tool.kind === "luz") && this.tool.mode === "sala") {
             const room = this.roomAt(cell);
@@ -888,6 +946,14 @@ export class Board {
         if (Math.hypot(sx - d.sx, sy - d.sy) > (e.pointerType === "touch" ? 9 : 5)) d.moved = true;
         if (d.moved) clearTimeout(this.hold);
         [d.x, d.y, d.cell] = [sx, sy, this.landing(sx, sy, d.id)];
+      } else if (d?.kind === "zone" && this.map) {
+        if (Math.hypot(sx - d.sx, sy - d.sy) > (e.pointerType === "touch" ? 9 : 5)) d.moved = true;
+        const z = this.zones.find((q) => q.id === d.id);
+        if (!d.moved || !z || !this.canDrag(z)) return;
+        const [x, y] = this.groundPoint(this.map, sx, sy);
+        [d.dx, d.dy] = [Math.round(x - d.x), Math.round(y - d.y)];
+      } else if (d?.kind === "cast" && this.map && this.tool.kind === "area") {
+        d.to = this.areaPoint(sx, sy, this.tool.area);
       } else if (d?.kind === "stroke" && this.map) {
         const cell = this.cellAt(sx, sy, d.heights);
         if (cell >= 0) {
@@ -901,12 +967,17 @@ export class Board {
       } else {
         const cell = this.cellAt(sx, sy);
         const live = this.aim?.live === true;
-        const token = this.tool.kind === "mover" ? (this.tokenAt(sx, sy, live)?.id ?? null) : null;
-        const point = live ? this.areaPoint(sx, sy) : null;
-        if (cell === this.hover && token === this.hoverToken && point?.x === this.aimPoint?.x && point?.y === this.aimPoint?.y) return;
+        const zone = !live && !this.pointing && (this.tool.kind === "mover" || this.tool.kind === "area") ? this.zoneAt(sx, sy) : null;
+        const token = this.tool.kind === "mover" && !zone ? (this.tokenAt(sx, sy, live)?.id ?? null) : null;
+        const point = live ? this.areaPoint(sx, sy) : this.tool.kind === "area" && !zone && cell >= 0 ? this.areaPoint(sx, sy, this.tool.area) : null;
+        const was = live ? this.aimPoint : this.zonePoint;
+        if (this.tool.kind === "mover" || this.tool.kind === "area") c.style.cursor = zone ? (this.canDrag(zone) ? "move" : "pointer") : this.tool.kind === "area" ? "crosshair" : c.style.cursor;
+        if (cell === this.hover && token === this.hoverToken && point?.x === was?.x && point?.y === was?.y) return;
         this.hover = cell;
         this.hoverToken = token;
         if (live) this.aimPoint = point;
+        else this.zonePoint = point;
+        if (zone) return this.redraw();
         if (live || this.pointing) c.style.cursor = "crosshair";
         else if (this.tool.kind === "mover") c.style.cursor = token || (this.stroll?.go && this.stopAt(cell)) ? "pointer" : "grab";
       }
@@ -929,6 +1000,20 @@ export class Board {
         if (e.button !== 0 || !this.walkTo(this.cellAt(...at(e)), d.pointer)) this.on.select([]);
       }
       if (d?.kind === "stroke") this.on.stroke([...d.cells]);
+      if (d?.kind === "zone") {
+        const z = this.zones.find((q) => q.id === d.id);
+        if (!d.moved) this.on.zone(d.id);
+        else if (z && this.map && (d.dx || d.dy)) {
+          this.zonesSent.set(z.id, { dx: d.dx, dy: d.dy });
+          const to = { ...z, ...shifted(this.map, z, d.dx, d.dy) };
+          const at = isCentered(to) ? to : (to.from ?? to);
+          this.on.zoneMove(z.id, at.x, at.y);
+        }
+      }
+      if (d?.kind === "cast" && this.map && this.tool.kind === "area") {
+        const from = this.castFrom(d);
+        if (from && d.to) this.on.zonePlace(d.to.x, d.to.y, from);
+      }
       if (d?.kind === "token" && !d.moved) d.tap?.();
       if (d?.kind === "token" && d.moved && this.map) {
         const t = this.tokens.find((q) => q.id === d.id);
@@ -947,6 +1032,7 @@ export class Board {
       if (this.drag) return;
       this.hover = -1;
       this.hoverToken = null;
+      this.zonePoint = null;
       this.redraw();
     }, opt);
     const key = (down: boolean) => (e: KeyboardEvent) => {
@@ -1099,6 +1185,23 @@ export class Board {
     }
     return this.tokens.find((t) => t.id === best) ?? null;
   }
+  /** A área cuja etiqueta está debaixo do ponteiro, se esta pessoa pode mexer nela. */
+  private zoneAt(sx: number, sy: number, finger = false): ZoneView | null {
+    const pad = finger ? 10 : 2;
+    const tag = this.zoneTags.findLast(({ rect: r, held }) => held && sx > r.x - pad && sx < r.x + r.w + pad && sy > r.y - pad && sy < r.y + r.h + pad);
+    return this.zones.find((z) => z.id === tag?.id) ?? null;
+  }
+  private canDrag = (z: ZoneView): boolean => !z.on && (this.gm || z.mine === true);
+  /** De onde o cone e a linha saem: da borda da criatura, ou do começo do quadrado em que se apertou. */
+  private castFrom(d: Extract<Drag, { kind: "cast" }>): Body | null {
+    const { from, to } = d;
+    if (!to || from.size) return to && Math.hypot(to.x - from.x - from.size / 2, to.y - from.y - from.size / 2) > from.size / 2 ? from : null;
+    const [mx, my] = [from.x + 0.5, from.y + 0.5];
+    const [dx, dy] = [to.x - mx, to.y - my];
+    const far = Math.max(Math.abs(dx), Math.abs(dy));
+    // O quadrado apertado entra inteiro: a linha começa na beira de trás dele.
+    return far < 0.5 ? null : { x: Number((mx - (dx / far) * 0.5).toFixed(3)), y: Number((my - (dy / far) * 0.5).toFixed(3)), size: 0 };
+  }
   private roomAt(cell: number) {
     const hits = this.map?.rooms.filter((r) => r.cells.includes(cell)) ?? [];
     return hits.sort((a, b) => a.cells.length - b.cells.length)[0];
@@ -1144,6 +1247,7 @@ export class Board {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.rects = [];
     this.tags = [];
+    this.zoneTags = [];
     const map = this.map;
     if (!map) {
       this.animIndex = null;
@@ -1172,6 +1276,7 @@ export class Board {
       busy ||= this.reveals.size + this.hops.size + this.pops.size > 0;
       busy ||= !this.calm && (this.swings.size + this.hurts.size + this.falls.size + this.stamps.size + this.floats.length + this.signals.length > 0 || (this.turnToken !== null && now - this.turnAt < RING_MS));
 
+      const zones = this.placeZones(map);
       const standing = this.placeTokens(b, map, now);
       const all = this.order.flatMap((c) => standing.get(c) ?? []);
       const marks = this.markedCells(map);
@@ -1186,10 +1291,10 @@ export class Board {
       const flat = this.cam.tilt < 0.25;
       // Repintar a frente de uma peça repinta também o que está marcado ali.
       const cell = (c: number) => this.paintCell(b, map, c, now, facing, behind, marks.get(c) ?? onGround.get(c));
-      const dragging = this.drag?.kind === "token" || this.tool.kind === "peca";
+      const dragging = this.drag?.kind === "token" || this.tool.kind === "peca" || this.tool.kind === "area";
       const still = !this.camMove && this.drag?.kind !== "pan" && !this.reveals.size && this.tool.kind !== "altura" && (!marks.size || dragging);
       if (still) {
-        this.paintGround(b, map, () => this.order.forEach((c) => this.paintCell(b, map, c, now, facing, behind, undefined, false)));
+        this.paintGround(b, map, zones, () => this.order.forEach((c) => this.paintCell(b, map, c, now, facing, behind, undefined, false)));
         if (this.animIndex.cells.length) this.paintAnimated(b, map, now, facing, behind, flat);
         for (const [c, color] of [...onGround, ...marks]) if (c < map.terrain.length) this.paintMark(b, c % map.w, Math.floor(c / map.w), this.groundAt(map, c), color);
         if (reach) this.paintReach(b, map, reach);
@@ -1210,6 +1315,7 @@ export class Board {
       this.paintSwings(b, all, now);
       this.paintDrag(b, map);
       if (reach && !still) this.paintReach(b, map, reach);
+      for (const q of zones.list) this.paintZoneTag(b, map, q);
       for (const s of all) this.paintTag(s, now);
       this.paintSteps(b, map, reach, all);
       if (scene) this.paintAim(b, map, scene, all);
@@ -1241,9 +1347,9 @@ export class Board {
   }
 
   /** Com a câmera parada, o terreno é uma imagem só; mexer uma peça não redesenha o mundo. */
-  private paintGround(b: Basis, map: MapView, cells: () => void): void {
+  private paintGround(b: Basis, map: MapView, zones: Zoned, cells: () => void): void {
     const { ctx, dpr } = this;
-    const key = [this.canvas.width, this.canvas.height, this.gm, b.ox, b.oy, b.ux, b.uy, b.vx, b.vy].join("|");
+    const key = [this.canvas.width, this.canvas.height, this.gm, b.ox, b.oy, b.ux, b.uy, b.vx, b.vy, zones.key].join("|");
     if (this.ground?.key !== key || this.ground.map !== map || this.ground.shade !== this.shade) {
       const canvas = this.ground?.canvas ?? document.createElement("canvas");
       canvas.width = this.canvas.width;
@@ -1508,6 +1614,12 @@ export class Board {
     const out = new Map<number, string>();
     const { tool, drag } = this;
     const marker = "rgb(255 225 74 / 0.62)";
+    if (tool.kind === "area") {
+      // Cone e linha começam num quadrado; círculo e quadrado já aparecem inteiros debaixo do ponteiro.
+      const from = drag?.kind === "cast" ? drag.from : null;
+      if (!isCentered(tool.area) && (from ? !drag || (drag.kind === "cast" && !drag.to) : this.hover >= 0)) out.set(from ? Math.floor(from.y) * map.w + Math.floor(from.x) : this.hover, marker);
+      return out;
+    }
     if (tool.kind === "mover" || tool.kind === "peca") {
       const cell = drag?.kind === "token" && drag.moved ? drag.cell : tool.kind === "peca" ? this.hover : -1;
       const size = tool.kind === "peca" ? tool.size : (this.tokens.find((t) => drag?.kind === "token" && t.id === drag.id)?.size ?? 1);
@@ -1543,6 +1655,7 @@ export class Board {
     const p = start === undefined ? 1 : clamp((now - start) / 760);
     if (kind === FOG || kind === "." || p <= 0) {
       if (kind === FOG && this.nearDrawn(map, x, y, now)) this.paintTexture(b, scribble(hash(c) % 3), x, y, 0);
+      if (kind === ".") this.paintZones(b, map, c, 0);
       if (mark) this.paintMark(b, x, y, 0, mark);
       return;
     }
@@ -1613,11 +1726,132 @@ export class Board {
       const [x0, y0, x1, y1] = EDGES[i]!;
       if (step || border || p < 0.6) this.penLine(...project(b, x + x0, y + y0, h), ...project(b, x + x1, y + y1, h), c * 5 + i, step ? 1 : 0.6, p < 1 ? clamp(p / 0.45) : 1);
     }
+    if (p >= 1) this.paintZones(b, map, c, h);
     if (mark) this.paintMark(b, x, y, h, mark);
     if (this.tool.kind === "altura" && b.size > 26) {
       const [lx, ly] = project(b, x + 0.5, y + 0.5, h);
       this.label(String(map.height[c]), lx, ly, Math.min(17, b.size * 0.3), C.pen, "center");
     }
+  }
+
+  /* ---------- áreas que ficam ---------- */
+
+  /** Onde cada área está agora: a que vai na mão, a que acabou de ser solta, a que anda com alguém. */
+  private placeZones(map: MapView): Zoned {
+    const { drag, tool } = this;
+    const host = (id: string): Body | undefined => {
+      const t = this.tokens.find((q) => q.id === id);
+      const held = drag?.kind === "token" && drag.moved && drag.id === id && drag.cell >= 0;
+      const at = held ? { x: drag.cell % map.w, y: Math.floor(drag.cell / map.w) } : (this.pending.get(id) ?? t);
+      return t && at && { x: at.x, y: at.y, size: t.size };
+    };
+    const list = this.zones.map((z) => {
+      const by = drag?.kind === "zone" && drag.id === z.id ? drag : this.zonesSent.get(z.id);
+      return by ? { ...z, ...shifted(map, z, by.dx, by.dy) } : z;
+    });
+    if (tool.kind === "area") {
+      const from = drag?.kind === "cast" ? this.castFrom(drag) : null;
+      const at = drag?.kind === "cast" ? drag.to : isCentered(tool.area) && !drag ? this.zonePoint : null;
+      if (at && (from || isCentered(tool.area))) list.push({ ...tool.area, ...at, ...(from ? { from } : {}), id: DRAFT, name: "", kind: tool.look });
+    }
+    const key = list.length ? JSON.stringify([this.zoneOn, [...this.doors], list.map((z) => [z.shape, z.size, z.x, z.y, z.from, z.kind, z.hidden, z.on && host(z.on)])]) : "";
+    if (this.zoned?.key !== key || this.zoned.map !== map) {
+      const cells = list.map((z) => ({ z, cells: new Set(zoneCells(this.field(map), z, z.on ? host(z.on) : undefined)) }));
+      const at = new Map<number, number[]>();
+      cells.forEach((q, i) => q.cells.forEach((c) => at.set(c, [...(at.get(c) ?? []), i])));
+      this.zoned = { key, map, list: cells, at };
+    } else this.zoned = { ...this.zoned, list: this.zoned.list.map((q, i) => ({ ...q, z: list[i]! })) };
+    return this.zoned;
+  }
+
+  /** As áreas que cobrem este quadrado: o risco de lápis e, na beira, o contorno um pouco para dentro. */
+  private paintZones(b: Basis, map: MapView, c: number, h: number): void {
+    const here = this.zoned?.at.get(c);
+    if (!here) return;
+    const { ctx } = this;
+    const [x, y] = [c % map.w, Math.floor(c / map.w)];
+    for (const i of here) {
+      const { z, cells } = this.zoned!.list[i]!;
+      this.paintTexture(b, zoneTexture(z.kind), x, y, h);
+      const inside = (dx: number, dy: number) => x + dx >= 0 && x + dx < map.w && cells.has((y + dy) * map.w + x + dx);
+      const strong = z.id === this.zoneOn || z.id === DRAFT;
+      const gap = 0.07;
+      DIRS.forEach(([dx, dy], side) => {
+        if (inside(dx, dy)) return;
+        // De uma ponta à outra do lado. Na quina para fora recua; na quina para dentro, avança até encontrar a outra linha.
+        const end = (s: 1 | -1): [number, number] => {
+          const [tx, ty] = [-dy * s, dx * s];
+          const pull = !inside(tx, ty) ? 0.5 - gap : inside(tx + dx, ty + dy) ? 0.5 + gap : 0.5;
+          return project(b, x + 0.5 + dx * (0.5 - gap) + tx * pull, y + 0.5 + dy * (0.5 - gap) + ty * pull, h);
+        };
+        const [p, q] = [end(-1), end(1)];
+        const sway = ((hash(c, side) % 100) / 50 - 1) * Math.min(1.6, b.size * 0.03);
+        ctx.beginPath();
+        ctx.moveTo(...p);
+        ctx.quadraticCurveTo((p[0] + q[0]) / 2 + sway, (p[1] + q[1]) / 2 + sway, ...q);
+        const wide = clamp(b.size * 0.055, 1.8, 3.6) * (strong ? 1.5 : 1);
+        ctx.lineCap = "butt";
+        ctx.strokeStyle = C.paper;
+        ctx.globalAlpha = strong ? 1 : 0.8;
+        ctx.lineWidth = wide + 3.2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = EFFECT_STYLE[z.kind].dark;
+        ctx.lineWidth = wide;
+        // Tracejada: só o mestre está vendo.
+        if (z.hidden) ctx.setLineDash([b.size * 0.14, b.size * 0.16]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+    }
+  }
+
+  /** O nome, na ponta de cima da área, e quantas rodadas faltam. É também a alça para arrastar. */
+  private paintZoneTag(b: Basis, map: MapView, { z, cells }: Zoned["list"][number]): void {
+    if (z.id === DRAFT) return;
+    let [top, sum, n] = [Infinity, 0, 0];
+    for (const c of cells) {
+      if (map.terrain[c] === FOG) continue;
+      const [px, py] = project(b, (c % map.w) + 0.5, Math.floor(c / map.w) + 0.5, this.groundAt(map, c));
+      [top, sum, n] = [Math.min(top, py), sum + px, n + 1];
+    }
+    if (!n) return;
+    const { ctx } = this;
+    const style = EFFECT_STYLE[z.kind];
+    const name = z.name + (z.hidden ? " (escondida)" : "");
+    const left = z.end ? "acabou" : z.left !== undefined ? String(z.left) : "";
+    ctx.font = "700 13px 'Shantell Sans Variable', sans-serif";
+    const wide = ctx.measureText(name).width + 26;
+    const more = left ? ctx.measureText(left).width + 13 : 0;
+    const [w, h] = [wide + more, 22];
+    const v = this.pane();
+    // Área maior que a tela: a etiqueta fica na beira, ao alcance da mão.
+    const x = clamp(sum / n - w / 2, v.x + 4, Math.max(v.x + 4, v.x + v.w - w - 4));
+    let y = clamp(top - b.size * 0.34 - h, v.y + 4, Math.max(v.y + 4, v.y + v.h - h - 4));
+    // Duas áreas no mesmo lugar: uma etiqueta embaixo da outra.
+    while (this.tags.some((o) => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y) && y < v.y + v.h) y += h + 2;
+    const on = z.id === this.zoneOn;
+    this.tags.push({ x, y, w, h });
+    this.zoneTags.push({ id: z.id, rect: { x, y, w, h }, held: this.gm || z.mine === true });
+    ctx.fillStyle = on ? C.marker : C.paper;
+    ctx.strokeStyle = z.end ? C.red : style.dark;
+    ctx.lineWidth = on ? 2.2 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = style.color;
+    ctx.beginPath();
+    ctx.ellipse(x + 11, y + h / 2, 4.6, 4.6, 0, 0, 7);
+    ctx.fill();
+    this.label(name, x + 20, y + h / 2 + 0.5, 13, C.pen, "left", 700);
+    if (!left) return;
+    ctx.fillStyle = z.end ? C.red : style.dark;
+    ctx.beginPath();
+    ctx.roundRect(x + w - more, y, more, h, [0, 3, 3, 0]);
+    ctx.fill();
+    this.label(left, x + w - more / 2, y + h / 2 + 0.5, 13, C.paper, "center", 700);
   }
 
   private nearDrawn(map: MapView, x: number, y: number, now: number): boolean {

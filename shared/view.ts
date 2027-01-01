@@ -5,6 +5,7 @@
  * Vazamento aceito de propósito: o tamanho da folha do mapa. Numa mesa física
  * o papel também está à vista; o que está desenhado nele, não.
  */
+import { centerOf, isCentered } from "./aim";
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
 import { focusOf, type FocusDue } from "./focus";
 import type { Death } from "./life";
@@ -15,6 +16,7 @@ import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterId, Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
+import { zoneEnd, zoneLeft, type Spot, type Zone, type ZoneEnd } from "./zones";
 
 export type TokenView = {
   id: string;
@@ -56,6 +58,25 @@ export type TurnView = {
   walk?: { x: number; y: number; meters: number };
 };
 
+/** Cada tela calcula os quadrados com o mapa que tem: o que está na névoa não se pinta. */
+export type ZoneView = Spot & {
+  id: string;
+  name: string;
+  kind: Zone["kind"];
+  /** Anda com esta peça. */
+  on?: string;
+  /** Quem joga e lançou: também move e apaga. */
+  mine?: true;
+  /** Rodadas que faltam. Do que não é de um personagem, só o mestre sabe. */
+  left?: number;
+  /** Já devia ter saído: para quem pode apagar. */
+  end?: ZoneEnd;
+  /** Só para quem lançou e o mestre: a magia de concentração que a mantém. */
+  focus?: string;
+  /** Só o mestre recebe. */
+  hidden?: true;
+};
+
 /** O mestre recebe todos; quem joga, só o que falta rolar com as próprias fichas. */
 export type TrialView = { id: string; what: TrialWhat; name: string; secret: boolean; dc?: number; of?: string; seats: { id: string; name: string; total?: number; crit?: "acerto" | "falha"; ok?: boolean }[] };
 
@@ -81,6 +102,8 @@ export type View = {
   recap: Recap | null;
   /** Só o mestre: o que ele tirou da mesa e ainda pode devolver. */
   gone: { id: string; what: string }[];
+  /** As áreas que ficam neste mapa. */
+  zones: ZoneView[];
 };
 
 export type ViewOptions = {
@@ -204,6 +227,41 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     clocks: state.clocks.filter((c) => gm || !c.hidden).map((c) => ({ id: c.id, name: c.name, size: c.size, filled: c.filled, hidden: c.hidden })),
     recap: gm && state.recap ? { session: state.recap.session, text: state.recap.text } : null,
     gone: gm ? state.gone.map((g) => ({ id: g.id, what: g.what })) : [],
+    zones: state.zones.flatMap((z) => (z.mapId === mapId ? (zoneFor(state, z, gm, userId, tokens) ?? []) : [])),
+  };
+}
+
+/**
+ * Quem joga vê a área que um personagem lançou, a que anda com uma peça à vista e a que nasce em
+ * lugar revelado. A que está na névoa diria que ali tem algo.
+ */
+function zoneFor(state: RoomState, z: Zone, gm: boolean, userId: string, seen: TokenView[]): ZoneView | null {
+  const caster = z.caster ? state.tokens[z.caster] : undefined;
+  const sheet = caster?.charId ? state.sheets[caster.charId] : undefined;
+  const mine = sheet?.ownerId === userId;
+  if (!gm) {
+    const map = state.maps[z.mapId]!;
+    const at = !isCentered(z) && z.from ? centerOf(z.from) : z;
+    const [x, y] = [Math.min(map.w - 1, Math.floor(at.x)), Math.min(map.h - 1, Math.floor(at.y))];
+    if (z.hidden || (z.on ? !seen.some((t) => t.id === z.on && t.kind !== "objeto") : !sheet && map.revealed[cellOf(map, x, y)] !== "1")) return null;
+  }
+  const left = gm || sheet ? zoneLeft(z, z.mapId === state.activeMapId ? state.turn : null) : null;
+  const end = gm || mine ? zoneEnd(state, z) : null;
+  return {
+    id: z.id,
+    name: z.name,
+    kind: z.kind,
+    shape: z.shape,
+    size: z.size,
+    x: z.x,
+    y: z.y,
+    ...(z.from ? { from: { x: z.from.x, y: z.from.y, size: z.from.size } } : {}),
+    ...(z.on ? { on: z.on } : {}),
+    ...(mine ? { mine: true } : {}),
+    ...(left !== null ? { left } : {}),
+    ...(end ? { end } : {}),
+    ...(z.focus && (gm || mine) ? { focus: z.focus } : {}),
+    ...(gm && z.hidden ? { hidden: true } : {}),
   };
 }
 

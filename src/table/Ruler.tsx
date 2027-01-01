@@ -1,4 +1,4 @@
-/** As ferramentas do mestre: uma tira com seis verbos e, ao lado, só as opções do que está em uso. */
+/** As ferramentas do mestre: uma tira com sete verbos e, ao lado, só as opções do que está em uso. */
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
@@ -19,15 +19,16 @@ export const VERBS = [
   { id: "altura", name: "Altura", key: "A" },
   { id: "revelar", name: "Revelar", key: "R" },
   { id: "luz", name: "Luz", key: "L" },
+  { id: "area", name: "Área", key: "Z" },
   { id: "pecas", name: "Peças", key: "P" },
 ] as const;
 export type Verb = (typeof VERBS)[number]["id"];
 
 export function Tools({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: Verb) => void; slim: boolean; low: boolean }) {
   return (
-    <div className="strip pointer-events-auto shrink-0" role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
+    <div data-tools className={`strip pointer-events-auto shrink-0 ${low ? "strip-two" : ""}`} role="toolbar" aria-label="Ferramentas do mestre" aria-orientation="vertical">
       {VERBS.map((v) => (
-        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`tool ${low ? "h-[34px] w-11" : slim ? "h-11 w-11" : "h-[52px] w-[70px]"}`}>
+        <button key={v.id} type="button" aria-pressed={verb === v.id} title={`${v.name} (${v.key})`} onClick={() => setVerb(v.id)} className={`tool ${low ? "h-10 w-11" : slim ? "h-11 w-11" : "h-[52px] w-[70px]"}`}>
           <InkIcon name={v.id} size={slim ? 24 : 26} />
           <span className={slim ? "sr-only" : "font-hand text-[0.84rem] leading-none font-semibold"}>{v.name}</span>
         </button>
@@ -36,7 +37,7 @@ export function Tools({ verb, setVerb, slim, low }: { verb: Verb; setVerb: (v: V
   );
 }
 
-const Panel = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
+export const Panel = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
   <Paper seed={title.length + 100} className={`animate-drop-in pointer-events-auto flex max-h-full flex-col p-3.5 ${wide ? "w-[310px]" : "w-[258px]"}`}>
     <div className="mb-2 flex items-center justify-between">
       <h2 className="text-2xl text-pen">{title}</h2>

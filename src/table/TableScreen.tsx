@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { BookOpen } from "lucide-react";
 import { PENCILS } from "../../shared/character";
-import { areaCells, bandOf, bodiesIn, closedDoors, isShot, metersApart, type Point } from "../../shared/aim";
+import { areaCells, bandOf, bodiesIn, closedDoors, isCentered, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
 import { cellsToCover, isHazard, isWall, roomRevealed, type Room } from "../../shared/map";
 import type { Rest } from "../../shared/rest";
@@ -47,6 +47,7 @@ import { Camera, TableActions, TopBar } from "./TopBar";
 import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { CombatButtons, Varal, hungPlayers, startOf } from "./Turn";
+import { ZONE_DRAFT, ZoneBalloon, ZoneCalls, ZonePanel, lookOf, zoneNamed, zoneTool, type ZoneDraft } from "./Zones";
 import { Ctx, type AttackAsk, type AttackPart, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
@@ -58,7 +59,7 @@ type Props = {
   banner?: ReactNode;
 };
 
-const TOOL_OF: Record<Exclude<Verb, "pecas">, Tool> = {
+const TOOL_OF: Record<Exclude<Verb, "pecas" | "area">, Tool> = {
   mover: { kind: "mover" },
   terreno: { kind: "terreno", terrain: "p", brush: 1 },
   altura: { kind: "altura", height: 2, brush: 1 },
@@ -66,8 +67,8 @@ const TOOL_OF: Record<Exclude<Verb, "pecas">, Tool> = {
   luz: { kind: "luz", mode: "sala", brush: 3 },
 };
 /** O que sai da mesa com um clique só, e por isso oferece voltar. */
-const REMOVALS = new Set<Command["t"]>(["peca.tirar", "iniciativa.encerrar", "sala.apagar", "relogio.apagar"]);
-const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "terreno" ? "terreno" : t.kind === "altura" ? "altura" : t.kind === "peca" ? "pecas" : t.kind === "luz" ? "luz" : "revelar");
+const REMOVALS = new Set<Command["t"]>(["peca.tirar", "iniciativa.encerrar", "sala.apagar", "relogio.apagar", "area.tirar"]);
+const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "terreno" ? "terreno" : t.kind === "altura" ? "altura" : t.kind === "peca" ? "pecas" : t.kind === "luz" ? "luz" : t.kind === "area" ? "area" : "revelar");
 
 export function TableScreen(props: Props) {
   const snap = useSyncExternalStore(props.client.subscribe, props.client.snapshot);
@@ -97,6 +98,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const gm = master && !peek && (view.map === null || view.map.name !== "");
 
   const [ids, setIds] = useState<string[]>([]);
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  const [zoneDraft, setZoneDraft] = useState<ZoneDraft>(ZONE_DRAFT);
   const [tool, setTool] = useState<Tool>(TOOL_OF.mover);
   const [placing, setPlacingState] = useState<Placing | null>(null);
   const [library, setLibrary] = useState(false);
@@ -231,6 +234,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   }, []);
 
   const selection = useMemo(() => ids.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []), [ids, view.tokens]);
+  /** A área escolhida. Com uma peça na mão, quem fala é a peça. */
+  const zone = ids.length ? undefined : view.zones.find((z) => z.id === zoneId && (gm || z.mine));
   const select = useCallback((next: string[]) => setIds(next), []);
   const toSpells = useCallback(
     (t: TokenView) => {
@@ -271,6 +276,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const throwAttack = (ask: AttackAsk, part: AttackPart, target: TokenView | null, at?: Point) => {
     const from = view.tokens.find((t) => t.id === ask.tokenId);
     const place = ask.area && at ? { area: { ...ask.area, x: at.x, y: at.y } } : {};
+    const left = ask.stays && (at || ask.stays.around) ? { stays: ask.stays } : {};
     setAiming(null);
     preview(null);
     setPointed(null);
@@ -288,6 +294,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         ...(ask.save ? { save: ask.save } : {}),
         ...(ask.verb ? { verb: ask.verb } : {}),
         ...(ask.focus ? { focus: ask.focus } : {}),
+        ...left,
       });
       return;
     }
@@ -322,6 +329,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         ...place,
         ...(ask.save ? { save: ask.save } : {}),
         ...(ask.focus ? { focus: ask.focus } : {}),
+        ...left,
       },
     }).then((ok) => {
       // Com a ficha aberta ao lado e sem o bilhete da vez, o botão do dano já está debaixo do mouse.
@@ -338,6 +346,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const from = view.tokens.find((t) => t.id === ask.tokenId);
     // Sem peça neste mapa não há de onde mirar: rola ou anuncia como sempre.
     if (!from) return throwAttack(ask, part, null);
+    // Guardiões, Globo: a área nasce em volta de quem lança, e não há o que apontar.
+    if (ask.stays?.around) {
+      const { area: _, ...self } = ask;
+      return throwAttack(self, part, from);
+    }
     // Efeitos sobre a própria peça (Fúria, Escudo, Passo nebuloso, Retomar o fôlego…) não pedem alvo.
     if (ask.instant && !ask.area) return throwAttack(ask, part, from);
     // Curas e bênçãos nunca reaproveitam o inimigo travado (nem sobrescrevem o alvo de combate).
@@ -348,12 +361,18 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (over) setColumn(false);
     preview(null);
     setFollow(null);
-    setAiming({ ask, part, from, back: over && column });
+    setAiming({ ask, part, from, back: over && column, stays: ask.stays !== undefined });
   };
   const cancelAim = () => {
     if (aiming?.back) setColumn(true);
     setAiming(null);
     setPointed(null);
+  };
+  /** Com a caixa desmarcada, a área acontece e some, como as outras. */
+  const aimAt = (at: Point) => {
+    if (!aiming) return;
+    const { stays, ...once } = aiming.ask;
+    throwAttack(aiming.stays && stays ? { ...once, stays } : once, aiming.part, null, at);
   };
   const pick = (t: TokenView | null) => {
     if (!aiming) return;
@@ -496,7 +515,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     setQuick(false);
     setPlacingState(null);
     setLibrary(v === "pecas");
-    setTool(v === "pecas" ? TOOL_OF.mover : TOOL_OF[v]);
+    setTool(v === "pecas" ? TOOL_OF.mover : v === "area" ? zoneTool(zoneDraft) : TOOL_OF[v]);
+  };
+  const draftZone = (d: ZoneDraft) => {
+    setZoneDraft(d);
+    setTool(zoneTool(d));
   };
   useEffect(() => {
     if (!gm) setVerb("mover");
@@ -556,6 +579,23 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const back = cells.filter((c) => (map.revealed[c] === "1") === open);
     void run({ t: "nevoa", mapId: map.id, cells, revealed: !open }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: back, revealed: open }]]));
   };
+  /** O nome, a cor e o prazo vêm do painel; daqui, só o lugar. */
+  const putZone = (x: number, y: number, from?: { x: number; y: number; size: number }) => {
+    const { map } = view;
+    if (!map) return;
+    const before = new Set(view.zones.map((z) => z.id));
+    const { area, rounds, hidden } = zoneDraft;
+    void run({ t: "area.por", mapId: map.id, name: zoneNamed(zoneDraft), kind: lookOf(zoneDraft), area: { ...area, x, y }, ...(from ? { from } : {}), ...(rounds ? { rounds } : {}), ...(hidden ? { hidden } : {}) }).then((ok) => {
+      const fresh = ok && client.snapshot().view?.zones.find((z) => !before.has(z.id));
+      if (fresh) setUndo((u) => [...u.slice(-29), [{ t: "area.tirar", zoneIds: [fresh.id] }]]);
+    });
+  };
+  const moveZone = (id: string, x: number, y: number) => {
+    const old = view.zones.find((z) => z.id === id);
+    if (!old) return;
+    const at = isCentered(old) ? old : (old.from ?? old);
+    void run({ t: "area.mover", zoneId: id, x, y }).then((ok) => (ok ? setUndo((u) => [...u.slice(-29), [{ t: "area.mover", zoneId: id, x: at.x, y: at.y }]]) : board.current?.releaseZone(id)));
+  };
   const setDoor = (t: TokenView, open: boolean) => void run({ t: "porta", tokenId: t.id, open }).then((ok) => ok && setDoorId(open ? t.id : null));
 
   const events: BoardEvents = {
@@ -570,6 +610,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     cue: (cue, o) => !document.hidden && play(cue, o),
     select: (next) => {
       select(next);
+      setZoneId(null);
       const one = next.length === 1 ? view.tokens.find((t) => t.id === next[0]) : undefined;
       if (!gm && one?.mine) setTab("um");
     },
@@ -589,7 +630,13 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       const t = view.tokens.find((q) => q.id === id);
       if (t) pick(t);
     },
-    aimArea: (x, y) => aiming && throwAttack(aiming.ask, aiming.part, null, { x, y }),
+    aimArea: (x, y) => aimAt({ x, y }),
+    zone: (id) => {
+      setIds([]);
+      setZoneId(id);
+    },
+    zoneMove: moveZone,
+    zonePlace: putZone,
     frame: () => {
       const el = balloon.current;
       const b = board.current;
@@ -604,7 +651,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       const foe = targetOf(id!);
       const beside = foe && b.rectOf(foe.id);
       // A tira do mestre fica à esquerda, e o balão não pode tampar a ferramenta.
-      const from = (area.querySelector("[role=toolbar]")?.getBoundingClientRect().right ?? box.left - 2) + 6;
+      const from = (area.querySelector("[data-tools]")?.getBoundingClientRect().right ?? box.left - 2) + 6;
       const to = box.right - 6;
       // Nem o varal, em cima, nem o bilhete da vez, embaixo.
       const free = area.querySelector("[data-area]")?.getBoundingClientRect() ?? box;
@@ -644,6 +691,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       cue: (...a) => h.current.cue(...a),
       aim: (a) => h.current.aim(a),
       aimArea: (...a) => h.current.aimArea(...a),
+      zone: (a) => h.current.zone(a),
+      zoneMove: (...a) => h.current.zoneMove(...a),
+      zonePlace: (...a) => h.current.zonePlace(...a),
     });
     board.current = b;
     return () => {
@@ -666,7 +716,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const slim = span < 640 || low;
   /** Sem largura para tudo numa linha, o varal desce para uma só dele. */
   const stacked = span < 860 && !(low && span >= 600);
-  const left = gm ? (slim ? 58 : 96) : 16;
+  const left = gm ? (low ? 104 : slim ? 58 : 96) : 16;
   // Fixos por formato de tela: aviso que entra e sai não pode sacudir o mapa.
   const top = (banner ? 40 : 0) + (stacked ? 194 : low ? (view.turn ? 112 : 76) : 128);
   const bottom = low ? 84 : slim ? 128 : 104;
@@ -686,6 +736,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const fresh = view.tokens.filter((t) => t.hidden && t.kind !== "objeto" && covers(view.map!, t, view.map!.revealed) && !covers(view.map!, t, old.revealed));
     if (fresh.length) setOffer(fresh.map((t) => t.id));
   }, [view.map, view.tokens, view.shade, gm]);
+  useEffect(() => board.current?.setZones(view.zones, zone?.id ?? null), [view.zones, zone?.id]);
   useEffect(() => board.current?.setTool(tool), [tool]);
   useEffect(() => board.current?.setAim(aim), [aim]);
   useEffect(() => board.current?.setPointing(pointing), [pointing]);
@@ -749,6 +800,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (pointing) return setPointing(false);
       if (aiming) return cancelAim();
       if (placing) return setPlacing(null);
+      if (zone) return setZoneId(null);
       if (verb !== "mover") return setVerb("mover");
       return setIds([]);
     }
@@ -772,6 +824,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (k === "j") (setColumn(true), setTab("diario"));
     else if (k === "d") (e.preventDefault(), document.getElementById("formula")?.focus());
     else if (k === "n" && hand && !gm) passByKey();
+    else if ((k === "delete" || k === "backspace") && zone) void run({ t: "area.tirar", zoneIds: [zone.id] });
     else if (gm) {
       const v = VERBS.find((q) => q.key.toLowerCase() === k);
       if (v) setVerb(v.id);
@@ -843,7 +896,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const make = (bring = false) => setMaker({ bring });
   const restCalls = !aiming && <RestCalls onSheet={() => (setColumn(true), setTab("um"))} />;
   useLayoutEffect(() => {
-    if (balloon.current) balloon.current.dataset.token = (target ?? doorway)?.id ?? "";
+    if (balloon.current) balloon.current.dataset.token = (target ?? doorway ?? zone)?.id ?? "";
     board.current?.redraw();
   });
   const myTurn = !master && hand !== null;
@@ -962,7 +1015,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             {gm && !noMap && <Tools verb={verb} setVerb={setVerb} slim={slim} low={low} />}
             {gm && !noMap && verb !== "mover" && !(quick && placing) && (
               <div className="relative z-20 flex h-full min-h-0 items-start">
-                <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
+                {verb === "area" ? (
+                  <ZonePanel draft={zoneDraft} setDraft={draftZone} onPick={(id) => events.zone(id)} onClose={() => setVerb("mover")} onUndo={undo.length ? undoLast : undefined} />
+                ) : (
+                  <ToolPanel verb={verb} setVerb={setVerb} placing={placing} setPlacing={setPlacing} lasso={lasso} clearLasso={() => setLasso([])} onUndo={undo.length ? undoLast : undefined} darken={darken} />
+                )}
               </div>
             )}
             <div className="relative z-10 flex max-h-[calc(100%-var(--hand)-6px)] min-w-0 flex-1 flex-col items-center gap-2">
@@ -998,6 +1055,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {!aiming && !peek && !hand && <DeathCall />}
                 {!aiming && !hidden && <TrialCall />}
                 {!aiming && !hidden && <FocusCalls />}
+                {!aiming && !hidden && <ZoneCalls />}
                 {!hidden && restCalls}
                 {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
                 {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
@@ -1048,9 +1106,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               <Camera board={() => board.current} flat={flat} setFlat={setFlat} slim={slim} seek={seek} />
             </div>
             <DiceFall low={low} />
-            <div ref={handBox} className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center ${slim ? "bottom-[-9px]" : "bottom-[-11px] px-12"} ${low ? "px-[52px]" : ""}`}>
+            <div ref={handBox} className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center ${slim ? "bottom-[-9px]" : "bottom-[-11px] px-12"} ${low ? (gm && !noMap ? "pr-[52px] pl-[98px]" : "px-[52px]") : ""}`}>
               {aiming ? (
-                <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} slim={slim} low={low} onPick={pick} onArea={(p) => throwAttack(aiming.ask, aiming.part, null, p)} onPoint={setPointed} onCancel={cancelAim} />
+                <AimBanner key={`${aiming.from.id}${aiming.ask.name}${aiming.part}`} aiming={aiming} slim={slim} low={low} onPick={pick} onArea={aimAt} onStays={(stays) => setAiming({ ...aiming, stays })} onPoint={setPointed} onCancel={cancelAim} />
               ) : hand ? (
                 <TurnCard key={moment} token={hand} dash={dash} setDash={(on) => setDashed(on ? moment : "")} follow={follow} dropFollow={() => setFollow(null)} slim={slim} low={low} />
               ) : follow ? (
@@ -1065,7 +1123,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         </div>
 
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {target ? <Balloon ref={balloon} /> : doorway && <PropBalloon ref={balloon} prop={doorway} />}
+          {target ? <Balloon ref={balloon} /> : doorway ? <PropBalloon ref={balloon} prop={doorway} /> : zone && !aiming && <ZoneBalloon key={zone.id} ref={balloon} zone={zone} />}
         </div>
 
         {over && column && <div aria-hidden className="absolute inset-0 z-[29] bg-desk-dark/80" onClick={() => setColumn(false)} />}
@@ -1079,6 +1137,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4">
             <TrialCall />
             <FocusCalls />
+            <ZoneCalls />
             {restCalls}
             {undoSlip}
             {goneSlip}

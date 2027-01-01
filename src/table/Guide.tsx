@@ -65,7 +65,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("magia"),
       text: (
         <>
-          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quem conjura escolhe, lê e rola em <On>Magias</On>, e a mesa lembra da concentração quando vem dano. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
+          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quem conjura escolhe, lê e rola em <On>Magias</On>, e a mesa lembra da concentração quando vem dano. Teia, névoa e as outras que duram ficam no mapa: arraste pela etiqueta, clique nela para apagar. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
         </>
       ),
     },
@@ -189,6 +189,15 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Deixe a névoa no mapa",
+      art: icon("area"),
+      text: (
+        <>
+          <On>Área</On> marca o que fica no lugar: gás, óleo em chamas, chão que cedeu. Dê um nome e, se quiser, quantas rodadas dura. A etiqueta arrasta, e um clique nela diz quem está dentro. Magia que dura já chega ao mapa sozinha.
+        </>
+      ),
+    },
+    {
       title: "Deixe o grupo descansar",
       art: look("tenda"),
       text: (
@@ -216,7 +225,7 @@ const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "N", does: "Passar a vez", only: "mestre" },
   { keys: "Shift N", does: "Voltar uma vez", only: "mestre" },
   { keys: "G", does: "Ir até a sua peça" },
-  { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", only: "mestre" },
+  { keys: "M T A R L Z P", does: "Mover, terreno, altura, revelar, luz, área, peças", only: "mestre" },
   { keys: "V segurado", does: "Ver como os jogadores", only: "mestre" },
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },
