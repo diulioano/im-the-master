@@ -291,6 +291,19 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Termômetro do encontro
+
+A ideia pedia a dificuldade "segundo as regras do SRD". O SRD 5.1 traz o XP de cada ND, mas não os limites por nível nem o peso do bando: eles estão nas Regras Básicas gratuitas de 2014, de onde vêm os quatro nomes (fácil, médio, difícil e mortal). O site usa só esses números, sem texto do livro. O SRD 5.2 tem outra tabela, com três faixas e sem peso do bando, para as regras de 2024; misturar as duas daria um palpite pior.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| De quais monstros é a conta | Somar o mapa inteiro diria "mortal" em toda masmorra | De quem está na luta: os que os jogadores veem, os do combate, os da sala aberta ou os que o mestre selecionou |
+| Monstro caído | Contar quem já morreu | Não conta: durante a luta o termômetro mostra o que falta |
+| Quem é o grupo | Ficha antiga na gaveta pesar na conta | Quem está no mapa. Preparando outro mapa, as fichas de quem está na mesa. Morto não conta |
+| Criatura ajustada | O ND deixaria de valer, e o site não sabe calcular outro | Conta o ND do livro e avisa que há ajuste |
+| Aliado do grupo | O site não sabe de que lado o monstro está | Conta como inimigo. Selecionando as peças certas, a conta é só delas |
+| O jogador vê? | Saber que é mortal antes de abrir a porta | Só o mestre |
+
 ## Desenhar mais rápido
 
 | Dúvida | Risco | Ficou |

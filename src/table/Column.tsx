@@ -12,6 +12,7 @@ import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { ActiveConditions, Conditions, Effects } from "./Conditions";
 import { deathText } from "./Death";
+import { Heat } from "./Heat";
 import { rowsOf } from "./hand";
 import { Tune } from "./Tune";
 import { useDraft, useTable } from "./ctx";
@@ -402,7 +403,12 @@ function Overview() {
                     <Trash2 size={15} strokeWidth={2.4} />
                   </button>
                 </div>
-                {script === r.id && <RoomScript mapId={map.id} room={r} />}
+                {script === r.id && (
+                  <>
+                    <Heat className="pt-1 pb-1.5 pl-[30px]" tokens={here} />
+                    <RoomScript mapId={map.id} room={r} />
+                  </>
+                )}
               </li>
             );
           })}
@@ -418,6 +424,7 @@ function Overview() {
           <p>
             Rodada {view.turn.round}. A ordem está no varal, no alto; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
           </p>
+          <Heat className="mt-2" tokens={view.tokens.filter((t) => view.turn!.order.some((e) => e.tokenId === t.id))} />
           <Join tokens={present} className="mt-2" />
         </>
       ) : (
@@ -432,6 +439,7 @@ function Overview() {
               {present.length > 9 && <span className="font-hand font-semibold text-pen">+{present.length - 9}</span>}
             </div>
           )}
+          <Heat className="mb-2.5" tokens={present} />
           <Btn look="main" className="w-full" disabled={!ready} onClick={start}>
             Rolar iniciativa
           </Btn>
@@ -562,6 +570,7 @@ function Many({ tokens }: { tokens: TokenView[] }) {
           </li>
         ))}
       </ul>
+      <Heat className="mt-4" tokens={tokens} />
       {alive.length > 0 && (
         <div className="mt-5">
           <p className="label mb-1.5">Dano ou cura em todas</p>
