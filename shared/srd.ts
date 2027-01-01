@@ -534,6 +534,38 @@ export const NPC_RACE: Record<NpcId, RaceId> = {
   comerciante: "tiefling",
 };
 
+/** O que sobra de um navio, e o que o mar põe em volta. */
+const SEA_PROPS = {
+  mastro: "Mastro",
+  mastrocaido: "Mastro caído",
+  leme: "Timão",
+  ancora: "Âncora",
+  canhao: "Canhão",
+  balas: "Balas de canhão",
+  figuradeproa: "Figura de proa",
+  escotilha: "Escotilha",
+  sino: "Sino",
+  cartas: "Mesa de cartas",
+  rededormir: "Rede de dormir",
+  bandeira: "Bandeira pirata",
+  corda: "Corda",
+  escada: "Escada",
+  lampiao: "Lampião",
+  bote: "Bote",
+  redepesca: "Rede de pesca",
+  coral: "Coral",
+  concha: "Concha gigante",
+  alga: "Algas altas",
+  coqueiro: "Coqueiro",
+  baleia: "Ossada de baleia",
+  destrocos: "Destroços",
+  bauaberto: "Baú aberto",
+  tesouro: "Tesouro",
+  restos: "Esqueleto caído",
+  anfora: "Ânfora",
+  garrafa: "Garrafa com bilhete",
+} as const;
+
 export const PROPS = {
   pinheiro: "Pinheiro",
   arvore: "Árvore",
@@ -570,6 +602,8 @@ export const PROPS = {
   caixao: "Caixão",
   tronco: "Tronco caído",
   cogumelo: "Cogumelo gigante",
+  ...SEA_PROPS,
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];
+export const isSeaProp = (p: PropId): boolean => p in SEA_PROPS;

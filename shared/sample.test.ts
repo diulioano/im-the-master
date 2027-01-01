@@ -1,0 +1,104 @@
+/** Os mapas prontos são desenhados à mão, letra por letra: aqui se confere o que o olho deixa passar. */
+import { describe, expect, it } from "vitest";
+import { closedDoors } from "./aim";
+import { isLit } from "./light";
+import { FOG, TERRAINS, cellOf, isHazard, isWall } from "./map";
+import { CommandSchema, apply, emptyRoom, type RoomState } from "./room";
+import { SAMPLE_IDS, sampleInfo, withEverySample, withSampleMap, type SampleId } from "./sample";
+import { viewFor } from "./view";
+import { pathsFrom, type Walker } from "./walk";
+
+const ids = () => {
+  let n = 0;
+  return () => `id${++n}`;
+};
+const empty = () => emptyRoom("t", "Mesa", "", { userId: "g", name: "G" });
+const lay = (id: SampleId) => {
+  const state = withSampleMap(empty(), ids(), id);
+  return { state, map: state.maps[state.activeMapId!]!, tokens: Object.values(state.tokens) };
+};
+
+describe.each(SAMPLE_IDS)("mapa pronto: %s", (id) => {
+  const { state, map, tokens } = lay(id);
+
+  it("as camadas têm o tamanho do mapa e só usam terreno que existe", () => {
+    for (const layer of [map.terrain, map.height, map.revealed, map.dark!]) expect(layer).toHaveLength(map.w * map.h);
+    for (const t of new Set(map.terrain)) expect(t !== FOG && t in TERRAINS, t).toBe(true);
+    expect(sampleInfo(id)).toMatchObject({ name: map.name, w: map.w, h: map.h, rooms: map.rooms.length });
+  });
+  it("cada peça cabe no mapa, sem dividir quadrado, e ninguém nasce num perigo", () => {
+    const taken = new Set<number>();
+    for (const t of tokens)
+      for (let y = t.y; y < t.y + t.size; y++)
+        for (let x = t.x; x < t.x + t.size; x++) {
+          expect(x < map.w && y < map.h, t.name).toBe(true);
+          const c = cellOf(map, x, y);
+          expect(taken.has(c), `${t.name} em ${x},${y}`).toBe(false);
+          taken.add(c);
+          expect(isHazard(map.terrain[c]!), t.name).toBe(false);
+        }
+  });
+  it("toda sala tem quadrado, e só a primeira começa à vista", () => {
+    for (const r of map.rooms) expect(r.cells.length, r.name).toBeGreaterThan(0);
+    const open = [...map.revealed].flatMap((v, c) => (v === "1" ? [c] : []));
+    expect(open).toEqual([...map.rooms[0]!.cells].sort((a, b) => a - b));
+  });
+  it("com as portas abertas, dá para ir a pé da primeira sala a todas as outras", () => {
+    const all = tokens.map((t): Walker => ({ ...t, down: false }));
+    const guide = all.find((t) => t.kind === "npc")!;
+    const { steps } = pathsFrom({ ...map, doors: new Set<number>() }, guide, all);
+    for (const r of map.rooms) expect(r.cells.some((c) => steps[c]! > 0), r.name).toBe(true);
+    expect(closedDoors(map, all).size).toBe(tokens.filter((t) => t.look === "porta").length);
+  });
+  it("quem joga só recebe a primeira sala e o que está nela", () => {
+    const view = viewFor({ ...state, members: { ...state.members, lia: { userId: "lia", name: "Lia", role: "jogador" } } }, "lia")!;
+    const first = new Set(map.rooms[0]!.cells);
+    for (const t of view.tokens) expect(first.has(cellOf(map, t.x, t.y)) && t.name, t.name).toBeTruthy();
+    expect(JSON.stringify(view)).not.toContain(map.name);
+    for (const t of tokens.filter((q) => q.hidden)) expect(view.tokens.some((q) => q.id === t.id), t.name).toBe(false);
+  });
+});
+
+describe("naufrágio", () => {
+  const { map, tokens } = lay("naufragio");
+  const room = (name: string) => map.rooms.find((r) => r.name === name)!.cells;
+
+  it("não sobra quadrado fora de sala: o mestre revela tudo por clique", () => {
+    expect(new Set(map.rooms.flatMap((r) => r.cells)).size).toBe(map.w * map.h);
+  });
+  it("do mar se vê o casco, mas não o que há dentro", () => {
+    const sea = room("Mar aberto");
+    expect(sea.some((c) => map.terrain[c] === "K")).toBe(true);
+    for (const c of sea) expect(map.dark![c], String(c)).toBe("0");
+    // As paredes de dentro, entre uma sala e outra, não aparecem de fora.
+    for (const [x, y] of [[14, 9], [31, 13], [36, 14]] as const) expect(isWall(map.terrain[cellOf(map, x, y)]!) && !sea.includes(cellOf(map, x, y))).toBe(true);
+  });
+  it("um lampião ficou aceso na cabine; o do alojamento, não", () => {
+    expect(tokens.filter((t) => t.look === "lampiao").map((t) => [t.x, isLit(t)])).toEqual([[13, true], [35, false]]);
+  });
+});
+
+describe("trazer um mapa pronto", () => {
+  const bring = (state: RoomState, sample: SampleId) => {
+    const r = apply(state, "g", CommandSchema.parse({ t: "mapa.pronto", sample }), { now: 1, rng: () => 1, newId: () => crypto.randomUUID() });
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  };
+  it("numa mesa em andamento, ninguém sai do mapa em que está e nada vai para o diário", () => {
+    const before = withSampleMap(empty(), ids());
+    const { state, log } = bring(before, "naufragio");
+    expect(state.activeMapId).toBe(before.activeMapId);
+    expect(Object.values(state.maps).map((m) => m.name)).toEqual(["Mina do Uivo", "Naufrágio da Andorinha"]);
+    expect(state.tokens).toMatchObject(before.tokens);
+    expect(log).toEqual([]);
+  });
+  it("em mesa sem mapa, ele já abre", () => {
+    const { state } = bring(empty(), "naufragio");
+    expect(state.maps[state.activeMapId!]!.name).toBe("Naufrágio da Andorinha");
+  });
+  it("mesa nova com exemplos abre na mina, com os outros esperando", () => {
+    const state = withEverySample(empty(), ids());
+    expect(Object.keys(state.maps)).toHaveLength(SAMPLE_IDS.length);
+    expect(state.maps[state.activeMapId!]!.name).toBe("Mina do Uivo");
+  });
+});

@@ -221,8 +221,8 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
         <label className="flex cursor-pointer items-start gap-3">
           <input type="checkbox" className="mt-1 size-5 accent-pen" checked={sample} onChange={(e) => setSample(e.target.checked)} />
           <span>
-            <span className="label block">Começar com um mapa pronto</span>
-            <span className="text-sm text-graphite">Uma mina na neve com cinco salas e monstros escondidos. Dá para apagar depois.</span>
+            <span className="label block">Começar com mapas prontos</span>
+            <span className="text-sm text-graphite">Uma mina na neve e um navio naufragado, com salas marcadas e monstros escondidos. Dá para apagar depois.</span>
           </span>
         </label>
         <Btn type="submit" look="main" className="self-start" disabled={busy}>

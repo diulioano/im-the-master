@@ -4,7 +4,7 @@
  */
 import { cryptoRng } from "../../shared/dice";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
-import { withSampleMap } from "../../shared/sample";
+import { withEverySample } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
 import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
 import { BaseTable } from "./table";
@@ -24,7 +24,7 @@ export class LocalRoom {
   constructor() {
     const newId = () => crypto.randomUUID();
     const [gm, ...players] = CAST;
-    this.state = withSampleMap(emptyRoom("demo", "Quinta à noite", "A mina do Uivo", { userId: gm!.id, name: gm!.name }), newId);
+    this.state = withEverySample(emptyRoom("demo", "Quinta à noite", "A mina do Uivo", { userId: gm!.id, name: gm!.name }), newId);
     for (const p of players) this.state = addMember(this.state, p.id, p.name);
     this.run("nina", { t: "sessao.abrir" });
     this.run("lia", {

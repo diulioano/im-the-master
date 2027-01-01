@@ -38,25 +38,37 @@ export const TERRAINS = {
   E: { id: "espinheiro", name: "Espinheiro", height: 1 },
   R: { id: "rocha", name: "Rocha", height: 3 },
   V: { id: "cercaviva", name: "Cerca viva", height: 3 },
+  N: { id: "conves", name: "Convés", height: 1 },
+  B: { id: "tabuas", name: "Tábuas podres", height: 1 },
+  K: { id: "casco", name: "Casco de navio", height: 3 },
+  D: { id: "marfundo", name: "Mar fundo", height: 0 },
+  U: { id: "ondas", name: "Ondas", height: 0 },
+  W: { id: "redemoinho", name: "Redemoinho", height: 0 },
+  G: { id: "algas", name: "Algas", height: 0 },
+  P: { id: "recife", name: "Recife de coral", height: 1 },
+  S: { id: "praia", name: "Areia molhada", height: 1 },
+  H: { id: "cascalho", name: "Cascalho", height: 1 },
+  L: { id: "limo", name: "Pedra com limo", height: 1 },
+  X: { id: "moedas", name: "Moedas de ouro", height: 1 },
 } as const;
 export type Terrain = keyof typeof TERRAINS;
 export const TERRAIN_KEYS = Object.keys(TERRAINS) as Terrain[];
 
 /** Paredes inteiras: bloqueiam o passo, o alcance pintado e o posicionamento automático. */
-const WALLS = new Set<string>(["r", "k", "R", "V"]);
+const WALLS = new Set<string>(["r", "k", "R", "V", "K"]);
 export const isWall = (t: string): boolean => WALLS.has(t);
 
 /** Perigos que ninguém pisa por engano num clique (quem quiser mesmo, arrasta a peça). */
-const HAZARDS = new Set<string>(["l", "v", "f", "x", "E"]);
+const HAZARDS = new Set<string>(["l", "v", "f", "x", "E", "W"]);
 export const isHazard = (t: string): boolean => HAZARDS.has(t);
 
 /** Terrenos vivos que ganham traços animados no tabuleiro (respeitando o modo calmo). */
-export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A"];
+export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A", "D", "U", "W", "G", "X"];
 const ANIMATED = new Set<string>(ANIMATED_TERRAINS);
 export const isAnimatedTerrain = (t: string): t is Terrain => ANIMATED.has(t);
 
 /** Líquidos que escorrem como cachoeira ou cascata quando erguidos acima do vizinho. */
-const FLOWING = new Set<string>(["a", "o", "l", "v", "A"]);
+const FLOWING = new Set<string>(["a", "o", "l", "v", "A", "D", "U", "W", "G"]);
 export const isFlowingSide = (t: string): t is Terrain => FLOWING.has(t);
 
 export const MAX_SIDE = 60;

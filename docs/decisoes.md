@@ -278,6 +278,20 @@ A gaveta de peças separa os monstros por tipo e tem três botões para mostrar 
 
 Teia, gavinha, tapete e toque da lâmia acertam sem ferir: rolam para acertar, dizem o que fazem com o alvo e não oferecem dano. O guinchador, a névoa do vampiro, a rã e o cavalo-marinho não têm ataque na ficha do SRD.
 
+## Navio, mar e mapas prontos
+
+Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemoinho, algas, recife de coral, areia molhada, cascalho, pedra com limo e moedas de ouro) e 28 objetos, com os desenhos em `src/ink/sea.ts`. Casco é parede; redemoinho é perigo. Mastro e coqueiro fecham o caminho, e o lampião ilumina como a tocha.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Navio como peça grande ou como terreno | Peça única não tem sala, altura nem luz por dentro | É terreno: casco, convés e tábuas. O mestre desenha o navio que quiser, inteiro ou partido |
+| 28 objetos a mais na mesma lista | Achar um barril passa a exigir rolagem | Grupo próprio na gaveta, "Navio e mar", e a busca aceita "navio", "mar" e "pirata" |
+| Mapa pronto só na criação da mesa | Quem já tem mesa nunca veria o navio | Comando `mapa.pronto`, em "Folha nova". Entra sem ir para a mesa: só o mestre vê |
+| Trazer o mapa e já abrir para todos | Interrompe a cena em que o grupo está | Os jogadores continuam onde estão até o mestre pôr na mesa |
+| Mar inteiro em movimento | Cada quadrado vivo repintava os vizinhos vivos da frente, e o naufrágio travava a tela do mestre a cada passo da animação | Quem também se mexe fica para a própria vez, em `paintAnimated` |
+
+Sobram cinco letras maiúsculas para terreno: I, J, Q, Y e Z. Depois delas, a camada precisa de outro formato.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

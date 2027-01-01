@@ -54,6 +54,7 @@ describe("segredos do mestre", () => {
       { t: "pv", tokenIds: [foe("Orc").id], delta: -5 },
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
+      { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
     ];
   };
@@ -527,7 +528,7 @@ describe("permissões", () => {
     const m = map().id;
     const t = foe("Goblin").id;
     return [
-      { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" },
+      { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
       { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
@@ -602,6 +603,7 @@ describe("transmissão e gravação", () => {
       [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
       [GM, { t: "mapa.criar", name: "Outro", w: 8, h: 8, fill: "p" }],
+      [GM, { t: "mapa.pronto", sample: "naufragio" }],
       [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -3 }],
       [GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -derive(sheetOf(TEO).data).maxHp }],
       [TEO, { t: "morte.rolar", sheetId: sheetOf(TEO).id }],
