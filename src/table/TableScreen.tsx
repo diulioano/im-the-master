@@ -33,18 +33,19 @@ import { Find } from "./Find";
 import { NextUp, TurnCard } from "./TurnCard";
 import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
-import { Arrivals, DoorOffer, FarSignal, FirstSheet, GoneUndo, HpUndo, LeftOut } from "./Notices";
+import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
 import { SheetMaker } from "./SheetMaker";
+import { SpellPicker } from "./Spells";
 import { HandsUp, LooseStickers, useStickers } from "./Stickers";
 import { GuideNote } from "./Guide";
 import { Camera, TableActions, TopBar } from "./TopBar";
 import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
-import { Varal, hungPlayers, startOf } from "./Turn";
+import { CombatButtons, Varal, hungPlayers, startOf } from "./Turn";
 import { Ctx, type AttackAsk, type AttackPart, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
@@ -107,6 +108,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [tab, setTab] = useState<Tab>("um");
   const [reading, setReading] = useState<string | null>(null);
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
+  /** Ficha com a escolha de magias aberta, vinda do aviso. */
+  const [picking, setPicking] = useState<string | null>(null);
+  const scribe = view.sheets.find((s): s is FullSheet => s.full && s.id === picking);
   const [maker, setMaker] = useState<{ sheet?: FullSheet; bring?: boolean } | null>(null);
   const [inviting, setInviting] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -227,6 +231,15 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 
   const selection = useMemo(() => ids.flatMap((id) => view.tokens.find((t) => t.id === id) ?? []), [ids, view.tokens]);
   const select = useCallback((next: string[]) => setIds(next), []);
+  const toSpells = useCallback(
+    (t: TokenView) => {
+      if (gm) setIds([t.id]);
+      setColumn(true);
+      setTab("um");
+      setTimeout(() => document.querySelector('#fichario [data-part="Magias"]')?.scrollIntoView({ block: "start" }), 60);
+    },
+    [gm],
+  );
   const roll = useCallback(
     (r: RollAsk) => {
       const d20 = /^\s*1?d20(?!\d)/i.test(r.formula);
@@ -587,11 +600,27 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       const [w, h] = [el.offsetWidth, el.offsetHeight];
       const foe = targetOf(id!);
       const beside = foe && b.rectOf(foe.id);
-      // Do outro lado de quem está sendo atacado, se couber.
-      const right = r.x + r.w + 14 + w < box.right - 6 && !(beside && beside.x > r.x && r.x - w - 14 > box.left);
-      const x = right ? r.x + r.w + 14 : r.x - w - 14;
-      const y = Math.max(box.top + 4, Math.min(box.bottom - h - 4, r.y + r.h / 2 - h / 2));
-      el.style.transform = `translate(${Math.max(box.left + 4, x)}px, ${y}px)`;
+      // A tira do mestre fica à esquerda, e o balão não pode tampar a ferramenta.
+      const from = (area.querySelector("[role=toolbar]")?.getBoundingClientRect().right ?? box.left - 2) + 6;
+      const to = box.right - 6;
+      // Nem o varal, em cima, nem o bilhete da vez, embaixo.
+      const free = area.querySelector("[data-area]")?.getBoundingClientRect() ?? box;
+      const [top, bottom] = [free.top + 4, free.bottom - lift - 4];
+      /** Sem altura sobrando, encosta na barra dos papéis do varal: o bilhete e a peça valem mais. */
+      const roof = free.top - 60;
+      const [fitsLeft, fitsRight] = [r.x - w - 14 > from, r.x + r.w + 14 + w < to];
+      let [x, y] = [0, 0];
+      if (fitsLeft || fitsRight) {
+        // Do outro lado de quem está sendo atacado, se couber.
+        x = fitsRight && !(beside && beside.x > r.x && fitsLeft) ? r.x + r.w + 14 : r.x - w - 14;
+        y = bottom - h > top ? Math.max(top, Math.min(bottom - h, r.y + r.h / 2 - h / 2)) : Math.max(roof, bottom - h);
+      } else {
+        // No celular não cabe de lado sem tampar a própria peça: vai por cima dela, ou por baixo.
+        x = Math.min(to - w, r.x + r.w / 2 - w / 2);
+        const [above, below] = [r.y - h - 12, r.y + r.h + 12];
+        y = above < top && below + h < bottom ? below : Math.max(roof, above);
+      }
+      el.style.transform = `translate(${Math.max(from, x)}px, ${y}px)`;
     },
   };
   const handlers = useRef(events);
@@ -780,7 +809,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -893,7 +922,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     deeds[a.what]();
   };
   // Deitado, o varal só sai da gaveta no combate: fora dele, quem precisa de lugar é o mapa.
-  const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} onInvite={invite ? () => setInviting(true) : undefined} onMake={make} />;
+  const varal = low && !view.turn ? <div className="flex-1" /> : <Varal onSheet={openSheet} slim={slim} alone={stacked} onInvite={invite ? () => setInviting(true) : undefined} onMake={make} />;
   const used = new Set(view.sheets.map((s) => s.data.color));
 
   return (
@@ -908,12 +937,20 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
           <div className={`relative z-20 flex items-start gap-4 ${stacked || low ? "" : "min-h-[134px]"}`}>
             <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} onFind={slim && master ? () => setFinding(true) : undefined} />
             {!stacked && varal}
-            <div className={`pointer-events-auto flex shrink-0 items-start gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
-              <TableActions onFind={slim && master ? undefined : () => setFinding(true)} peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1240} />
-              {!column && !slim && (
-                <Btn small onClick={() => setColumn(true)} title="Abrir o caderno">
-                  <BookOpen size={17} strokeWidth={2.5} /> {gm ? "Caderno" : "Ficha"}
-                </Btn>
+            <div className={`pointer-events-none flex shrink-0 flex-col items-end gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
+              <div className="pointer-events-auto flex items-start gap-1.5">
+                <TableActions onFind={slim && master ? undefined : () => setFinding(true)} peek={peek} setPeek={master ? setPeek : undefined} pointing={pointing} setPointing={setPointing} slim={slim} roomy={span >= 1240} />
+                {!column && !slim && (
+                  <Btn small onClick={() => setColumn(true)} title="Abrir o caderno">
+                    <BookOpen size={17} strokeWidth={2.5} /> {gm ? "Caderno" : "Ficha"}
+                  </Btn>
+                )}
+              </div>
+              {/* Na mesma linha do varal, estes botões tomavam o lugar de duas pessoas da ordem. */}
+              {!stacked && (
+                <div className="pointer-events-auto flex items-start gap-1.5">
+                  <CombatButtons row />
+                </div>
               )}
             </div>
           </div>
@@ -985,6 +1022,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 )}
                 {!aiming && <LeftOut />}
                 <FirstSheet off={column} onMake={make} />
+                <FirstSpells onPick={setPicking} />
                 <Arrivals off={hidden || peek || aiming !== null} place={(list) => void place(list)} />
                 <HandsUp />
                 {!aiming && <LastTime />}
@@ -1048,6 +1086,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <YourTurn on={myTurn} />
 
         {hidden && word && <div className="pointer-events-none absolute inset-x-0 top-24 z-40 flex justify-center px-4">{word}</div>}
+        {scribe && <SpellPicker sheet={scribe} onClose={() => setPicking(null)} />}
         <SheetMaker key={maker?.sheet?.id ?? (maker ? "nova" : "nada")} open={maker !== null} onClose={() => setMaker(null)} sheet={maker?.sheet} bring={maker?.bring} startColor={PENCILS.find((p) => !used.has(p)) ?? PENCILS[5]} />
         <GuideNote open={guide} onClose={() => setGuide(false)} start={master ? "mestre" : "jogador"} />
         {inviting && invite?.(() => setInviting(false))}

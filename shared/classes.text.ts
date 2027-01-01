@@ -1,3 +1,21 @@
+import type { ClassId } from "./srd";
+
+/** Uma frase para quem nunca jogou escolher pela classe, e não só pela figura. */
+export const CLASS_GIST: Record<ClassId, string> = {
+  barbaro: "Bate forte, aguenta mais que todo mundo e entra em fúria. Fácil de começar.",
+  bardo: "Anima o grupo, lança magias e sabe um pouco de tudo.",
+  bruxo: "Poucas magias, que voltam a cada descanso curto, e um raio que nunca acaba.",
+  clerigo: "Cura, protege e ainda luta de armadura.",
+  druida: "Magias da natureza. No nível 2, vira bicho.",
+  feiticeiro: "Conhece poucas magias e lança com força. Tem pouca vida.",
+  guerreiro: "Boa armadura, qualquer arma e poucas regras. A mais fácil para começar.",
+  ladino: "Furtivo, esperto e certeiro: um golpe bem dado por turno.",
+  mago: "Tem a maior lista de magias e pouca vida. Pede mais leitura.",
+  monge: "Luta rápido, sem arma nem armadura. No nível 2, gasta ki.",
+  paladino: "Armadura pesada e cura com as mãos. No nível 2, ganha magias.",
+  patrulheiro: "Bom de arco e de mato. No nível 2, ganha magias.",
+};
+
 /**
  * O texto das características de classe, em português e curto: o bastante para
  * lembrar na mesa. Tradução e resumo nossos, do SRD 5.1 (CC-BY-4.0).

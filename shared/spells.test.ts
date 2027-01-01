@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { CharacterSchema, draftCharacter, type Character } from "./character";
 import { parseFormula } from "./dice";
 import data from "./spells.gen.json";
-import { allowance, castPools, choosable, maxCircle, rollsOf, spellsOf, type Spell } from "./spells";
+import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, roomLeft, spellsOf, STARTERS, suggestSpells, type Spell } from "./spells";
 import { CLASS_IDS } from "./srd";
 
 const all = data as unknown as Spell[];
@@ -34,6 +34,35 @@ describe("magias da ficha", () => {
     const c = hero("bruxo", 13);
     expect(maxCircle(c)).toBe(7);
     expect(castPools(c, undefined, spell("finger-of-death")).map((p) => p.pool.id)).toEqual(["arcana7"]);
+  });
+
+  test("a sugestão existe, é da classe e enche a conta sem passar", () => {
+    for (const cls of CLASS_IDS) {
+      for (const id of STARTERS[cls] ?? []) expect(spell(id), `${cls} ${id}`).toBeDefined();
+      for (const level of [1, 2, 3, 5]) {
+        const c = hero(cls, level);
+        const ids = suggestSpells(all, c, new Set());
+        const offered = new Set(choosable(all, c).map((s) => s.id));
+        expect(ids.filter((id) => !offered.has(id)), `${cls} ${level}`).toEqual([]);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(roomLeft(all, c, new Set(ids)), `${cls} ${level}`).toEqual({ cantrips: 0, spells: 0 });
+        const have = chosenCount(ids.map(spell), c);
+        expect(have.cantrips).toBeLessThanOrEqual(allowance(c).cantrips);
+        expect(have.spells).toBeLessThanOrEqual(allowance(c).spells);
+      }
+    }
+  });
+
+  test("a sugestão completa o que falta e não mexe no que já foi escolhido", () => {
+    const c = hero("mago", 1);
+    const picked = new Set(["alarm", "consertar", "mending"]);
+    const more = suggestSpells(all, c, picked);
+    expect(more.some((id) => picked.has(id))).toBe(false);
+    expect(roomLeft(all, c, new Set([...picked, ...more]))).toEqual({ cantrips: 0, spells: 0 });
+    expect(suggestSpells(all, c, new Set([...picked, ...more]))).toEqual([]);
+    // O que a subclasse já dá não ocupa lugar na sugestão.
+    const cleric = hero("clerigo", 1);
+    expect(suggestSpells(all, cleric, new Set()).some((id) => grantedTo(spell(id), cleric))).toBe(false);
   });
 
   test("quantas cabem: conhecidas pela tabela, preparadas por nível e atributo", () => {

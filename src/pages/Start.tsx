@@ -18,7 +18,7 @@ export function Start() {
           <A href="/" aria-label="I'm the Master, início">
             <Logo size={46} inline />
           </A>
-          <A href="/" className="chalk font-hand font-semibold underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+          <A href="/" className="chalk font-hand font-semibold reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
             {home}
           </A>
         </header>
@@ -27,7 +27,7 @@ export function Start() {
           <p className="chalk mt-2 mb-7 max-w-[60ch] text-lg">Uma mesa de D&D 5e no navegador, para jogar à distância. O mestre conta a história; o site cuida do mapa, das contas e dos dados.</p>
           <Paper seed={71} className="p-6 pt-8 sm:p-8">
             <Tape className="-top-3 left-10 -rotate-2" />
-            <Guide start="jogador" wide />
+            <Guide start="jogador" wide page />
           </Paper>
           <Paper seed={83} className="mt-7 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-6">
             <div className="min-w-0 flex-1 basis-72">

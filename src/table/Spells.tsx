@@ -1,10 +1,10 @@
 /** As magias na ficha: escolher no grimório, ler, rolar e gastar o espaço. */
 import { useEffect, useMemo, useState } from "react";
-import { derive } from "../../shared/character";
+import { derive, type Character } from "../../shared/character";
 import { magicOf } from "../../shared/classes";
 import { signed } from "../../shared/dice";
 import { EFFECT_STYLE, spellEffect } from "../../shared/effects";
-import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, spellsOf, type Spell } from "../../shared/spells";
+import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, roomLeft, spellsOf, suggestSpells, type Spell } from "../../shared/spells";
 import { ABILITY_NAME, classOf, type Ability } from "../../shared/srd";
 import { plain } from "../../shared/import";
 import { Btn, Dialog, Field } from "../ui/kit";
@@ -14,14 +14,15 @@ import type { FullSheet } from "./Sheet";
 
 /** O grimório é grande: só desce quando alguém abre a ficha de quem conjura. */
 let loading: Promise<Spell[]> | null = null;
+let ready: Spell[] | null = null;
 const load = () =>
   (loading ??= import("../../shared/spells.gen.json").then(
-    (m) => m.default as unknown as Spell[],
+    (m) => (ready = m.default as unknown as Spell[]),
     (e: unknown) => ((loading = null), Promise.reject(e)),
   ));
 
 function useSpells(): { all: Spell[] | null; failed: boolean; retry: () => void } {
-  const [all, setAll] = useState<Spell[] | null>(null);
+  const [all, setAll] = useState(ready);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -38,6 +39,8 @@ function useSpells(): { all: Spell[] | null; failed: boolean; retry: () => void 
 }
 
 const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
+/** "3 truques e 1 magia"; vazio quando não falta nada. */
+const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
 
 type Props = { sheet: FullSheet; canRoll: boolean; mine: boolean; tokenId: string | undefined };
 export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
@@ -51,6 +54,8 @@ export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
   if (!magicOf(c) && !c.spells?.length) return null;
   const list = all ? spellsOf(all, c) : [];
   const circles = [...new Set(list.map((s) => s.level))];
+  const none = !c.spells?.length;
+  const fits = mine && all ? lack(roomLeft(all, c, new Set(c.spells))) : "";
   return (
     <>
       <h3 data-part="Magias" className="mt-6 mb-1.5 scroll-mt-[84px] text-[1.45rem] text-pen">
@@ -92,15 +97,20 @@ export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
               </ul>
             </section>
           ))}
-          {!list.length && <p className="mt-2 text-graphite">Nenhuma magia escolhida.</p>}
+          {!list.length && !fits && <p className="mt-2 text-graphite">Nenhuma magia escolhida.</p>}
           {mine && (
-            <p className="mt-2">
-              <Btn small onClick={() => setPicking(true)}>
-                Escolher magias
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {fits && (
+                <span className={none ? "" : "text-sm text-graphite"}>
+                  {none ? "Falta escolher" : "Ainda cabem"} {fits}.
+                </span>
+              )}
+              <Btn small look={none && fits ? "main" : "plain"} onClick={() => setPicking(true)}>
+                {none ? "Escolher magias" : "Trocar magias"}
               </Btn>
             </p>
           )}
-          {picking && <Picker all={all} sheet={sheet} onClose={() => setPicking(false)} />}
+          {picking && <SpellPicker sheet={sheet} onClose={() => setPicking(false)} />}
         </>
       )}
     </>
@@ -171,7 +181,7 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   return (
     <li className="border-b border-grid py-1">
       <details>
-        <summary className="roll cursor-pointer px-1 leading-snug">
+        <summary className="roll cursor-pointer px-1 leading-snug pointer-coarse:py-1.5">
           <span className="font-semibold">{s.name}</span>
           <span className="text-sm text-graphite">
             {[grantedTo(s, c) && "sempre preparada", tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}
@@ -224,22 +234,60 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   );
 }
 
-function Picker({ all, sheet, onClose }: { all: Spell[]; sheet: FullSheet; onClose: () => void }) {
+/** O que decide a escolha, sem abrir o texto: quanto rola, de onde alcança e o que ela pede. */
+function facts(s: Spell, c: Character): string {
+  const r = rollsOf(s, c, s.level);
+  const heal = r.heal ?? r.flat;
+  return [r.damage && `dano ${r.damage}`, heal && `cura ${heal}`, s.range.toLowerCase().replace(" ", "\u00a0"), s.time !== "1 ação" && s.time, tags(s)].filter(Boolean).join(" · ");
+}
+
+function Choice({ spell: s, c, on, toggle }: { spell: Spell; c: Character; on: boolean; toggle: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="border-b border-grid py-1.5">
+      <div className="flex items-start gap-2.5">
+        <input type="checkbox" id={`magia-${s.id}`} className="mt-0.5 size-5 shrink-0 accent-pen" checked={on} onChange={() => toggle(s.id)} />
+        <label htmlFor={`magia-${s.id}`} className="min-w-0 flex-1 cursor-pointer leading-snug">
+          <span className={`font-semibold ${on ? "marked px-1 text-pen" : ""}`}>{s.name}</span>
+          <span className="block text-sm text-graphite">{facts(s, c)}</span>
+        </label>
+        <button type="button" className="link reach shrink-0 text-sm" aria-expanded={open} aria-label={`${open ? "Fechar" : "Ler"} ${s.name}`} onClick={() => setOpen(!open)}>
+          {open ? "Fechar" : "Ler"}
+        </button>
+      </div>
+      {open && (
+        <div className="pt-1 pb-1.5 pl-[30px]">
+          <About spell={s} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+type Shelf = "classe" | "todas" | "minhas";
+
+/** Escolher as magias: abre da ficha, ou do aviso de quem acabou de criar o personagem. */
+export function SpellPicker({ sheet, onClose }: { sheet: FullSheet; onClose: () => void }) {
+  const { all, failed, retry } = useSpells();
   const { run } = useTable();
   const c = sheet.data;
-  const [picked, setPicked] = useState(() => new Set(c.spells));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(c.spells));
   const [query, setQuery] = useState("");
-  const [any, setAny] = useState(false);
+  const [shelf, setShelf] = useState<Shelf>("classe");
   const [busy, setBusy] = useState(false);
+  const list = all ?? [];
   const room = allowance(c);
-  const count = chosenCount(
-    all.filter((s) => picked.has(s.id)),
-    c,
-  );
-  const offered = useMemo(() => choosable(all, c, any), [all, c, any]);
+  const mine = list.filter((s) => picked.has(s.id) && !grantedTo(s, c));
+  const count = chosenCount(mine, c);
+  const over = count.cantrips > room.cantrips || count.spells > room.spells;
+  const offered = useMemo(() => new Set(choosable(list, c, shelf === "todas")), [all, c, shelf]);
+  const fits = all ? lack(roomLeft(all, c, picked)) : "";
+  const rest = useMemo(() => (all ? suggestSpells(all, c, picked) : []), [all, c, picked]);
   const q = plain(query);
   // O que já está marcado aparece mesmo fora da lista: senão não haveria como tirar.
-  const shown = all.filter((s) => (offered.includes(s) || (picked.has(s.id) && !grantedTo(s, c))) && (!q || plain(s.name).includes(q) || plain(s.en).includes(q)));
+  const shown = (shelf === "minhas" ? mine : list.filter((s) => offered.has(s) || mine.includes(s))).filter((s) => !q || plain(s.name).includes(q) || plain(s.en).includes(q));
+  const was = c.spells ?? [];
+  const changed = picked.size !== was.length || was.some((id) => !picked.has(id));
   const toggle = (id: string) =>
     setPicked((old) => {
       const next = new Set(old);
@@ -254,54 +302,75 @@ function Picker({ all, sheet, onClose }: { all: Spell[]; sheet: FullSheet; onClo
     if (ok) onClose();
   };
   const tally = (have: number, max: number, what: string) => (
-    <span className={have > max ? "marked px-1 font-semibold" : ""}>
-      {have} de {max} {what}
+    <span className={`whitespace-nowrap ${have > max ? "marked px-1" : ""}`}>
+      <strong className="tabular-nums">
+        {have} de {max}
+      </strong>{" "}
+      {what}
     </span>
   );
+  const shelves: [Shelf, string][] = [["classe", "Da classe"], ["todas", "Todas"], ["minhas", `Escolhidas (${mine.length})`]];
   return (
-    <Dialog open onClose={onClose} title={`Magias de ${c.name}`} seed={23}>
-      <p role="status">
-        {room.cantrips > 0 && <>{tally(count.cantrips, room.cantrips, "truques")}, </>}
-        {tally(count.spells, room.spells, room.how === "conhece" ? "magias conhecidas" : "magias preparadas")}.
-      </p>
-      <p className="text-sm text-graphite">
-        {maxCircle(c) ? `Até o ${maxCircle(c)}º círculo. ` : ""}
-        Passar da conta vale se veio de um talento ou do mestre.
-      </p>
-      <Field label="Procurar" type="search" placeholder="Bola de fogo, fireball…" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
-      <label className="mt-2 flex items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4 accent-pen" checked={any} onChange={(e) => setAny(e.target.checked)} />
-        Mostrar de todas as classes
-      </label>
-      {[...new Set(shown.map((s) => s.level))].map((n) => (
-        <section key={n} aria-label={circleName(n)} className="mt-3">
-          <h3 className="text-xl text-pen">{circleName(n)}</h3>
-          <ul>
-            {shown
-              .filter((s) => s.level === n)
-              .map((s) => (
-                <li key={s.id} className="flex items-start gap-2 border-b border-grid py-1">
-                  <input type="checkbox" id={`magia-${s.id}`} className="mt-1 size-5 shrink-0 accent-pen" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor={`magia-${s.id}`} className="block cursor-pointer leading-snug font-semibold">
-                      {s.name} <span className="text-sm font-normal text-graphite">{[s.school.toLowerCase(), tags(s)].filter(Boolean).join(", ")}</span>
-                    </label>
-                    <details>
-                      <summary className="link w-fit text-sm">Ler</summary>
-                      <About spell={s} />
-                    </details>
-                  </div>
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
-      {!shown.length && <p className="mt-3 text-graphite">{offered.length ? "Nenhuma magia com esse nome." : `Um ${classOf(c.cls).name.toLowerCase()} de nível ${c.level} não tem magias da classe. Marque "todas as classes".`}</p>}
-      <div className="sticky -bottom-6 -mx-6 mt-3 border-t-[1.6px] border-pen bg-paper px-6 py-3">
-        <Btn look="main" disabled={busy} onClick={() => void save()}>
-          Salvar magias
-        </Btn>
-      </div>
+    <Dialog open onClose={onClose} title={`Magias de ${c.name}`} seed={23} unsaved={changed ? "Se fechar agora, as magias ficam como estavam antes." : undefined}>
+      {!all ? (
+        <p className="pb-6" role="status">
+          {failed ? "O grimório não abriu. " : "Abrindo o grimório…"}
+          {failed && (
+            <button type="button" className="link" onClick={retry}>
+              Tentar de novo
+            </button>
+          )}
+        </p>
+      ) : (
+        <>
+          <p className="text-graphite">
+            {maxCircle(c) ? `Até o ${maxCircle(c)}º círculo. ` : ""}
+            {room.how === "prepara" ? "Dá para trocar a cada descanso longo." : "Dá para trocar uma quando sobe de nível."}
+          </p>
+          {rest.length > 0 && (
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span>
+                <span className="marked px-1 font-semibold">Cabem mais {fits}.</span>
+              </span>
+              <Btn small title="Marca as mais úteis para começar. Dá para mudar antes de salvar." onClick={() => (setPicked(new Set([...picked, ...rest])), setShelf("minhas"), setQuery(""))}>
+                Escolher por mim
+              </Btn>
+            </p>
+          )}
+          <Field className="mt-3" label="Procurar" type="search" placeholder="Bola de fogo, fireball…" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quais mostrar">
+            {shelves.map(([id, name]) => (
+              <Btn key={id} small aria-pressed={shelf === id} onClick={() => setShelf(id)}>
+                {name}
+              </Btn>
+            ))}
+          </div>
+          {[...new Set(shown.map((s) => s.level))].map((n) => (
+            <section key={n} aria-label={circleName(n)} className="mt-4">
+              <h3 className="text-xl text-pen">{circleName(n)}</h3>
+              <ul>
+                {shown
+                  .filter((s) => s.level === n)
+                  .map((s) => (
+                    <Choice key={s.id} spell={s} c={c} on={picked.has(s.id)} toggle={toggle} />
+                  ))}
+              </ul>
+            </section>
+          ))}
+          {!shown.length && <p className="mt-3 text-graphite">{q ? "Nenhuma magia com esse nome." : shelf === "minhas" ? "Nenhuma escolhida ainda." : `Um ${classOf(c.cls).name.toLowerCase()} de nível ${c.level} não tem magias da classe. Veja em “Todas”.`}</p>}
+          {/* A conta mora junto do botão: no alto da lista, sumia na primeira rolada. */}
+          <div data-foot className="sticky bottom-0 z-10 -mx-6 mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t-[1.6px] border-pen-soft bg-paper px-6 pt-3 pb-4">
+            <Btn look="main" disabled={busy || !changed} onClick={() => void save()}>
+              Salvar magias
+            </Btn>
+            <p role="status" className="flex min-w-0 flex-1 flex-col text-sm leading-snug">
+              {room.cantrips > 0 && tally(count.cantrips, room.cantrips, count.cantrips === 1 && room.cantrips === 1 ? "truque" : "truques")}
+              {tally(count.spells, room.spells, room.how === "conhece" ? "conhecidas" : "preparadas")}
+            </p>
+            {over && <p className="w-full text-sm text-graphite">Passar da conta vale se veio de um talento ou do mestre.</p>}
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }

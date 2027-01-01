@@ -32,7 +32,13 @@ function covers(ids: string[]): number[] {
   }
   return out;
 }
-const when = (ts: number): string => new Date(ts).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+/** "Hoje" e "ontem" dizem mais que a data; o ano só aparece quando não é este. */
+const when = (ts: number): string => {
+  const [at, now] = [new Date(ts), new Date()];
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days <= 1) return days < 1 ? "hoje" : "ontem";
+  return at.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+};
 
 export function Tables() {
   const { user, logout } = useMe();
@@ -67,13 +73,13 @@ export function Tables() {
         <header className="flex flex-wrap items-center justify-between gap-4 py-6">
           <Logo size={46} inline />
           <div className="chalk flex flex-wrap items-center gap-x-4 gap-y-1 font-hand font-semibold">
-            <A href="/comecar" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+            <A href="/comecar" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
               Como usar
             </A>
-            <button type="button" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => setRenaming(true)}>
+            <button type="button" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => setRenaming(true)}>
               {user?.name}
             </button>
-            <button type="button" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => void logout()}>
+            <button type="button" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={() => void logout()}>
               Sair
             </button>
           </div>
@@ -161,10 +167,10 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
   return (
     <>
       <A href={`/mesa/${t.id}`} className="gamebox" style={{ "--hue": hue } as CSSProperties}>
-        <span className="flex aspect-[5/7] flex-col max-sm:aspect-square">
+        <span className="flex aspect-[5/7] flex-col max-sm:aspect-[5/4]">
           <span className="block py-2.5 pr-4 pl-7">
-            <span className="block font-title text-[2.1rem] leading-[1.02] text-balance text-white [text-shadow:0_2.5px_0_rgb(10_12_50/.55)]">{t.name}</span>
-            {t.campaign && <span className="mt-0.5 block font-hand leading-tight font-semibold text-white/95">{t.campaign}</span>}
+            <span className={`-mb-[0.16em] line-clamp-3 pb-[0.16em] font-title ${t.name.length > 26 ? "text-[1.6rem]" : "text-[2.1rem]"} leading-[1.02] text-balance break-words text-white [text-shadow:0_2.5px_0_rgb(10_12_50/.55)]`}>{t.name}</span>
+            {t.campaign && <span className="mt-0.5 line-clamp-2 font-hand leading-tight font-semibold text-white/95">{t.campaign}</span>}
           </span>
           <span className="gamebox-art">
             <Cutout look={look} h={172} maxW={222} />
@@ -182,7 +188,7 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
         </span>
       </A>
       <p className="mt-4 pl-1">
-        <button type="button" className="chalk font-hand text-sm font-semibold underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={onDoom} aria-label={mine ? `Apagar a mesa ${t.name}` : `Sair da mesa ${t.name}`}>
+        <button type="button" className="chalk font-hand text-sm font-semibold reach underline decoration-desk-line underline-offset-4 hover:decoration-marker" onClick={onDoom} aria-label={mine ? `Apagar a mesa ${t.name}` : `Sair da mesa ${t.name}`}>
           {mine ? "Apagar" : "Sair da mesa"}
         </button>
       </p>

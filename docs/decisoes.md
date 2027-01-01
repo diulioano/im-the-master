@@ -129,6 +129,11 @@ As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 2
 | Avisar toda vez que alguém está fora do mapa | Personagem que o mestre tirou de propósito viraria cobrança | Chama uma vez por mapa. Quem já esteve ali, ou foi dispensado no X, não chama de novo |
 | Celular começa com o caderno fechado | Quem entra vê só o mapa e não sabe por onde começar | Um papel oferece recortar ou trazer a ficha, e o "?" da própria pessoa no varal abre o montador |
 | Clique fora fecha o montador | No celular, um toque errado jogava a ficha fora | Com algo mudado, sair pergunta antes. Sem mudança, fecha direto |
+| "Continuar" e depois "Sentar à mesa", para quem só veio pelo convite | Dois botões para uma decisão que a pessoa já tomou ao abrir o link | Dizer o nome já senta |
+| Link de entrada aberto em outro aparelho | A pessoa pede no computador, abre no celular e entra só lá | A tela diz para abrir no mesmo aparelho, e manda olhar no spam |
+| Escolher raça e classe só pela figura | Quem nunca jogou não sabe o que está escolhendo | Uma frase sobre a escolhida: o que a raça dá, tirado da tabela, e como é jogar com a classe (`CLASS_GIST`) |
+| Retrato grande no alto do montador, no celular | Tomava a primeira tela e escondia que havia mais a escolher | Encolhe para o lado do nome. Raça, classe, PV e CA ficam presos junto do botão |
+| Conjurador recém-criado não tem magia nenhuma | A escolha mora três telas abaixo na ficha, e a pessoa descobria na primeira vez de jogar | Um papel oferece escolher. Dispensado, não volta: há quem deixe as magias no papel |
 
 ## Avisos e esperas
 
@@ -140,6 +145,19 @@ As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 2
 | Monstro mostrado, mas no breu | A iniciativa só chama quem o grupo vê, e ele sumia da ordem sem explicação | A regra fica. O mestre lê quem está no breu ao mostrar, e quem ficou fora ao começar o combate, com um botão para pôr na ordem |
 | Ficha comprida | Rolar até as perícias tirava os PV da tela | Uma fita no alto acompanha: nome, vida e um atalho para cada parte. Nada desce quando ela entra |
 | Tela vazia enquanto carrega | Parece que travou | O d20 rola no lugar. Só aparece se demorar, para a espera curta não piscar |
+
+## Lugar para o que importa
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| "Próximo", voltar e "Encerrar" dentro do varal | Num notebook sobravam dois papéis da ordem para o mestre ver | Descem para baixo dos botões do alto. No celular, onde o varal tem a linha dele, continuam no fim |
+| A rodada só no varal | O papel rola para fora assim que a vez anda | Fica também na etiqueta, no lugar do número da sessão |
+| "Magia +5" no bilhete da vez | Rola o ataque sem nome, sem dano e sem gastar espaço, com a lista certa três telas abaixo | "Magias" abre a ficha já nas magias. O ataque sem nome continua lá e na busca |
+| Balão de vida no celular | Não cabia ao lado: tampava a ferramenta e a própria peça | Vai por cima da peça, ou por baixo. Cobre um pouco do varal, nunca o bilhete da vez |
+| Ponta do chapéu, asa e galhada | A caixa do desenho diz o tamanho da peça, e a tesoura cortava o que passava dela | O papel é medido pelo desenho (`paperOf`). A peça no mapa não muda de tamanho |
+| Todo personagem é bolinha na planta | Herói de lápis vermelho parecia monstro | Monstro é losango |
+| CA e percepção passiva só na ficha aberta | O mestre pergunta isso a noite inteira | Aparecem na lista de fichas, para quem pode ler a ficha |
+| Nome comprido na caixa da mesa | Empurrava a figura e o selo para fora | O nome encolhe e para na terceira linha; a figura se ajusta ao que sobra |
 
 ## Desfazer, morte, portas, bilhetes, sinal e sons
 
@@ -213,6 +231,15 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## O diário
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Tudo num fluxo só | O que o mestre contou se perde no meio de cem rolagens | "Tudo", "História" (narração, bilhetes, sessões e resumo) e "Rolagens" |
+| A hora em toda linha | Metade do que se lia era "20:21" | Aparece quando o minuto muda. O começo e o fim da sessão levam o dia, porque o diário atravessa semanas |
+| "16 = 16" | Conta que não é conta | Um dado sem bônus mostra só o resultado |
+| Linha nova enquanto a pessoa lê mais acima | Puxar para baixo tira a leitura; calar esconde a novidade | Fica onde está, e um papel leva ao que chegou. Conta só o que o filtro mostra |
+
 ## Fichas: classes, importador e folheto
 
 | Dúvida | Risco | Ficou |
@@ -220,6 +247,10 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 | Consultar a dnd5eapi.co durante o jogo | Texto em inglês, e a ficha para de abrir se o serviço cair | `scripts/classes.mjs` lê a base dela uma vez e grava `shared/classes.gen.ts`. O texto em português é nosso, em `shared/classes.text.ts` |
 | Onde guardar o SRD inteiro traduzido | No D1, toda correção de texto viraria migração | Arquivos em `public/srd/`, gerados por `scripts/srd.mjs` de um commit fixo da base. Quem precisar de um assunto baixa só o arquivo dele |
 | Magias na ficha | 400 kB de texto para quem nunca conjura | `shared/spells.gen.json` só desce ao abrir a ficha de um conjurador. A ficha guarda os ids |
+| Lista de magias só com nome e escola | Escolher uma pedia abrir o texto das trinta | Cada linha diz dano ou cura, alcance e o que ela pede. O texto continua em "Ler" |
+| A conta de magias no alto da lista | Sumia na primeira rolada | Mora junto do "Salvar". "Escolhidas" mostra só as marcadas |
+| Quem nunca conjurou diante de trinta magias | Desiste, ou escolhe sem dano nem defesa | "Escolher por mim" completa o que falta com uma lista nossa (`STARTERS`), sem mexer no que já foi marcado, e nada é salvo antes de a pessoa ver |
+| Fechar a escolha de magias pela metade | Perdia tudo sem avisar | Pergunta antes, como o montador |
 | Lançar e gastar num clique só | Desistir da mira deixaria o espaço gasto | Rolar e "Gastar" são botões separados |
 | Subclasse fora do SRD | Não podemos trazer as regras | Guarda o nome, tira as características da subclasse do SRD e avisa para anotar |
 | Importar e salvar direto | Leitura errada vira ficha errada sem ninguém ver | Abre o montador preenchido, com a lista do que conferir. Nada é salvo antes |

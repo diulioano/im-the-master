@@ -1,4 +1,5 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowDown } from "lucide-react";
 import { formatMeters } from "../../shared/map";
 import { signed } from "../../shared/dice";
 import type { LogView } from "../../shared/view";
@@ -26,10 +27,16 @@ export function groupLog(log: LogView[]): Group[] {
 
 const time = (at: number): string => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-const Line = memo(function Line({ line, text, brief }: { line: LogView; text: string; brief?: boolean | undefined }) {
+/** O diário atravessa sessões: sem o dia, "20:21" podia ser de qualquer uma. */
+const day = (at: number): string => new Date(at).toLocaleString("pt-BR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const minute = (at: number): number => Math.floor(at / 60_000);
+
+/** `clock`: a hora só quando muda. Repetida em toda linha, era metade do que se lia. */
+const Line = memo(function Line({ line, text, brief, clock }: { line: LogView; text: string; brief?: boolean | undefined; clock?: boolean | undefined }) {
   const { gm, selection, run, view, log, undone, undoHp } = useTable();
   const { roll } = line;
   const gone = undone.has(line.id);
+  const when = clock && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>;
   // Quem foi mirado na rolagem; sem alvo, quem estiver selecionado agora.
   const aimed = line.fx?.at ? view.tokens.filter((t) => t.id === line.fx!.at) : selection;
   const targets = gm && roll && !log.some((l) => l.of === line.id && !undone.has(l.id)) ? aimed.filter((t) => t.hp !== undefined && t.kind !== "objeto") : [];
@@ -41,13 +48,14 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
     return (
       <p className={brief ? "truncate" : "my-3 text-center"}>
         <span className="marked px-2 font-hand font-semibold text-pen">{text}</span>
+        {!brief && <span className="mt-0.5 block text-xs text-graphite tabular-nums">{day(line.at)}</span>}
       </p>
     );
   if (line.note)
     return (
       <p className={brief ? "truncate" : "my-2 border-[1.6px] border-dashed border-pen-soft bg-paper-2 px-3 py-1.5 leading-relaxed whitespace-pre-wrap"}>
         <span className="font-hand font-semibold text-pen">{letterTitle(line, view.you.userId)}:</span> {text}
-        {!brief && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>}
+        {when}
       </p>
     );
   if (line.kind === "resumo")
@@ -56,7 +64,7 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
         <span className="font-hand font-semibold text-pen">{line.who}:</span> {text}
       </p>
     );
-  if (line.kind === "narracao") return <p className={brief ? "truncate italic" : "my-2 border-l-4 border-marker py-0.5 pl-3 text-[1.02rem] leading-relaxed whitespace-pre-wrap"}>{text}</p>;
+  if (line.kind === "narracao") return <p className={brief ? "truncate italic" : "my-2 border-l-4 border-marker py-0.5 pl-3 text-[1.02rem] leading-relaxed whitespace-pre-wrap"}>{text}{when}</p>;
   return (
     <div className={brief ? "truncate" : "group py-1"}>
       <span className="font-semibold" style={{ color: line.color ? `color-mix(in oklab, ${line.color} 62%, #101840)` : "var(--color-pen)" }}>
@@ -68,25 +76,28 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
       </span>
       {roll && (
         <span className="whitespace-nowrap">
-          <span className="text-graphite">
-            {roll.dice.slice(0, brief ? 6 : 20).map((d, i) => (
-              <span key={i}>
-                {i > 0 && (d.minus ? " − " : " ")}
-                <span className={d.kept ? "" : "line-through opacity-70"}>{d.value}</span>
-              </span>
-            ))}
-            {roll.dice.length > (brief ? 6 : 20) && " …"}
-            {roll.mod !== 0 && ` ${signed(roll.mod)}`}
-            {" = "}
-          </span>
+          {/* Um dado só, sem somar nada: "16 = 16" não diz mais que "16". */}
+          {(roll.dice.length > 1 || roll.mod !== 0) && (
+            <span className="text-graphite">
+              {roll.dice.slice(0, brief ? 6 : 20).map((d, i) => (
+                <span key={i}>
+                  {i > 0 && (d.minus ? " − " : " ")}
+                  <span className={d.kept ? "" : "line-through opacity-70"}>{d.value}</span>
+                </span>
+              ))}
+              {roll.dice.length > (brief ? 6 : 20) && " …"}
+              {roll.mod !== 0 && ` ${signed(roll.mod)}`}
+              {" = "}
+            </span>
+          )}
           <strong className={`text-[1.08em] ${roll.crit === "acerto" ? "marked px-1 text-pen" : roll.crit === "falha" ? "text-red" : "text-ink"}`}>{roll.total}</strong>
-          {roll.crit && <span className={`ml-1.5 font-hand font-semibold ${roll.crit === "acerto" ? "text-pen" : "text-red"}`}>{roll.crit === "acerto" ? "20 natural!" : "1 natural"}</span>}
+          {roll.crit && <span className={`ml-1.5 font-hand font-semibold ${roll.crit === "acerto" ? "text-pen" : "text-red"}`}>{roll.crit === "acerto" ? "20 natural!" : "(1 natural)"}</span>}
         </span>
       )}
       {gm && line.hint && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">{line.hint}</span>}
       {line.secret && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">só você vê</span>}
       {gone && <span className="ml-1.5 text-[0.82em] text-graphite">desfeito</span>}
-      {!brief && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>}
+      {when}
       {!brief && view.undo.includes(line.id) && (
         <button type="button" className="link ml-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100" onClick={() => undoHp([line.id])}>
           Desfazer
@@ -117,19 +128,40 @@ const Line = memo(function Line({ line, text, brief }: { line: LogView; text: st
 });
 
 export function LogLines({ groups, brief }: { groups: Group[]; brief?: boolean }) {
-  return groups.map((g) => <Line key={g.line.id} line={g.line} text={g.text} brief={brief} />);
+  return groups.map((g, i) => <Line key={g.line.id} line={g.line} text={g.text} brief={brief} clock={!brief && (i === 0 || minute(groups[i - 1]!.line.at) !== minute(g.line.at))} />);
 }
+
+/** O que o mestre contou se perde no meio de cem rolagens, e quem faltou quer ler só a história. */
+const PARTS = [
+  { id: "tudo", name: "Tudo", has: () => true, empty: "Rolagens, golpes e passos da sessão ficam anotados aqui." },
+  { id: "historia", name: "História", has: (l: LogView) => ["narracao", "resumo", "sessao", "bilhete"].includes(l.kind), empty: "O que o mestre narrar e os seus bilhetes ficam aqui." },
+  { id: "dados", name: "Rolagens", has: (l: LogView) => l.roll !== undefined, empty: "Ninguém rolou nada ainda." },
+] as const;
 
 export function Diary() {
   const { log, gm, run, view, letterTo, setLetterTo } = useTable();
-  const groups = useMemo(() => groupLog(log), [log]);
+  const [part, setPart] = useState<(typeof PARTS)[number]>(PARTS[0]);
+  const groups = useMemo(() => groupLog(log.filter(part.has)), [log, part]);
+  /** Chegou linha enquanto a pessoa lia mais acima. */
+  const [fresh, setFresh] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const last = groups.at(-1)?.line.id;
   const [text, setText] = useState("");
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (stick.current) el.scrollTop = el.scrollHeight;
   }, [groups]);
+  // Só o que o filtro mostra conta como novidade.
+  useEffect(() => {
+    if (!stick.current) setFresh(true);
+  }, [last]);
+  const latest = () => {
+    stick.current = true;
+    setFresh(false);
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  };
 
   const { members } = view.table;
   const others = members.filter((m) => m.userId !== view.you.userId);
@@ -138,19 +170,38 @@ export function Diary() {
   const what = to ? `Bilhete para ${to.name}` : "Narrar para a mesa";
   const tell = async (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim() && (await run(to ? { t: "bilhete", to: to.userId, text } : { t: "narrar", text }))) setText("");
+    if (!text.trim() || !(await run(to ? { t: "bilhete", to: to.userId, text } : { t: "narrar", text }))) return;
+    setText("");
+    // Quem escreveu quer ver o que escreveu, mesmo lendo lá em cima ou só as rolagens.
+    if (part.id === "dados") setPart(PARTS[0]);
+    latest();
   };
   return (
     <div className="flex h-full flex-col">
-      <div
-        ref={box}
-        className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        }}
-      >
-        {groups.length ? <LogLines groups={groups} /> : <p className="text-graphite">Rolagens, golpes e passos da sessão ficam anotados aqui.</p>}
+      <div className="flex gap-1.5 border-b-[1.4px] border-grid px-5 pt-3 pb-2" role="group" aria-label="O que mostrar do diário">
+        {PARTS.map((p) => (
+          <Btn key={p.id} small aria-pressed={part.id === p.id} onClick={() => (setPart(p), latest())}>
+            {p.name}
+          </Btn>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={box}
+          className="h-full overflow-y-auto px-5 pt-3 pb-3"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            if (stick.current) setFresh(false);
+          }}
+        >
+          {groups.length ? <LogLines groups={groups} /> : <p className="text-graphite">{part.empty}</p>}
+        </div>
+        {fresh && (
+          <button type="button" className="animate-drop-in absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 bg-marker px-3 py-1 font-hand text-sm font-semibold whitespace-nowrap text-pen shadow-[0_2px_5px_rgb(40_20_8/.35)]" onClick={latest}>
+            <ArrowDown size={15} strokeWidth={2.8} aria-hidden /> Ver o que chegou
+          </button>
+        )}
       </div>
       {(gm || to) && (
         <form onSubmit={(e) => void tell(e)} className={`border-t-[1.5px] border-dashed border-grid px-5 py-3 ${to && gm ? "bg-paper-2" : ""}`}>

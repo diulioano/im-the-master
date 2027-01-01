@@ -24,10 +24,10 @@ export function Entry({ children }: { children: ReactNode }) {
             {children}
           </Paper>
           <p className="chalk mt-4 flex flex-wrap gap-x-5 gap-y-1 font-hand font-semibold">
-            <A href="/comecar" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+            <A href="/comecar" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
               Como funciona
             </A>
-            <A href="/treino" className="underline decoration-desk-line underline-offset-4 hover:decoration-marker">
+            <A href="/treino" className="reach underline decoration-desk-line underline-offset-4 hover:decoration-marker">
               Experimentar sem entrar
             </A>
           </p>
@@ -81,8 +81,9 @@ export function LoginForm({ next, title, intro }: { next?: string; title: string
       <div className="flex flex-col items-start gap-4" role="status">
         <h2 className="text-3xl text-pen">Veja seu e-mail</h2>
         <p>
-          Mandamos um link para <strong className="break-all">{sent.email}</strong>. Ele vale 15 minutos e só funciona uma vez.
+          Mandamos um link para <strong className="break-all">{sent.email}</strong>. Abra neste aparelho: é nele que você entra. O link vale 15 minutos e só funciona uma vez.
         </p>
+        <p className="text-sm text-graphite">Não chegou em um minuto? Olhe no spam.</p>
         {sent.devLink && (
           <p className="text-sm">
             Servidor local, sem envio de e-mail:{" "}

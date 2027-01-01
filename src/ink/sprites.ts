@@ -585,13 +585,38 @@ export function spriteOf(look: string): Sprite {
 export type PaintOptions = { scale: number; seed: number; /** Beira de papel branco, em unidades do desenho. */ edge?: number; flip?: boolean; down?: boolean };
 export const EDGE = 6;
 
-/** Recorta: beira de papel, lápis de cor por dentro, caneta por cima. O canvas já deve ter espaço para a beira. */
+type Bleed = { l: number; t: number; r: number; b: number };
+const bleeds = new WeakMap<Sprite, Bleed>();
+/** O que passa da caixa do desenho, como a ponta do chapéu do mago. A caixa diz o tamanho da peça; o papel tem de ser maior, ou a tesoura leva a ponta. */
+export function bleedOf(sprite: Sprite): Bleed {
+  let out = bleeds.get(sprite);
+  if (!out) {
+    out = { l: 0, t: 0, r: 0, b: 0 };
+    for (const { l } of sprite.shapes)
+      for (const [x, y] of l) {
+        out.l = Math.max(out.l, -x);
+        out.t = Math.max(out.t, -y);
+        out.r = Math.max(out.r, x - sprite.w);
+        out.b = Math.max(out.b, y - sprite.h);
+      }
+    bleeds.set(sprite, out);
+  }
+  return out;
+}
+/** O tamanho do papel, em unidades do desenho, e onde a caixa começa dentro dele. */
+export function paperOf(sprite: Sprite): { w: number; h: number; x: number; y: number } {
+  const { l, t, r, b } = bleedOf(sprite);
+  return { w: sprite.w + EDGE * 2 + l + r, h: sprite.h + EDGE * 2 + t + b, x: EDGE + l, y: EDGE + t };
+}
+
+/** Recorta: beira de papel, lápis de cor por dentro, caneta por cima. O canvas já deve ter o tamanho de `paperOf`. */
 export function paintSprite(ctx: CanvasRenderingContext2D, sprite: Sprite, o: PaintOptions): void {
   const edge = o.edge ?? EDGE;
   const shapes = o.flip ? mirror(sprite.shapes, sprite.w / 2) : sprite.shapes;
   ctx.save();
   ctx.scale(o.scale, o.scale);
-  ctx.translate(edge, edge);
+  const over = bleedOf(sprite);
+  ctx.translate(edge + (o.flip ? over.r : over.l), edge + over.t);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   if (edge > 0) {

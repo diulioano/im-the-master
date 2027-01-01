@@ -12,7 +12,7 @@ A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, p
 
 - **Montar:** raça e classe pela figura, do nível 1 ao 20. O site calcula PV, CA, perícias, ataques, espaços de magia e os recursos da classe. PV rolados e CA de item mágico podem ser acertados à mão.
 - **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
-- **Magias e habilidades:** quem conjura escolhe na ficha, lê o texto, lança ou rola ataque, dano e cura com animação desenhada à mão e som no tabuleiro — vale para todas as magias do SRD e também para os talentos de classe, traços raciais e poderes em Recursos. Marcar o espaço ou a bolinha gasta continua num clique separado. Passar da conta avisa, mas não trava.
+- **Magias e habilidades:** quem conjura escolhe na ficha, vendo dano, alcance e concentração na própria lista, ou deixa o site sugerir o que falta. Lê o texto, lança ou rola ataque, dano e cura com animação desenhada à mão e som no tabuleiro — vale para todas as magias do SRD e também para os talentos de classe, traços raciais e poderes em Recursos. Marcar o espaço ou a bolinha gasta continua num clique separado. Passar da conta avisa, mas não trava.
 - **Baixar:** a ficha vira um arquivo que entra em outra mesa.
 
 Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:
@@ -97,7 +97,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 ## Em cima da mesa
 
-- **Varal, no alto:** o grupo, com a vida de quem você pode ver. No combate vira a ordem de iniciativa. Clicar num papel abre a ficha ou seleciona a peça.
+- **Varal, no alto:** o grupo, com a vida de quem você pode ver. No combate vira a ordem de iniciativa, e a etiqueta com o nome da mesa diz a rodada. Clicar num papel abre a ficha ou seleciona a peça.
 - **Tira, à esquerda:** as ferramentas do mestre.
 - **Caderno, à direita:** ficha, grupo e diário. Sem nada selecionado, o mestre vê a planta do mapa: clique numa sala, na planta ou na lista, para revelar ou cobrir.
 - **Tampa da caixa, embaixo:** os dados. "vant." e "desv." valem para o próximo d20. No celular, os outros dados ficam em "Dados".
@@ -108,7 +108,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 Clique na sua peça e o mapa marca até onde ela chega. O caminho contorna parede, porta fechada e lava, conta os metros, e o clique anda. Na vez da peça não é preciso nem selecionar. No toque, o primeiro mostra o caminho e o segundo confirma. As setas do teclado e o arrastar continuam valendo.
 
-Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
+Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Magias" para quem conjura, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
 
 O mestre joga os monstros pelo mesmo bilhete, e também a vez de quem está fora agora, que o varal marca com "fora". "Próximo" e a seta ao lado dele passam e voltam a vez.
 
@@ -154,6 +154,7 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
+- **Diário:** separa a história das rolagens, e avisa quando chega algo enquanto você lê mais acima.
 - **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
 
 ## Luz e escuridão

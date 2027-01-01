@@ -35,7 +35,7 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
             <span className="min-w-0 flex-1 leading-tight">
               <span className="font-semibold">{k.name}</span>
               <span className="block text-sm text-graphite">
-                {[k.detail, reachText(k), k.save && `${ABILITY_NAME[k.save.ability]} CD ${k.save.dc}`].filter(Boolean).join(", ")}
+                {[k.detail, reachText(k), k.save && `${ABILITY_NAME[k.save.ability]} CD ${k.save.dc}`].filter(Boolean).join(", ").replace(/(\d) m\b/g, "$1\u00a0m")}
               </span>
             </span>
             <span className="flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
