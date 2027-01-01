@@ -15,6 +15,7 @@ import { shifted, zoneCells } from "../../shared/zones";
 import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
 import { doll, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
+import { boxCells, enclosed, sameGround, type Shape } from "./draw";
 import { LEVEL, TILE, basisOf, depth, paintOrder, pick, project, unproject, type Basis, type Camera } from "./camera";
 import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose, isThemed, paintAreaSwing, paintFloat, paintSwing, swingTimes, type Float, type Pose, type Swing } from "./fx";
 import { isCalm } from "../ui/motion";
@@ -22,13 +23,16 @@ import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
 import { TEX, animSideTexture, animTexture, blast, danger, gloom, scribble, sideTexture, terrainFrame, topTexture, vellum, zoneTexture } from "./textures";
 
+/** `brush`: o lado do pincel. `shape`: o que o arrasto marca; sem ele, a pincelada. */
+type Stroke = { brush: number; shape?: Shape };
 export type Tool =
   | { kind: "mover" }
-  | { kind: "terreno"; terrain: Terrain; brush: number }
-  | { kind: "altura"; height: number; brush: number }
-  | { kind: "nevoa"; mode: "sala" | "revelar" | "cobrir"; brush: number }
-  | { kind: "luz"; mode: "sala" | "escuro" | "claro"; brush: number }
-  | { kind: "laco"; brush: number }
+  /** `height`: veio do conta-gotas, diferente da altura de costume do terreno. `pick`: o próximo clique copia. */
+  | ({ kind: "terreno"; terrain: Terrain; height?: number; pick?: true } & Stroke)
+  | ({ kind: "altura"; height: number; pick?: true } & Stroke)
+  | ({ kind: "nevoa"; mode: "sala" | "revelar" | "cobrir" } & Stroke)
+  | ({ kind: "luz"; mode: "sala" | "escuro" | "claro" } & Stroke)
+  | ({ kind: "laco" } & Stroke)
   | { kind: "area"; area: Area; look: EffectKind }
   | { kind: "peca"; size: Size };
 
@@ -66,6 +70,8 @@ export type BoardEvents = {
   move(tokenId: string, x: number, y: number, via?: number[]): void;
   /** Uma pincelada inteira, ao soltar. */
   stroke(cells: number[]): void;
+  /** O conta-gotas: copiar o que está neste quadrado. */
+  pick(cell: number): void;
   place(x: number, y: number): void;
   room(roomId: string): void;
   /** Tocou na etiqueta de uma área que esta pessoa pode mexer. */
@@ -84,7 +90,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Drag =
   | { kind: "pan"; x: number; y: number; panX: number; panY: number; moved: boolean; pointer: string; /** Soltar sem arrastar é atirar. */ aim?: true; /** Soltar sem arrastar é apontar. */ point?: true; /** Soltar sem arrastar usa a ferramenta. */ tap?: () => void }
   | { kind: "token"; id: string; x: number; y: number; sx: number; sy: number; moved: boolean; cell: number; touch: boolean; /** Soltar sem arrastar. */ tap?: () => void }
-  | { kind: "stroke"; cells: Set<number>; heights: string; last: number }
+  | { kind: "stroke"; cells: Set<number>; heights: string; last: number; /** Retângulo: o canto em que se apertou. */ from: number }
   /** A área vai pela etiqueta. `x` e `y`: o ponto da folha em que ela foi pega. */
   | { kind: "zone"; id: string; sx: number; sy: number; x: number; y: number; dx: number; dy: number; moved: boolean }
   /** Cone e linha: aperta de onde saem e arrasta para onde vão. */
@@ -943,8 +949,9 @@ export class Board {
             return;
           }
           if (cell < 0 || !this.map) return pan();
+          if ((this.tool.kind === "terreno" || this.tool.kind === "altura") && (e.altKey || this.tool.pick)) return this.on.pick(cell);
           // O alvo usa o relevo do começo da pincelada, senão ele foge do cursor.
-          this.drag = { kind: "stroke", cells: new Set(this.brushCells(cell)), heights: this.map.height, last: cell };
+          this.drag = { kind: "stroke", cells: new Set(this.brushCells(cell)), heights: this.map.height, last: cell, from: cell };
           this.redraw();
       }
     }, opt);
@@ -992,7 +999,11 @@ export class Board {
         this.ruler.to = this.endAt(sx, sy) ?? this.ruler.to;
       } else if (d?.kind === "stroke" && this.map) {
         const cell = this.cellAt(sx, sy, d.heights);
-        if (cell >= 0) {
+        const shape = ("shape" in this.tool && this.tool.shape) || "pincel";
+        if (cell >= 0 && shape !== "pincel") {
+          if (shape !== "balde") d.cells = new Set(boxCells(this.map, d.from, cell, shape === "moldura"));
+          d.last = cell;
+        } else if (cell >= 0) {
           // Liga os pontos: arrastar rápido não deixa buraco.
           const [ax, ay, bx, by] = [d.last % this.map.w, Math.floor(d.last / this.map.w), cell % this.map.w, Math.floor(cell / this.map.w)];
           const steps = Math.max(Math.abs(ax - bx), Math.abs(ay - by), 1);
@@ -1255,8 +1266,21 @@ export class Board {
     const hits = this.map?.rooms.filter((r) => r.cells.includes(cell)) ?? [];
     return hits.sort((a, b) => a.cells.length - b.cells.length)[0];
   }
+  /** O balde de debaixo do ponteiro: muda só quando ele troca de quadrado ou o mapa muda. */
+  private poured: { map: MapView; tokens: TokenView[]; cell: number; room: boolean; cells: number[] } | null = null;
   private brushCells(cell: number): number[] {
     const map = this.map!;
+    if ("shape" in this.tool && this.tool.shape) {
+      if (this.tool.shape !== "balde") return [cell];
+      // Terreno e altura enchem a mancha; o resto pensa em sala.
+      const room = this.tool.kind !== "terreno" && this.tool.kind !== "altura";
+      const was = this.poured;
+      if (was?.map === map && was.tokens === this.tokens && was.cell === cell && was.room === room) return was.cells;
+      const doors = () => new Set(this.tokens.flatMap((t) => (t.look === "porta" && t.kind === "objeto" ? [t.y * map.w + t.x] : [])));
+      const cells = room ? enclosed(map, cell, doors()) : sameGround(map, cell);
+      this.poured = { map, tokens: this.tokens, cell, room, cells };
+      return cells;
+    }
     const n = "brush" in this.tool ? this.tool.brush : 1;
     const [cx, cy] = [cell % map.w, Math.floor(cell / map.w)];
     const from = -Math.floor((n - 1) / 2);
@@ -1382,6 +1406,7 @@ export class Board {
       }
       if (this.tool.kind === "nevoa" || this.tool.kind === "luz" || this.tool.kind === "laco") this.paintRoomNames(b, map);
       this.paintRuler(b, map);
+      this.paintSpan(b, map);
       this.paintSignals(b, now);
     }
     this.on.frame();
@@ -2587,6 +2612,15 @@ export class Board {
     if (meters && wallBetween(this.field(map), p.body, q.body)) text.push("parede no caminho");
     // Do lado de lá da ponta, para o número não tampar o que se mede.
     this.note(text, zx + (len ? ((zx - ax) / len) * b.size * 0.5 : 0), zy < ay ? zy - text.length * 19 - 18 - b.size * 0.3 : zy + b.size * 0.45, C.pen);
+  }
+  /** Quantos quadrados tem o retângulo que está sendo puxado. */
+  private paintSpan(b: Basis, map: MapView): void {
+    const { drag: d, tool } = this;
+    if (d?.kind !== "stroke" || !("shape" in tool) || (tool.shape !== "caixa" && tool.shape !== "moldura") || d.last === d.from) return;
+    const side = (a: number, z: number) => Math.abs(a - z) + 1;
+    const [x, y] = [d.last % map.w, Math.floor(d.last / map.w)];
+    const [sx, sy] = project(b, x + 0.5, y + 0.5, this.groundAt(map, d.last));
+    this.note([`${side(x, d.from % map.w)} × ${side(y, Math.floor(d.from / map.w))}`], sx, sy + b.size * 0.45, C.pen);
   }
   /** "Ogro chega em 2 vezes, 15 m a pé." Só diz em quantas vezes quando esta tela sabe o deslocamento. */
   private onFoot(map: MapView, who: TokenView, goal: { t: TokenView | undefined; body: Body }, straight: number): string[] {

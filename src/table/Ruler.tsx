@@ -1,10 +1,11 @@
 /** As ferramentas do mestre: uma tira com sete verbos e, ao lado, só as opções do que está em uso. */
-import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PaintBucket, Pipette, Square, X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
 import { CLASSES, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, isPalaceProp, isSeaProp, monsterOf, raceOf, type MonsterKind, type PropId } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
+import { SHAPES, type Shape } from "../board/draw";
 import { previewTexture } from "../board/textures";
 import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
 import { useTable } from "./ctx";
@@ -49,15 +50,62 @@ export const Panel = ({ title, onClose, children, wide }: { title: string; onClo
   </Paper>
 );
 
-function Brush({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+/** As ferramentas que marcam quadrados. A de sala inteira só clica. */
+type Draws = Extract<Tool, { brush: number }>;
+export const draws = (t: Tool): t is Draws => "brush" in t && !("mode" in t && t.mode === "sala");
+export const shaped = <T extends Draws>(t: T, shape: Shape): T => {
+  const { shape: _, ...rest } = t;
+  return (shape === "pincel" ? rest : { ...rest, shape }) as T;
+};
+const ORDER: Shape[] = ["pincel", ...SHAPES.map((s) => s.id)];
+export const nextShape = (now: Shape = "pincel"): Shape => ORDER[(ORDER.indexOf(now) + 1) % ORDER.length]!;
+/** Trocar de "revelar" para "cobrir" não muda o que está na mão. */
+const handOf = (t: Tool, brush: number): { brush: number; shape?: Shape } => ("brush" in t ? { brush: t.brush, ...(t.shape ? { shape: t.shape } : {}) } : { brush });
+
+/** Desistiu de copiar. */
+export const unpicked = (t: Tool): Tool => {
+  if (!("pick" in t)) return t;
+  const { pick: _, ...rest } = t;
+  return rest;
+};
+
+/** O que dizer no terreno e na altura; e, depois, na névoa, na luz e na sala nova. */
+const HINT = {
+  caixa: ["Arraste de um canto ao outro. Estreito, vira parede ou corredor.", "Arraste de um canto ao outro."],
+  moldura: ["Arraste de um canto ao outro: só a beirada. Serve para as paredes de uma sala.", "Arraste de um canto ao outro: só a beirada."],
+  balde: ["Um clique enche a mancha, até o terreno ou a altura mudar.", "Um clique pega a sala toda, até as paredes e as portas."],
+} as const;
+const SHAPE_ICON = { caixa: <Square size={17} strokeWidth={2.4} fill="currentColor" fillOpacity={0.35} />, moldura: <Square size={17} strokeWidth={3} />, balde: <PaintBucket size={17} strokeWidth={2.4} /> };
+
+function Brush({ tool, setTool }: { tool: Draws; setTool: (t: Tool) => void }) {
+  const ground = tool.kind === "terreno" || tool.kind === "altura";
   return (
-    <div className="mt-3 flex items-center gap-1.5" role="group" aria-label="Tamanho do pincel">
-      <span className="label mr-1 text-sm">Pincel</span>
-      {[1, 2, 3, 5].map((n) => (
-        <Btn key={n} small icon aria-pressed={value === n} onClick={() => onChange(n)} title={`${n} por ${n} quadrados`}>
-          {n}
-        </Btn>
-      ))}
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tamanho do pincel">
+        <span className="label mr-1 text-sm">Pincel</span>
+        {[1, 2, 3, 5].map((n) => (
+          <Btn key={n} small icon aria-pressed={!tool.shape && tool.brush === n} onClick={() => setTool({ ...shaped(tool, "pincel"), brush: n })} title={`${n} por ${n} quadrados`}>
+            {n}
+          </Btn>
+        ))}
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5" role="group" aria-label="Outros jeitos de marcar">
+        {SHAPES.map((s) => (
+          <Btn key={s.id} small icon aria-label={s.name} aria-pressed={tool.shape === s.id} title={`${s.name} (B troca)`} onClick={() => setTool(shaped(tool, s.id))}>
+            {SHAPE_ICON[s.id]}
+          </Btn>
+        ))}
+        {ground && (
+          <Btn small icon className="ml-auto" aria-label="Conta-gotas" aria-pressed={tool.pick === true} title="Copiar do mapa (I, ou Alt+clique)" onClick={() => setTool(tool.pick ? unpicked(tool) : { ...tool, pick: true })}>
+            <Pipette size={17} strokeWidth={2.4} />
+          </Btn>
+        )}
+      </div>
+      {ground && tool.pick ? (
+        <p className="mt-2 text-sm text-graphite">{tool.kind === "terreno" ? "Clique no mapa para copiar o terreno de lá." : "Clique no mapa para copiar a altura de lá."}</p>
+      ) : (
+        tool.shape && <p className="mt-2 text-sm text-graphite">{HINT[tool.shape as Exclude<Shape, "pincel">][ground ? 0 : 1]}</p>
+      )}
     </div>
   );
 }
@@ -76,6 +124,10 @@ type Props = {
 export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLasso, onUndo, darken }: Props) {
   const { tool, setTool, view, run } = useTable();
   const [roomName, setRoomName] = useState("");
+  const palette = useRef<HTMLDivElement>(null);
+  // O terreno que veio do conta-gotas pode estar fora da vista na gaveta.
+  const held = tool.kind === "terreno" ? tool.terrain : null;
+  useEffect(() => void palette.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" }), [held]);
   const close = () => setVerb("mover");
   const undo = (
     <button type="button" className="link mt-3 w-fit text-sm disabled:text-graphite disabled:no-underline" disabled={!onUndo} onClick={onUndo} title="Ctrl+Z">
@@ -83,13 +135,13 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
     </button>
   );
   const fog = (mode: Extract<Tool, { kind: "nevoa" }>["mode"], name: string) => (
-    <Btn small className="w-full" aria-pressed={tool.kind === "nevoa" && tool.mode === mode} onClick={() => setTool({ kind: "nevoa", mode, brush: "brush" in tool ? tool.brush : 2 })}>
+    <Btn small className="w-full" aria-pressed={tool.kind === "nevoa" && tool.mode === mode} onClick={() => setTool({ kind: "nevoa", mode, ...handOf(tool, 2) })}>
       {name}
     </Btn>
   );
 
   const light = (mode: Extract<Tool, { kind: "luz" }>["mode"], name: string) => (
-    <Btn small className="w-full" aria-pressed={tool.kind === "luz" && tool.mode === mode} onClick={() => setTool({ kind: "luz", mode, brush: "brush" in tool ? tool.brush : 3 })}>
+    <Btn small className="w-full" aria-pressed={tool.kind === "luz" && tool.mode === mode} onClick={() => setTool({ kind: "luz", mode, ...handOf(tool, 3) })}>
       {name}
     </Btn>
   );
@@ -108,7 +160,7 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
               {dark ? "Clarear o mapa todo" : "Escurecer o mapa todo"}
             </Btn>
           </div>
-          {tool.mode !== "sala" && <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />}
+          {draws(tool) && <Brush tool={tool} setTool={setTool} />}
           <p className="mt-3 text-sm text-graphite">{tool.mode === "sala" && (map.rooms.length ? "Clique na sala para escurecer. De novo, para clarear. " : "Este mapa ainda não tem salas marcadas. ")}No escuro, cada um vê só até onde a luz, ou a visão no escuro dele, alcança. Tocha e fogueira ficam em Peças.</p>
           {undo}
         </div>
@@ -119,9 +171,9 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
     return (
       <Panel title="Terreno" onClose={close} wide>
         <div className="fade-down -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div ref={palette} className="grid grid-cols-3 gap-1.5">
             {TERRAIN_KEYS.map((t: Terrain) => (
-              <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ ...tool, terrain: t })} className={`flex min-w-0 flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+              <button key={t} type="button" aria-pressed={tool.terrain === t} onClick={() => setTool({ kind: "terreno", terrain: t, ...handOf(tool, 1) })} className={`flex min-w-0 flex-col items-center gap-0.5 border-[1.6px] p-1 ${tool.terrain === t ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
                 <span className="border border-pen-soft">
                   <Swatch size={42} source={() => previewTexture(t)} />
                 </span>
@@ -130,7 +182,8 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
             ))}
           </div>
         </div>
-        <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />
+        <Brush tool={tool} setTool={setTool} />
+        {tool.height !== undefined && <p className="mt-2 text-sm text-graphite">Copiado do mapa: {tool.terrain === "." ? "vazio" : TERRAINS[tool.terrain].name}, na altura {tool.height}.</p>}
         {undo}
       </Panel>
     );
@@ -140,12 +193,12 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
         <p className="mb-2 text-sm text-graphite">0 é buraco ou água, 1 é o chão, 3 é parede.</p>
         <div className="flex items-end gap-1" role="group" aria-label="Altura em níveis">
           {Array.from({ length: MAX_HEIGHT + 1 }, (_, h) => (
-            <button key={h} type="button" aria-pressed={tool.height === h} aria-label={`Altura ${h}`} onClick={() => setTool({ ...tool, height: h })} className={`grid flex-1 place-items-center border-[1.6px] border-pen font-hand font-semibold text-pen ${tool.height === h ? "bg-marker" : "bg-paper-2 hover:bg-paper"}`} style={{ height: 30 + h * 11 }}>
+            <button key={h} type="button" aria-pressed={tool.height === h} aria-label={`Altura ${h}`} onClick={() => setTool({ kind: "altura", height: h, ...handOf(tool, 1) })} className={`grid flex-1 place-items-center border-[1.6px] border-pen font-hand font-semibold text-pen ${tool.height === h ? "bg-marker" : "bg-paper-2 hover:bg-paper"}`} style={{ height: 30 + h * 11 }}>
               {h}
             </button>
           ))}
         </div>
-        <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />
+        <Brush tool={tool} setTool={setTool} />
         {undo}
       </Panel>
     );
@@ -156,7 +209,7 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
           {fog("sala", "Uma sala por clique")}
           {fog("revelar", "Pincel: revelar")}
           {fog("cobrir", "Pincel: cobrir")}
-          <Btn small className="w-full" aria-pressed={tool.kind === "laco"} onClick={() => setTool({ kind: "laco", brush: 2 })}>
+          <Btn small className="w-full" aria-pressed={tool.kind === "laco"} onClick={() => setTool({ kind: "laco", ...handOf(tool, 2) })}>
             Marcar sala nova
           </Btn>
         </div>
@@ -189,7 +242,7 @@ export function ToolPanel({ verb, setVerb, placing, setPlacing, lasso, clearLass
             </div>
           </form>
         )}
-        {"brush" in tool && !(tool.kind === "nevoa" && tool.mode === "sala") && <Brush value={tool.brush} onChange={(brush) => setTool({ ...tool, brush })} />}
+        {draws(tool) && <Brush tool={tool} setTool={setTool} />}
         {undo}
       </Panel>
     );

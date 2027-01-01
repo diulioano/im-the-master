@@ -4,7 +4,7 @@ import type { Page } from "../../shared/book";
 import { PENCILS } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isCentered, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
-import { cellsToCover, isHazard, isWall, roomRevealed, type Room } from "../../shared/map";
+import { cellsToCover, isHazard, isWall, roomRevealed, type Room, type Terrain } from "../../shared/map";
 import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
 import { monsterOf } from "../../shared/srd";
@@ -38,7 +38,7 @@ import { NextUp, TurnCard } from "./TurnCard";
 import { giftsTo, covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
 import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
-import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
+import { ToolPanel, Tools, VERBS, draws, nextShape, shaped, unpicked, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
 import { PaperCall, PaperEditor, PaperReader, useUnseen } from "./Papers";
 import { Reader } from "./Reader";
@@ -581,7 +581,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       return [...groups.values()].map((g) => make(g, g[0]!));
     };
     if (tool.kind === "terreno" || tool.kind === "altura") {
-      cmd = tool.kind === "terreno" ? { t: "mapa.pintar", mapId: map.id, cells, terrain: tool.terrain, height: naturalHeight(tool.terrain) } : { t: "mapa.pintar", mapId: map.id, cells, height: tool.height };
+      cmd = tool.kind === "terreno" ? { t: "mapa.pintar", mapId: map.id, cells, terrain: tool.terrain, height: tool.height ?? naturalHeight(tool.terrain) } : { t: "mapa.pintar", mapId: map.id, cells, height: tool.height };
       back.push(...before((c) => map.terrain[c]! + map.height[c], (g, c): Command => ({ t: "mapa.pintar", mapId: map.id, cells: g, terrain: map.terrain[c] as "g", height: Number(map.height[c]) })));
     } else if (tool.kind === "nevoa") {
       cmd = { t: "nevoa", mapId: map.id, cells, revealed: tool.mode === "revelar" };
@@ -589,6 +589,20 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     } else if (tool.kind === "luz") return darken(cells, tool.mode === "escuro");
     else return;
     void run(cmd).then((ok) => ok && setUndo((u) => [...u.slice(-29), back]));
+  };
+  /** O conta-gotas vale para um clique: depois dele, a ferramenta volta a pintar com o que copiou. */
+  const pickUp = (cell: number) => {
+    const { map } = view;
+    if (!map) return;
+    const height = Number(map.height[cell]);
+    if (tool.kind === "altura") {
+      const { pick: _, ...rest } = tool;
+      setTool({ ...rest, height });
+    } else if (tool.kind === "terreno") {
+      const { pick: _, height: __, ...rest } = tool;
+      const terrain = map.terrain[cell] as Terrain;
+      setTool({ ...rest, terrain, ...(height !== naturalHeight(terrain) ? { height } : {}) });
+    }
   };
   const darken = (cells: number[], dark: boolean) => {
     const { map } = view;
@@ -659,6 +673,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     },
     move: (tokenId, x, y, via) => void run({ t: "peca.mover", tokenId, x, y, ...(via ? { via } : {}) }).then((ok) => !ok && board.current?.release(tokenId)),
     stroke,
+    pick: pickUp,
     place: (x, y) => {
       if (!placing || !view.map) return;
       void run({ t: "peca.por", mapId: view.map.id, x, y, what: placing.what });
@@ -727,6 +742,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       select: (a) => h.current.select(a),
       move: (...a) => h.current.move(...a),
       stroke: (a) => h.current.stroke(a),
+      pick: (a) => h.current.pick(a),
       place: (...a) => h.current.place(...a),
       room: (a) => h.current.room(a),
       frame: () => h.current.frame(),
@@ -850,6 +866,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       if (aiming) return cancelAim();
       if (placing) return setPlacing(null);
       if (zone) return setZoneId(null);
+      if ("pick" in tool && tool.pick) return setTool(unpicked(tool));
       if (verb !== "mover") return setVerb("mover");
       return setIds([]);
     }
@@ -878,6 +895,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     else if (gm) {
       const v = VERBS.find((q) => q.key.toLowerCase() === k);
       if (v) setVerb(v.id);
+      else if (k === "b" && draws(tool)) setTool(shaped(tool, nextShape(tool.shape)));
+      else if (k === "i" && (tool.kind === "terreno" || tool.kind === "altura")) setTool({ ...tool, pick: true });
       else if (k === "n" && view.turn) e.shiftKey ? void run({ t: "iniciativa.anterior" }) : passTurn();
       else if (/^[0-9]$/.test(k) || k === "−") (e.preventDefault(), document.getElementById("pv-rapido")?.focus());
       else if ((k === "delete" || k === "backspace") && ids.length) void run({ t: "peca.tirar", tokenIds: ids }).then((ok) => ok && setIds([]));

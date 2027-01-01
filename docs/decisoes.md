@@ -291,6 +291,17 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Desenhar mais rápido
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Retângulo cheio ou só a borda | Um só não faz uma sala: falta a parede ou falta o chão | Os dois. Contorno com parede, balde com piso no meio, e a sala está pronta em um arrasto e um clique |
+| Até onde vai o balde | No terreno, o degrau de um salão seria achatado junto | Para onde o terreno **ou** a altura muda: enche o que o olho vê como uma mancha só |
+| O mesmo balde na névoa | Encher "o que está coberto" revelaria o mapa inteiro | Em Revelar, Luz e Marcar sala nova ele pensa em sala: vai até as paredes e as portas, com elas junto |
+| Conta-gotas copia a altura? | Um telhado de grama na altura 3 voltaria como chão | Copia quando ela foge do costume daquele terreno, e o painel diz qual é. Escolher outro terreno na gaveta zera |
+| Alt+clique em tela de toque | Não existe Alt | Um botão, que vale para um clique só |
+| Arrasto longo sem régua | Contar quadrado no olho | O canto mostra "9 × 3" enquanto se arrasta |
+
 ## Roteiro das salas
 
 | Dúvida | Risco | Ficou |

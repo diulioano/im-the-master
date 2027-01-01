@@ -235,6 +235,8 @@ const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "Shift N", does: "Voltar uma vez", only: "mestre" },
   { keys: "G", does: "Ir até a sua peça" },
   { keys: "M T A R L Z P", does: "Mover, terreno, altura, revelar, luz, área, peças", only: "mestre" },
+  { keys: "B", does: "Trocar pincel, retângulo, contorno e balde", only: "mestre" },
+  { keys: "I", does: "Copiar do mapa o terreno ou a altura", only: "mestre" },
   { keys: "V segurado", does: "Ver como os jogadores", only: "mestre" },
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },

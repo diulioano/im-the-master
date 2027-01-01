@@ -86,6 +86,8 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | Shift+N | Volta uma vez (mestre) |
 | G | Leva a vista até a sua peça; para o mestre, a escolhida ou a da vez |
 | M, T, A, R, L, Z, P | Mover, Terreno, Altura, Revelar, Luz, Área, Peças (mestre) |
+| B | Com uma ferramenta de desenho na mão, troca entre pincel, retângulo, contorno e balde (mestre) |
+| I, ou Alt+clique | Copia do mapa o terreno ou a altura (mestre) |
 | V segurado | Mostra o que os jogadores veem (mestre) |
 | C | Alterna entre visto de cima e em pé |
 | Q, E | Gira o mapa |
@@ -163,6 +165,7 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
+- **Desenhar o mapa:** além do pincel de 1, 2, 3 ou 5 quadrados, as ferramentas têm retângulo, contorno (as paredes de uma sala num arrasto) e balde. No terreno e na altura, o balde enche a mancha até ela mudar. Em Revelar, Luz e Marcar sala nova, ele pega a sala inteira, até as paredes e as portas. O conta-gotas copia do mapa o terreno, com a altura de lá.
 - **Roteiro das salas:** no caderno do mestre, clicar no nome de uma sala abre o que se lê em voz alta e o que é só dele: armadilhas, CDs, quem está ali. Ao revelar a sala, o trecho sobe num papel, e um clique o põe no diário para todos. Nada disso chega à tela de quem joga. Os mapas prontos já vêm com o roteiro escrito.
 - **Tesouro:** "Entregar tesouro", no caderno do mestre ou no `Ctrl+K`, põe itens e ouro direto na mochila de quem achou. Quem recebe vê um papel na hora, e o diário guarda. "Só quem recebe fica sabendo" manda por bilhete.
 - **Folhas avulsas:** carta, pergaminho, cartaz ou inscrição na pedra, em "Folhas", no diário, ou no `Ctrl+K`. O mestre escreve antes, com um desenho do site colado se quiser, e "Mostrar na mesa" abre a folha na tela de todos. Ela fica no diário para reler. Quem estava fora recebe um aviso ao voltar, e "Recolher" tira a folha das mãos de quem viu.
