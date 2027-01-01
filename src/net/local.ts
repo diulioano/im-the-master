@@ -31,7 +31,7 @@ export class LocalRoom {
       t: "ficha.salvar",
       data: {
         ...draftCharacter("Aurora", "elfo", "mago", "#2f6fde", 3),
-        spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "scorching-ray"],
+        spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "flaming-sphere", "web"],
         notes: "Procurando o irmão, que desceu na mina há três dias.",
       },
     });

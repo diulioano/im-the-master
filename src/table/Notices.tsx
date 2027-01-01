@@ -17,7 +17,7 @@ export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; 
 );
 
 /** `called`: o nome na beirada do monte. Com ele, o papel pode esperar embaixo; sem ele, fica sempre à vista. */
-function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: number; called?: string; onDone: () => void; children: ReactNode }) {
+export function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: number; called?: string; onDone: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!ms) return;
     const t = setTimeout(onDone, ms);

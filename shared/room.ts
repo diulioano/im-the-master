@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
+import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
 import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
@@ -41,6 +42,8 @@ export type Token = {
   open?: true;
   /** Tocha na mão, ou lampião apagado. Sem o campo, `isLit` decide pelo recorte. */
   lit?: boolean;
+  /** A magia que ela segura. Só existe junto da condição "concentrando". */
+  focus?: Focus;
 };
 /** `death` (testes contra a morte) e `spent` ficam fora de `data`, que o jogador salva inteira. */
 export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent };
@@ -148,6 +151,8 @@ const terrain = z.enum(TERRAIN_KEYS);
 const skill = z.enum(SKILL_IDS as [SkillId, ...SkillId[]]);
 const ability = z.enum(ABILITIES);
 const mapName = z.string().trim().min(1, "Dê um nome ao mapa.").max(60);
+/** Nome da magia de concentração que este comando começa. */
+const focus = z.string().trim().min(1).max(60);
 
 export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("mesa.editar"), name: z.string().trim().min(1, "A mesa precisa de um nome.").max(60).optional(), campaign: z.string().trim().max(120).optional(), openSheets: z.boolean().optional(), locked: z.boolean().optional() }),
@@ -198,6 +203,10 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("porta"), tokenId: id, open: z.boolean() }),
   /** Tocha na mão de uma criatura, ou tocha e fogueira do mapa. */
   z.object({ t: z.literal("tocha"), tokenId: id, lit: z.boolean() }),
+  /** A magia que a criatura passa a segurar; `null` encerra. */
+  z.object({ t: z.literal("concentrar"), tokenId: id, spell: focus.nullable() }),
+  /** A resistência de Constituição que aquele dano cobrou. `of`: a linha do dano. `skip`: o mestre dispensa, e a magia continua. */
+  z.object({ t: z.literal("concentrar.rolar"), tokenId: id, of: id, advantage: z.enum(["vantagem", "desvantagem"]).optional(), skip: z.boolean().optional() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
@@ -227,6 +236,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
         kind: z.enum(EFFECT_KINDS).optional(),
         form: z.enum(EFFECT_FORMS).optional(),
         cast: z.boolean().optional(),
+        focus: focus.optional(),
       })
       .optional(),
   }),
@@ -241,6 +251,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
     area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
     save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
     verb: z.enum(["lançou", "usou"]).optional(),
+    focus: focus.optional(),
   }),
   z.object({ t: z.literal("iniciativa.rolar"), tokenIds: z.array(id).min(1).max(60) }),
   /** Reforço: entra na ordem sem mexer na rodada nem em quem está jogando. */
@@ -337,7 +348,7 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 const GONE_KEPT = 12;
@@ -386,8 +397,19 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       ...(o.of ? { of: o.of } : {}),
     });
     const undo: Change = { id: line.id, key, by: userId, what: `${Math.abs(delta)} de ${delta < 0 ? "dano" : "cura"} em ${name}`, open: o.open, before, after, delta, ...(o.crit ? { crit: true } : {}) };
-    return { all: withLife(all, key, after), line, undo };
+    const next = withLife(all, key, after);
+    // Quem caiu já perdeu a magia: não há teste para rolar.
+    const t = o.tokenId && delta < 0 && after.hp > 0 ? next.tokens[o.tokenId] : undefined;
+    return { all: t ? { ...next, tokens: { ...next.tokens, [t.id]: shaken(t, line.id, -delta) } } : next, line, undo };
   };
+  /** Uma magia por vez: quem começa outra larga a que segurava. */
+  const hold = (t: Token, spell: string) => {
+    const old = focusOf(t);
+    if (old?.spell === spell) return null;
+    return { tokens: { ...state.tokens, [t.id]: withFocus(t, { spell, due: [] }) }, dropped: old?.spell ? [focusLine(t, `parou de se concentrar em ${old.spell}.`)] : [] };
+  };
+  /** Que o monstro se concentra, a condição já mostra; em quê, só o mestre sabe. */
+  const focusLine = (t: Token, text: string): LogEntry => entry({ kind: "mesa", who: t.name, text, tokenId: t.id, audience: t.charId && publicly(state, t) ? "todos" : "mestre" });
 
   switch (cmd.t) {
     case "mesa.editar": {
@@ -498,7 +520,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         if (!sheet) return fail("Ficha não encontrada.");
         // Um personagem está num lugar só: pôr de novo tira o recorte de onde estava.
         const old = Object.values(state.tokens).find((t) => t.charId === sheet.id);
-        token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
+        token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}), ...(old.focus ? { focus: old.focus } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
       } else if (w.kind === "monstro") {
         const m = monsterOf(w.monster);
         // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
@@ -568,7 +590,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         ...(cmd.hidden !== undefined && !pc ? { hidden: cmd.hidden } : {}),
         ...(cmd.conditions ? { conditions: [...new Set(cmd.conditions)] } : {}),
       };
-      return done({ tokens: { ...state.tokens, [t.id]: next } });
+      // Tirou a condição: a magia e os testes que ela devia saem junto.
+      return done({ tokens: { ...state.tokens, [t.id]: next.focus && !focusOf(next) ? withFocus(next, null) : next } });
     }
     case "peca.tirar": {
       const gone = new Set(cmd.tokenIds);
@@ -617,6 +640,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         const fixed = new Map(again?.later.map((q) => [q.id, q]));
         recent = recent.filter((q) => q.id !== gone).map((q) => fixed.get(q.id) ?? q);
         all = withLife(all, c.key, again?.now ?? shift(c, life.now, life.max, life.mortal));
+        all = { ...all, tokens: relieved(all.tokens, gone) };
         if (c.spent && "sheetId" in c.key) all = withSpent(all, c.key.sheetId, Object.fromEntries(Object.entries(c.spent).map(([pool, n]) => [pool, -n])));
         const t = "tokenId" in c.key ? state.tokens[c.key.tokenId] : undefined;
         log.push(entry({ kind: "mesa", who: me.name, text: `desfez ${c.what}.`, undid: gone, audience: c.open && (!t || publicly(state, t)) ? "todos" : "mestre" }));
@@ -647,6 +671,46 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ tokens: after.tokens }, [entry({ kind: "mesa", who: t.name, text: cmd.lit ? "acendeu uma tocha." : "apagou a tocha.", tokenId: t.id, audience: open ? "todos" : "mestre" })]);
     }
 
+    case "concentrar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t || t.kind === "objeto" || (!gm && !owns(t))) return fail("Essa peça não é sua.");
+      const old = focusOf(t);
+      if (cmd.spell === null) return done(old ? { tokens: { ...state.tokens, [t.id]: withFocus(t, null) } } : {}, old ? [focusLine(t, `parou de se concentrar${old.spell ? ` em ${old.spell}` : ""}.`)] : []);
+      const next = hold(t, cmd.spell);
+      if (!next) return done({});
+      // Marcada à mão, sem nome: dizer qual é não começa outra, e o que o dano cobrou continua valendo.
+      const tokens = old && !old.spell ? { ...state.tokens, [t.id]: withFocus(t, { ...old, spell: cmd.spell }) } : next.tokens;
+      return done({ tokens }, [...next.dropped, focusLine(t, `se concentra em ${cmd.spell}.`)]);
+    }
+    case "concentrar.rolar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t || (!gm && !owns(t))) return fail("Essa peça não é sua.");
+      const held = focusOf(t);
+      const due = held?.due.find((d) => d.id === cmd.of);
+      if (!held || !due) return fail("Esse teste já foi rolado, ou a concentração acabou.");
+      const paid: Focus = { ...held, due: held.due.filter((d) => d !== due) };
+      if (cmd.skip) return gm ? done({ tokens: { ...state.tokens, [t.id]: withFocus(t, paid) } }) : fail("Só o mestre dispensa o teste.");
+      const sheet = t.charId ? state.sheets[t.charId] : undefined;
+      const mod = sheet ? sheetMod(sheet, { kind: "resistencia", ability: "con" }) : tokenSave(t, "con");
+      const roll = rollFormula(withMod("1d20", mod), ctx.rng, cmd.advantage ?? "normal")!;
+      const ok = roll.total >= due.dc;
+      const name = (spell: string) => `Concentração${spell && ` em ${spell}`}, CD ${due.dc}: ${ok ? "manteve" : "perdeu"}`;
+      const open = publicly(state, t);
+      const secret = open && !sheet && held.spell !== "";
+      return done({ tokens: { ...state.tokens, [t.id]: withFocus(t, ok ? paid : null) } }, [
+        entry({
+          kind: "rolagem",
+          who: t.name,
+          text: name(secret ? "" : held.spell),
+          roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) },
+          tokenId: t.id,
+          audience: open ? "todos" : "mestre",
+          ...(sheet ? { color: sheet.data.color } : {}),
+          ...(secret ? { gm: { text: name(held.spell) } } : {}),
+        }),
+      ]);
+    }
+
     case "ficha.salvar": {
       const old = cmd.sheetId ? state.sheets[cmd.sheetId] : undefined;
       if (cmd.sheetId && (!old || old.ownerId !== userId)) return fail("Essa ficha não é sua.");
@@ -670,7 +734,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const death = lifeOf(state, { sheetId: sheet.id })!.now.death;
       if (!gm && cmd.delta > 0 && death && deathState(death) === "morto") return fail("Cura não traz de volta quem morreu. Fale com o mestre.");
       const hit = wound(state, { sheetId: sheet.id }, sheet.data.name, cmd.delta, { open: true, tokenId: tokenOf(state, sheet)?.id });
-      return done({ sheets: hit.all.sheets, ...remember([hit.undo]) }, [hit.line]);
+      return done({ tokens: hit.all.tokens, sheets: hit.all.sheets, ...remember([hit.undo]) }, [hit.line]);
     }
     case "gasto": {
       const sheet = state.sheets[cmd.sheetId];
@@ -806,7 +870,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "");
       const partial = !secret && ((other !== undefined && !seen) || !lit);
       const hint = other && attack?.part === "golpe" ? armorHint(state, other, roll) : attack?.save ? `CD ${attack.save.dc}` : undefined;
-      return done({}, [
+      const held = token && attack?.focus ? hold(token, attack.focus) : null;
+      return done(held ? { tokens: held.tokens } : {}, [
         entry({
           kind: "rolagem",
           who,
@@ -821,6 +886,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           ...(hint ? { hint } : {}),
           ...(attack?.save ? { save: attack.save } : {}),
         }),
+        ...(held?.dropped ?? []),
       ]);
     }
 
@@ -855,7 +921,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const textFor = (all: boolean): string => `${verb} ${cmd.name}${save}${other && (all || seen) ? ` em ${other.name}` : ""}.`;
       const partial = !secret && ((other !== undefined && !seen) || !lit);
       const hint = cmd.save ? `CD ${cmd.save.dc}` : undefined;
-      return done({}, [
+      const held = token && cmd.focus ? hold(token, cmd.focus) : null;
+      return done(held ? { tokens: held.tokens } : {}, [
         entry({
           kind: "mesa",
           who,
@@ -868,6 +935,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           ...(hint ? { hint } : {}),
           ...(cmd.save ? { save: cmd.save } : {}),
         }),
+        ...(held?.dropped ?? []),
       ]);
     }
 

@@ -35,6 +35,8 @@ export type AttackAsk = {
   instant?: boolean;
   /** Verbo no diário para efeitos sem rolagem. */
   verb?: "lançou" | "usou";
+  /** Magia de concentração: lançada, é ela que a peça passa a segurar. */
+  focus?: string;
 };
 /** Como aparece na lista: com o tipo de dano e o que mais couber. */
 export type AttackRow = AttackAsk & { detail: string };

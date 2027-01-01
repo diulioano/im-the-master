@@ -76,6 +76,24 @@ O que o tabuleiro não pode contar:
 
 Como foi feito: o servidor manda no diário quem atacou ou usou uma magia/habilidade, com o tema e a forma (`fx` em `shared/room.ts`, pelo comando `rolar` ou por `efeito` quando não há dados), e cada tela encena. `shared/effects.ts` mapeia todas as 319 magias, características de classe, traços raciais, poderes contados e sopros de monstros em 19 temas desenhados à mão × 7 formas no tabuleiro (`src/board/fx.ts` e `src/board/textures.ts`), cada um com seu som sintetizado em `src/ui/sound.ts`. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão; curas e bênçãos nunca sobrescrevem o alvo de combate guardado, e lançar continua separado de gastar espaço ou bolinha. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
 
+## Concentração
+
+É o que mais se esquece no 5e: a magia que continua valendo, e o teste que o dano cobra.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Usar o pedido de teste que já existe | Só há um por vez, e o dano cai no meio da resistência de outra magia | Cada peça guarda os testes que deve. A linha do dano é a chave: desfeito o dano, o teste sai junto |
+| A magia acaba sozinha quando a pessoa cai | O mestre pode desfazer o dano, e a magia não voltaria | O papel diz que acabou e traz "Encerrar". Fica à vista até alguém clicar |
+| Lançar outra por engano derruba a primeira | Só se descobre depois | A ficha avisa embaixo do botão, antes do clique: "Lançar encerra a concentração em Teia" |
+| Lançar de novo a mesma magia | Contaria como trocar, e sairia uma linha à toa no diário | É a mesma: nada muda, e o teste que faltava continua faltando |
+| Quem rola o teste do personagem | O mestre rola por hábito, e o jogador perde o dado dele | O botão amarelo é do dono. O mestre tem "Rolar daqui", discreto, e o X dele dispensa o teste |
+| Monstro que se concentra | O nome da magia entrega o plano do mestre | O jogador vê que ele se concentra e se manteve ou perdeu. O nome é só do mestre |
+| Selo vermelho, como as outras condições | Concentrar não é mal nenhum | Estrela roxa, fora da conta vermelha do varal |
+
+Regras do SRD 5.1 usadas: resistência de Constituição com CD 10 ou metade do dano, o que for maior, uma para cada golpe; outra magia de concentração, ficar incapacitado ou morrer encerram; largar não gasta ação. O 20 natural não salva, porque resistência não tem acerto automático. Dano que os PV temporários seguraram também cobra o teste.
+
+`shared/focus.ts` tem a conta; `src/table/Focus.tsx`, os papéis.
+
 ## A vez, o caminho e o bilhete
 
 Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha para achar o ataque e esperava o mestre clicar em "Próximo". Agora o que ela precisa está num papel só, perto da mão, e o mapa mostra o resto.

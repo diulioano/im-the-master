@@ -10,6 +10,7 @@ import { plain } from "../../shared/import";
 import { Btn, Dialog, Field } from "../ui/kit";
 import { SpellForm } from "./Attacks";
 import { useTable, type AttackAsk } from "./ctx";
+import { EndFocus } from "./Focus";
 import type { FullSheet } from "./Sheet";
 
 /** O grimório é grande: só desce quando alguém abre a ficha de quem conjura. */
@@ -149,7 +150,9 @@ function About({ spell: s }: { spell: Spell }) {
 const tags = (s: Spell) => [s.concentration && "concentração", s.ritual && "ritual"].filter(Boolean).join(", ");
 
 function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: FullSheet; canRoll: boolean; tokenId: string | undefined }) {
-  const { run, attack, preview } = useTable();
+  const { view, run, attack, preview } = useTable();
+  const caster = view.tokens.find((t) => t.id === tokenId);
+  const held = caster?.focus?.spell;
   const c = sheet.data;
   const d = derive(c);
   const pools = castPools(c, sheet.spent, s);
@@ -174,6 +177,7 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
     ...(s.attack && d.spell ? { hit: d.spell.attack } : {}),
     ...(!fx.instant && s.area ? { area: s.area } : {}),
     ...(save && d.spell ? { save: { ability: save, dc: d.spell.dc } } : {}),
+    ...(s.concentration ? { focus: s.name.slice(0, 60) } : {}),
     verb: "lançou",
   };
   const dot = <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} />;
@@ -183,8 +187,9 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
       <details>
         <summary className="roll cursor-pointer px-1 leading-snug pointer-coarse:py-1.5">
           <span className="font-semibold">{s.name}</span>
+          {held && held === ask.focus && <span className="marked ml-1.5 px-1 text-sm font-semibold text-pen">concentrando</span>}
           <span className="text-sm text-graphite">
-            {[grantedTo(s, c) && "sempre preparada", tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}
+            {[grantedTo(s, c) && "sempre preparada", held && held === ask.focus ? s.ritual && "ritual" : tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}
           </span>
         </summary>
         <div className="px-1 pt-1 pb-1.5">
@@ -228,6 +233,17 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
               {slot ? `Gastar ${slot.circle}º` : "Sem espaço"}
             </Btn>
           </span>
+        )}
+        {held && canRoll && ask.focus && (
+          <p className="w-full text-sm text-graphite">
+            {held === ask.focus ? (
+              <EndFocus token={caster!} />
+            ) : (
+              <>
+                Lançar encerra a concentração em <strong>{held}</strong>.
+              </>
+            )}
+          </p>
         )}
       </div>
     </li>

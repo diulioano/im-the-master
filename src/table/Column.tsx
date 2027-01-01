@@ -96,7 +96,7 @@ function Mine({ onMake, onEdit }: { onMake: (bring?: boolean) => void; onEdit: (
     <>
       {token.conditions.length > 0 && (
         <div className="mt-3">
-          <Effects bold list={token.conditions} />
+          <Effects bold list={token.conditions} of={token} />
         </div>
       )}
       <Torch t={token} />

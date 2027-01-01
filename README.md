@@ -151,6 +151,7 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
 - **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
+- **Concentração:** quem lança uma magia de concentração fica com ela marcada na peça e no varal, e quem olha a peça lê o nome. Levou dano? Sobe um papel com a resistência de Constituição e a CD já calculada. Lançar outra avisa antes qual vai acabar. Largar é um clique, na ficha ou no bilhete da vez, e o mestre pode dispensar o teste.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.

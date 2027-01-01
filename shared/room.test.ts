@@ -52,6 +52,7 @@ describe("segredos do mestre", () => {
       { t: "peca.mover", tokenId: foe("Ogro").id, x: 24, y: 12 },
       { t: "peca.editar", tokenId: foe("Goblin").id, name: "Chefe", conditions: ["invisivel"] },
       { t: "pv", tokenIds: [foe("Orc").id], delta: -5 },
+      { t: "concentrar", tokenId: foe("Orc").id, spell: "Escuridão" },
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
       { t: "mapa.pronto", sample: "naufragio" },
@@ -523,7 +524,7 @@ describe("o mestre devolve o que tirou", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -540,6 +541,7 @@ describe("permissões", () => {
       { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id] }, { t: "teste.rolar", sheetId: sheetOf(TEO).id }, { t: "teste.encerrar" },
       { t: "mao", up: true }, { t: "relogio.criar", name: "x", size: 4 }, { t: "relogio.editar", clockId: "x", filled: 1 }, { t: "relogio.apagar", clockId: "x" }, { t: "resumo.salvar", text: "x" },
       { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
+      { t: "concentrar", tokenId: t, spell: "Teia" }, { t: "concentrar.rolar", tokenId: t, of: "x" },
     ];
   };
 
@@ -619,6 +621,11 @@ describe("transmissão e gravação", () => {
       [GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 6 }],
       [GM, { t: "iniciativa.entrar", tokenIds: [foe("Anciã").id] }],
       [LIA, { t: "gasto", sheetId: sheetOf(LIA).id, pool: "e1", by: 2 }],
+      [LIA, { t: "efeito", name: "Teia", kind: "natureza", form: "area", verb: "lançou", focus: "Teia" }],
+      [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 }],
+      [GM, { t: "peca.editar", tokenId: foes[1]!, conditions: ["concentrando"] }],
+      [GM, { t: "concentrar", tokenId: foes[1]!, spell: "Escuridão" }],
+      [GM, { t: "pv", tokenIds: [foes[1]!], delta: -1 }],
       [GM, { t: "iniciativa.encerrar" }],
       [LIA, { t: "vida.rolar", sheetId: sheetOf(LIA).id }],
       [GM, { t: "descanso", rest: "longo", sheetIds: [sheetOf(LIA).id, sheetOf(TEO).id] }],

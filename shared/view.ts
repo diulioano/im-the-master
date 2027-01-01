@@ -6,6 +6,7 @@
  * o papel também está à vista; o que está desenhado nele, não.
  */
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
+import { focusOf, type FocusDue } from "./focus";
 import type { Death } from "./life";
 import { isLamp, isLit, shadeFor, type Shade } from "./light";
 import { FOG, cellOf, inside, type Room } from "./map";
@@ -35,6 +36,8 @@ export type TokenView = {
   open?: true;
   /** Criatura com tocha na mão, ou lampião apagado. */
   lit?: boolean;
+  /** A magia que ela segura; de monstro, só o mestre sabe. `due`: os testes que o dano cobrou, para quem rola. */
+  focus?: { spell: string; due?: FocusDue[] };
   /** Só o mestre recebe. */
   hidden?: boolean;
   unseen?: boolean;
@@ -128,6 +131,9 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
         view.maxHp = derive(sheet.data).maxHp;
       }
     }
+    const focus = focusOf(t);
+    const due = focus?.due.length && (gm || view.mine) ? { due: focus.due } : null;
+    if (focus && (gm || sheet) && (focus.spell || due)) view.focus = { spell: focus.spell, ...due };
     if (gm) {
       view.hidden = t.hidden;
       view.unseen = !seen;

@@ -16,6 +16,7 @@ import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { FollowRow, type Follow } from "./Attacks";
 import { ConditionTags } from "./Conditions";
 import { useDeathRoll } from "./Death";
+import { EndFocus } from "./Focus";
 import { nextUp, rowsOf, speedOf } from "./hand";
 import { CloseX } from "./Notices";
 import { useTable } from "./ctx";
@@ -135,7 +136,7 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
   return (
     <>
     <div data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? `no-bar overflow-x-auto ${low ? "" : "-mx-2.5 pl-2.5"}` : "flex-wrap"}`} role="group" aria-label="Atacar">
-      <ConditionTags list={token.conditions} open={told} setOpen={setOpen} />
+      <ConditionTags of={token} open={told} setOpen={setOpen} />
       {!rows.length && !casts && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (
         <span className="flex shrink-0 items-center text-sm whitespace-nowrap">
@@ -156,7 +157,11 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
         </Btn>
       )}
     </div>
-    {told && <p className="mt-1.5 text-sm leading-snug">{CONDITION_RULES[told].text}</p>}
+    {told && (
+      <p className="mt-1.5 text-sm leading-snug">
+        {CONDITION_RULES[told].text} {told === "concentrando" && <EndFocus token={token} />}
+      </p>
+    )}
     </>
   );
 }

@@ -30,6 +30,7 @@ import { toggleCondition } from "./Conditions";
 import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Find } from "./Find";
+import { FocusCalls } from "./Focus";
 import { NextUp, TurnCard } from "./TurnCard";
 import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
@@ -286,6 +287,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         ...place,
         ...(ask.save ? { save: ask.save } : {}),
         ...(ask.verb ? { verb: ask.verb } : {}),
+        ...(ask.focus ? { focus: ask.focus } : {}),
       });
       return;
     }
@@ -319,6 +321,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         ...(target ? { targetId: target.id } : {}),
         ...place,
         ...(ask.save ? { save: ask.save } : {}),
+        ...(ask.focus ? { focus: ask.focus } : {}),
       },
     }).then((ok) => {
       // Com a ficha aberta ao lado e sem o bilhete da vez, o botão do dano já está debaixo do mouse.
@@ -994,6 +997,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
               <Pile share={slim ? 0.5 : 0.72} lift={lift}>
                 {!aiming && !peek && !hand && <DeathCall />}
                 {!aiming && !hidden && <TrialCall />}
+                {!aiming && !hidden && <FocusCalls />}
                 {!hidden && restCalls}
                 {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
                 {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
@@ -1074,6 +1078,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {hidden && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4">
             <TrialCall />
+            <FocusCalls />
             {restCalls}
             {undoSlip}
             {goneSlip}

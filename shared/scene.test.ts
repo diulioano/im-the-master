@@ -1,6 +1,7 @@
 /** Combate com reforço, testes pedidos, luz, mão levantada, relógio e resumo. */
 import { beforeEach, describe, expect, it } from "vitest";
 import { draftCharacter } from "./character";
+import { focusLost } from "./focus";
 import { DARKVISION, LAMP, PITCH, shadeFor } from "./light";
 import { METERS_PER_TILE, blankMap, cellOf, setCells } from "./map";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, tokenVisible, type Command, type LogEntry, type RoomState } from "./room";
@@ -273,6 +274,108 @@ describe("pedir teste", () => {
     for (const m of MONSTER_IDS) expect([m, MONSTER_SAVES[m].des]).toEqual([m, m === "dragao" ? 3 : (MONSTERS[m].saves?.[1] ?? MONSTERS[m].dex)]);
     expect(MONSTER_IDS.filter((m) => MONSTER_SAVES[m].des < MONSTERS[m].dex)).toEqual([]);
     expect([MONSTERS.assassin.dex, MONSTER_SAVES.assassin.des]).toEqual([3, 6]);
+  });
+});
+
+describe("concentração", () => {
+  const cast = (spell: string, who = LIA) => act(who, { t: "efeito", name: spell, kind: "natureza", form: "area", verb: "lançou", focus: spell, ...(who === GM ? { tokenId: lia } : {}) });
+  const focus = (who: string, tokenId = lia) => viewFor(state, who)!.tokens.find((t) => t.id === tokenId)!.focus;
+  const hurt = (tokenId: string, delta: number) => act(GM, { t: "pv", tokenIds: [tokenId], delta })[0]!.id;
+  /** Com vida de sobra: aqui ninguém quer cair antes da hora. */
+  const sturdy = () => (state = { ...state, sheets: { ...state.sheets, [sheetOf(LIA).id]: { ...sheetOf(LIA), data: { ...sheetOf(LIA).data, tempHp: 200 } } } });
+
+  it("lançar marca a magia, e lançar outra larga a primeira à vista de todos", () => {
+    expect(cast("Teia").map((l) => l.text)).toEqual(["lançou Teia."]);
+    expect(focus(TEO)).toEqual({ spell: "Teia" });
+    expect(state.tokens[lia]!.conditions).toEqual(["concentrando"]);
+    // A mesma magia, de novo: o dano da esfera rola a cada rodada sem recomeçar nada.
+    expect(cast("Teia")).toHaveLength(1);
+    const lines = act(LIA, { t: "rolar", formula: "2d6", label: "Dano de Esfera", attack: { part: "dano", strike: "magia", focus: "Esfera flamejante" } });
+    expect(lines.at(-1)).toMatchObject({ who: "Aurora", text: "parou de se concentrar em Teia.", audience: "todos" });
+    expect(focus(LIA)).toEqual({ spell: "Esfera flamejante" });
+  });
+  it("cada golpe cobra um teste: CD 10, ou metade do dano se for mais", () => {
+    sturdy();
+    expect(hurt(lia, -5) && focus(GM)).toBeUndefined();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -31)];
+    act(GM, { t: "pv", tokenIds: [lia], delta: 3 });
+    expect(focus(LIA)).toEqual({ spell: "Teia", due: [{ id: a, dc: 10 }, { id: b, dc: 15 }] });
+    expect(focus(GM)).toEqual(focus(LIA));
+    // O colega sabe da magia. O teste é assunto de quem rola.
+    expect(focus(TEO)).toEqual({ spell: "Teia" });
+  });
+  it("passou, a magia fica; falhou, ela acaba", () => {
+    sturdy();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -60)];
+    dice = [15];
+    expect(act(LIA, { t: "concentrar.rolar", tokenId: lia, of: a })[0]!.text).toBe("Concentração em Teia, CD 10: manteve");
+    expect(focus(LIA)!.due).toEqual([{ id: b, dc: 30 }]);
+    expect(refuse(LIA, { t: "concentrar.rolar", tokenId: lia, of: a })).toMatch(/já foi rolado/);
+    dice = [20];
+    // 20 natural não salva resistência: vale a soma.
+    expect(act(GM, { t: "concentrar.rolar", tokenId: lia, of: b })[0]!.text).toBe("Concentração em Teia, CD 30: perdeu");
+    expect(state.tokens[lia]).not.toHaveProperty("focus");
+    expect(state.tokens[lia]!.conditions).toEqual([]);
+  });
+  it("dano desfeito leva o teste junto", () => {
+    sturdy();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -8)];
+    act(GM, { t: "pv.desfazer", ids: [a] });
+    expect(focus(LIA)!.due).toEqual([{ id: b, dc: 10 }]);
+  });
+  it("quem joga e anota o próprio dano também deve o teste; quem cai, não", () => {
+    cast("Teia");
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -90 });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    const t = viewFor(state, LIA)!.tokens.find((q) => q.id === lia)!;
+    expect(focusLost(t)).toBe("caiu");
+    expect(focusLost({ down: false, conditions: ["concentrando", "paralisado"] })).toBe("paralisado");
+    expect(focusLost({ down: true, conditions: [] })).toBeNull();
+  });
+  it("de monstro, a mesa vê que ele se concentra, não em quê", () => {
+    const orc = put(5, 4, { kind: "monstro", monster: "orc" });
+    act(GM, { t: "peca.editar", tokenId: orc, conditions: ["concentrando"] });
+    const a = hurt(orc, -1);
+    // Marcada à mão: falta o nome, mas o dano cobra do mesmo jeito.
+    expect(focus(GM, orc)).toEqual({ spell: "", due: [{ id: a, dc: 10 }] });
+    const [named] = act(GM, { t: "concentrar", tokenId: orc, spell: "Escuridão" });
+    expect(logFor(named!, false)).toBeNull();
+    expect(focus(GM, orc)).toEqual({ spell: "Escuridão", due: [{ id: a, dc: 10 }] });
+    const b = hurt(orc, -2);
+    dice = [1];
+    const [roll] = act(GM, { t: "concentrar.rolar", tokenId: orc, of: b });
+    expect(logFor(roll!, false)!.text).toBe("Concentração, CD 10: perdeu");
+    expect(logFor(roll!, true)!.text).toBe("Concentração em Escuridão, CD 10: perdeu");
+    act(GM, { t: "concentrar", tokenId: orc, spell: "Escuridão" });
+    expect(viewFor(state, LIA)!.tokens.find((t) => t.id === orc)).toMatchObject({ conditions: ["concentrando"] });
+    expect(JSON.stringify(viewFor(state, LIA))).not.toContain("Escuridão");
+  });
+  it("só o dono e o mestre mexem, e só o mestre dispensa o teste", () => {
+    sturdy();
+    cast("Teia");
+    const a = hurt(lia, -5);
+    for (const cmd of [{ t: "concentrar", tokenId: lia, spell: null }, { t: "concentrar.rolar", tokenId: lia, of: a }] as const) expect(refuse(TEO, cmd)).toMatch(/não é sua/);
+    act(LIA, { t: "concentrar", tokenId: lia, spell: "Teia" });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    expect(refuse(LIA, { t: "concentrar.rolar", tokenId: lia, of: a, skip: true })).toMatch(/Só o mestre/);
+    expect(act(GM, { t: "concentrar.rolar", tokenId: lia, of: a, skip: true })).toEqual([]);
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    expect(act(LIA, { t: "concentrar", tokenId: lia, spell: null })[0]).toMatchObject({ text: "parou de se concentrar em Teia.", audience: "todos" });
+    expect(act(LIA, { t: "concentrar", tokenId: lia, spell: null })).toEqual([]);
+  });
+  it("tirar a condição leva a magia; pôr a peça de novo, não", () => {
+    cast("Teia");
+    act(GM, { t: "peca.por", mapId: "m", x: 9, y: 4, what: { kind: "personagem", charId: sheetOf(LIA).id } });
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    act(GM, { t: "peca.editar", tokenId: lia, conditions: ["concentrando", "caido"] });
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    act(GM, { t: "peca.editar", tokenId: lia, conditions: ["caido"] });
+    expect(state.tokens[lia]).not.toHaveProperty("focus");
   });
 });
 

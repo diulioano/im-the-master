@@ -2191,7 +2191,13 @@ export class Board {
 
   private paintConditions(s: Placed, now: number): void {
     const { ctx } = this;
+    const looked = this.hoverToken === s.t.id || this.selected.has(s.t.id);
     s.t.conditions.slice(0, 4).forEach((c, i) => {
+      const focus = c === "concentrando";
+      // O nome da magia só quando alguém olha: no mapa cheio, a estrela basta.
+      const spell = focus && looked ? (s.t.focus?.spell ?? "") : "";
+      ctx.font = "600 11px 'Shantell Sans Variable', sans-serif";
+      const wide = spell ? ctx.measureText(spell).width + 24 : 24;
       // A etiqueta nova é colada: chega grande e torta, e assenta.
       const at = this.stamps.get(`${s.t.id}|${c}`);
       const k = at === undefined ? 1 : clamp((now - at) / 260);
@@ -2200,16 +2206,32 @@ export class Board {
       ctx.scale(mix(2.2, 1, k * k), mix(2.2, 1, k * k));
       ctx.rotate((1 - k) * -0.5);
       ctx.globalAlpha = clamp(k * 2.5);
-      ctx.fillStyle = C.marker;
+      ctx.fillStyle = focus ? "#e6dbfb" : C.marker;
       ctx.strokeStyle = C.pen;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(-12, -7.5, 24, 15, 2);
+      ctx.roundRect(-12, -7.5, wide, 15, 2);
       ctx.fill();
       ctx.stroke();
-      this.label(c.slice(0, 3), 0, 0.5, 11, C.pen, "center");
+      if (focus) this.paintStar(0, 0, 5.6);
+      if (spell) this.label(spell, 8, 0.5, 11, C.pen, "left");
+      else if (!focus) this.label(c.slice(0, 3), 0, 0.5, 11, C.pen, "center");
       ctx.restore();
     });
+  }
+
+  /** O selo de quem segura uma magia: a mesma estrela do botão de magias. */
+  private paintStar(x: number, y: number, r: number): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 - Math.PI / 2;
+      const d = i % 2 ? r * 0.42 : r;
+      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#7a4fd0";
+    ctx.fill();
   }
 
   private paintDrag(b: Basis, map: MapView): void {

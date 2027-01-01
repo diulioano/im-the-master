@@ -8,7 +8,8 @@ import { Hand, Swords, Undo2, UserPlus } from "lucide-react";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { CONDITIONS, PROPS, classOf, raceOf, type ConditionId } from "../../shared/srd";
 import { STICKERS, type TokenView, type View } from "../../shared/view";
-import { Btn, Cutout, Peg } from "../ui/kit";
+import { Btn, Cutout, InkIcon, Peg } from "../ui/kit";
+import { focusName } from "./Focus";
 import { nextUp } from "./hand";
 import { useTable, type TableCtx } from "./ctx";
 import { HpBar } from "./Sheet";
@@ -50,6 +51,7 @@ type Clip = {
   soon?: boolean;
   init?: number;
   conditions: ConditionId[];
+  focus?: TokenView["focus"];
   title: string;
   open: () => void;
 };
@@ -127,7 +129,7 @@ export function Varal({ onSheet, slim, alone, onInvite, onMake }: VaralProps) {
         if (!t) return [];
         const owner = playing(sheets.find((s) => s.id === t.charId)?.ownerId);
         const away = owner !== undefined && !online.includes(owner);
-        return [{ key: t.id, owner, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, away, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, title: `${t.name}, iniciativa ${e.init}${away ? ", fora agora" : ""}`, open: () => select([t.id]) }];
+        return [{ key: t.id, owner, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, away, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, focus: t.focus, title: `${t.name}, iniciativa ${e.init}${away ? ", fora agora" : ""}`, open: () => select([t.id]) }];
       })
     : sheets.map((s) => {
         const c = s.data;
@@ -144,6 +146,7 @@ export function Varal({ onSheet, slim, alone, onInvite, onMake }: VaralProps) {
           down: s.death !== undefined,
           away,
           conditions: token?.conditions ?? [],
+          focus: token?.focus,
           title: `${c.name}, ${raceOf(c.race).name.toLowerCase()} ${classOf(c.cls).name.toLowerCase()} de nível ${c.level}. ${s.owner}${away ? ", fora agora" : ""}`,
           open: () => {
             if (token) select([token.id]);
@@ -269,7 +272,10 @@ function Stuck({ owner, big }: { owner: string; big: boolean }) {
 function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSProperties }) {
   const art: ReactNode = c.doll ? <Cutout of={c.doll} h={big ? 108 : 82} maxW={big ? 82 : 62} down={c.down} frame={c.now ? 1 : 0} /> : <Cutout look={c.look!} h={big ? 82 : 64} maxW={big ? 76 : 56} down={c.down} />;
   const known = c.hp !== undefined && c.maxHp !== undefined;
-  const list = c.conditions.map((id) => CONDITIONS[id]).join(", ");
+  const list = c.conditions.map((id) => (id === "concentrando" ? focusName(c) : CONDITIONS[id])).join(", ");
+  /** Segurar uma magia não é mal nenhum: não entra na conta vermelha, tem selo próprio. */
+  const focused = c.conditions.includes("concentrando");
+  const ails = c.conditions.length - (focused ? 1 : 0);
   /** Só no combate: a mesa espera por quem está nesta etiqueta. */
   const tag = c.init === undefined ? "" : [c.soon ? "a seguir" : "", c.away ? "fora" : ""].filter(Boolean).join(", ");
   return (
@@ -284,9 +290,18 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
         <span className={`pb-0.5 text-xs leading-tight tabular-nums ${c.now ? "text-ink" : "text-graphite"}`}>{c.down ? <strong className={c.now ? "" : "text-red"}>no chão</strong> : known ? `${c.hp}/${c.maxHp}` : c.away ? "fora" : c.init !== undefined ? " " : c.doll ? `nível ${c.doll.level}` : " "}</span>
       </button>
       {c.init !== undefined && <span className="absolute top-[11px] left-[-5px] z-10 min-w-5 rounded-full border-[1.6px] border-pen bg-paper px-1 text-xs leading-[1.15rem] font-bold text-pen tabular-nums">{c.init}</span>}
-      {c.conditions.length > 0 && (
-        <span className="absolute top-[11px] right-[-5px] z-10 grid size-5 place-items-center rounded-full border-[1.6px] border-pen bg-red text-xs leading-none font-bold text-white" aria-label={list}>
-          {c.conditions.length}
+      {(ails > 0 || focused) && (
+        <span className="absolute top-[11px] right-[-5px] z-10 flex flex-col items-center gap-0.5">
+          {ails > 0 && (
+            <span className="grid size-5 place-items-center rounded-full border-[1.6px] border-pen bg-red text-xs leading-none font-bold text-white" aria-label={list}>
+              {ails}
+            </span>
+          )}
+          {focused && (
+            <span role="img" aria-label={focusName(c)}>
+              <InkIcon name="magia" size={21} />
+            </span>
+          )}
         </span>
       )}
       {tag && <span className="absolute inset-x-0 bottom-[-15px] z-10 mx-auto w-fit border-[1.4px] border-pen bg-paper px-1 font-hand text-[0.7rem] leading-[1.05rem] font-semibold whitespace-nowrap text-pen">{tag}</span>}

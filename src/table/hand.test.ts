@@ -231,6 +231,15 @@ describe("o que chama cada pessoa quando ela está em outra janela", () => {
     act(TEO, { t: "teste.rolar", sheetId: charId(TEO) });
     expect(call(GM)).toBe("Todos rolaram: Percepção");
   });
+  it("o dano em quem se concentra chama o dono, e mais ninguém", () => {
+    act(LIA, { t: "concentrar", tokenId: lia, spell: "Teia" });
+    expect(call(LIA)).toBeNull();
+    act(GM, { t: "pv", tokenIds: [lia], delta: -3 });
+    expect([call(LIA), call(TEO), call(GM)]).toEqual(["Role a concentração", null, null]);
+    const due = tokenOf(LIA, lia).focus!.due![0]!.id;
+    act(LIA, { t: "concentrar.rolar", tokenId: lia, of: due });
+    expect(call(LIA)).toBeNull();
+  });
   it("mão levantada chama o mestre, na ordem da fila", () => {
     act(TEO, { t: "mao", up: true });
     act(LIA, { t: "mao", up: true });

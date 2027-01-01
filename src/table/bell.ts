@@ -13,8 +13,10 @@ export function callOf(view: View, letter: LogView | undefined): Call | null {
   const { turn, trial, hands, table } = view;
   const mail = letter ? { key: letter.id, text: `Bilhete de ${letter.who}` } : null;
   if (view.you.role === "jogador") {
-    // Todo mundo espera por estes dois; o resto pode esperar por ela.
+    // Todo mundo espera por estes; o resto pode esperar por ela.
     if (trial) return { key: trial.id, text: `Role: ${trial.name}` };
+    const due = view.tokens.find((t) => t.mine && t.focus?.due?.length && !t.down)?.focus?.due?.[0];
+    if (due) return { key: `foco|${due.id}`, text: "Role a concentração" };
     if (handOf(view, false, [])) return { key: `vez|${momentOf(view)}`, text: "É a sua vez!" };
     return mail ?? (nextUp(view)?.mine ? { key: `logo|${momentOf(view)}`, text: "Você é o próximo" } : null);
   }
