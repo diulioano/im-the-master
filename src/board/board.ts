@@ -4,6 +4,7 @@
  */
 import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isCentered, isShot, metersApart, snapArea, wallBetween, type Band, type Body, type Point } from "../../shared/aim";
 import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
+import { spotsFor } from "../../shared/foes";
 import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
@@ -34,7 +35,8 @@ export type Tool =
   | ({ kind: "luz"; mode: "sala" | "escuro" | "claro" } & Stroke)
   | ({ kind: "laco" } & Stroke)
   | { kind: "area"; area: Area; look: EffectKind }
-  | { kind: "peca"; size: Size };
+  /** `count`: o bando que um clique põe. */
+  | { kind: "peca"; size: Size; count?: number };
 
 /** A mira: de quem sai, até onde vai e, se `live`, o ponteiro escolhe o alvo. */
 export type Aim = {
@@ -1266,6 +1268,18 @@ export class Board {
     const hits = this.map?.rooms.filter((r) => r.cells.includes(cell)) ?? [];
     return hits.sort((a, b) => a.cells.length - b.cells.length)[0];
   }
+  /** Onde cada um do bando vai ficar, pela mesma conta que o servidor faz. */
+  private squad: { map: MapView; tokens: TokenView[]; key: string; cells: number[] } | null = null;
+  private squadAt(cell: number, size: number, count: number): number[] {
+    const map = this.map!;
+    const was = this.squad;
+    const key = `${cell}|${size}|${count}`;
+    if (was?.map === map && was.tokens === this.tokens && was.key === key) return was.cells;
+    const spots = spotsFor(map, this.tokens, cell % map.w, Math.floor(cell / map.w), size, count);
+    const cells = spots.flatMap((s) => Array.from({ length: size * size }, (_, i) => (s.y + Math.floor(i / size)) * map.w + s.x + (i % size)));
+    this.squad = { map, tokens: this.tokens, key, cells };
+    return cells;
+  }
   /** O balde de debaixo do ponteiro: muda só quando ele troca de quadrado ou o mapa muda. */
   private poured: { map: MapView; tokens: TokenView[]; cell: number; room: boolean; cells: number[] } | null = null;
   private brushCells(cell: number): number[] {
@@ -1697,6 +1711,10 @@ export class Board {
     }
     if (tool.kind === "mover" || tool.kind === "peca") {
       const cell = drag?.kind === "token" && drag.moved ? drag.cell : tool.kind === "peca" ? this.hover : -1;
+      if (tool.kind === "peca" && tool.count && cell >= 0) {
+        for (const c of this.squadAt(cell, tool.size, tool.count)) out.set(c, marker);
+        return out;
+      }
       const size = tool.kind === "peca" ? tool.size : (this.tokens.find((t) => drag?.kind === "token" && t.id === drag.id)?.size ?? 1);
       if (cell >= 0) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((cell % map.w) + x < map.w) out.set(cell + y * map.w + x, marker);
       return out;

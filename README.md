@@ -96,7 +96,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
 | ? | Abre o folheto de como usar a mesa |
-| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano, cura ou descanso, e devolve o que o mestre tirou da mesa |
+| Ctrl+Z | Desfaz a última pincelada, peça posta, sala revelada, dano, cura ou descanso, e devolve o que o mestre tirou da mesa |
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
@@ -166,6 +166,8 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
 - **Desenhar o mapa:** além do pincel de 1, 2, 3 ou 5 quadrados, as ferramentas têm retângulo, contorno (as paredes de uma sala num arrasto) e balde. No terreno e na altura, o balde enche a mancha até ela mudar. Em Revelar, Luz e Marcar sala nova, ele pega a sala inteira, até as paredes e as portas. O conta-gotas copia do mapa o terreno, com a altura de lá.
+- **Monstros em bando:** na gaveta de Peças, escolha quantos entram por clique. O mapa mostra antes onde cada um vai ficar, sem atravessar parede nem porta fechada, e eles chegam numerados: Goblin 1, Goblin 2, Goblin 3.
+- **Ajustar uma criatura:** embaixo dos ataques, "Ajustar PV, CA e ataques" muda só aquela peça: o chefe com o dobro da vida, o golpe que o livro não tem, o guarda que resolveu brigar. A dica de acerto do mestre usa a CA nova, e um clique volta ao livro.
 - **Roteiro das salas:** no caderno do mestre, clicar no nome de uma sala abre o que se lê em voz alta e o que é só dele: armadilhas, CDs, quem está ali. Ao revelar a sala, o trecho sobe num papel, e um clique o põe no diário para todos. Nada disso chega à tela de quem joga. Os mapas prontos já vêm com o roteiro escrito.
 - **Tesouro:** "Entregar tesouro", no caderno do mestre ou no `Ctrl+K`, põe itens e ouro direto na mochila de quem achou. Quem recebe vê um papel na hora, e o diário guarda. "Só quem recebe fica sabendo" manda por bilhete.
 - **Folhas avulsas:** carta, pergaminho, cartaz ou inscrição na pedra, em "Folhas", no diário, ou no `Ctrl+K`. O mestre escreve antes, com um desenho do site colado se quiser, e "Mostrar na mesa" abre a folha na tela de todos. Ela fica no diário para reler. Quem estava fora recebe um aviso ao voltar, e "Recolher" tira a folha das mãos de quem viu.

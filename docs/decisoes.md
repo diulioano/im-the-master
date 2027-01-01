@@ -396,6 +396,18 @@ A gaveta de peças separa os monstros por tipo e tem três botões para mostrar 
 
 Teia, gavinha, tapete e toque da lâmia acertam sem ferir: rolam para acertar, dizem o que fazem com o alvo e não oferecem dano. O guinchador, a névoa do vampiro, a rã e o cavalo-marinho não têm ataque na ficha do SRD.
 
+### Bando e ajuste de uma criatura
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| "Goblin, Goblin 2" ou "Goblin 1, Goblin 2" | Sem o 1, "o Goblin" pode ser qualquer um | Um sozinho fica sem número; quando chega o segundo, o primeiro vira o 1 |
+| Renomear quem já está na mesa | O nome mudar na frente dos jogadores diria que há reforço escondido | Só muda quem eles ainda não viram. O que já conhecem continua "Goblin", e o próximo é o 2 |
+| Onde cai o bando | Metade do outro lado da parede, um em cima do baú, outro na lava | Espalha andando a partir do clique: parede, porta fechada, muro, perigo e peça no caminho seguram. O mapa pinta os quadrados antes, com a mesma conta do servidor |
+| Não cabe todo mundo | Pôr três de seis e ninguém notar | Não põe nenhum e diz quantos cabem |
+| Chefe e variante | Copiar o monstro inteiro para a peça congelaria a ficha do livro | A peça guarda só o que mudou (PV, CA, ataques). Salvar sem mudar nada não guarda cópia |
+| PV máximo muda no meio da luta | Curar ou matar sem querer | Quem estava inteiro continua inteiro; quem apanhou guarda os PV que tem |
+| O jogador percebe? | CA e ataque novos na tela dele | Nada disso sai do mestre |
+
 ## Navio, mar e mapas prontos
 
 Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemoinho, algas, recife de coral, areia molhada, cascalho, pedra com limo e moedas de ouro) e 28 objetos, com os desenhos em `src/ink/sea.ts`. Casco é parede; redemoinho é perigo. Mastro e coqueiro fecham o caminho, e o lampião ilumina como a tocha.

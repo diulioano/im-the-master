@@ -8,6 +8,7 @@ import { centerOf, isCentered, type Body } from "./aim";
 import { CharacterSchema, GOLD_MAX, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
+import { FOE_AC_MAX, FOE_ATTACKS_MAX, FOE_HP_MAX, FoeAttackSchema, SQUAD_MAX, acOf, asInBook, spotsFor } from "./foes";
 import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
 import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
@@ -17,7 +18,7 @@ import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
-import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 import { ZONES_MAX, recount, shifted, since, type Spot, type Zone } from "./zones";
 
@@ -42,6 +43,9 @@ export type Token = {
   monster?: MonsterId;
   hp?: number;
   maxHp?: number;
+  /** O que o mestre mudou nesta criatura. Sem o campo, vale o livro: ver foes.ts. */
+  ac?: number;
+  attacks?: MonsterAttack[];
   /** Só porta. Sem o campo, fechada. */
   open?: true;
   /** Tocha na mão, ou lampião apagado. Sem o campo, `isLit` decide pelo recorte. */
@@ -202,6 +206,16 @@ export const CommandSchema = z.discriminatedUnion("t", [
       z.object({ kind: z.literal("objeto"), prop: z.enum(PROP_IDS) }),
     ]),
     hidden: z.boolean().optional(),
+    /** Só monstro e gente: quantos de uma vez, em volta do quadrado. */
+    count: z.number().int().min(1).max(SQUAD_MAX).optional(),
+  }),
+  /** Muda uma criatura só, sem mexer no livro. `null` volta ao que o livro diz. */
+  z.object({
+    t: z.literal("peca.ajustar"),
+    tokenId: id,
+    maxHp: z.number().int().min(1).max(FOE_HP_MAX).optional(),
+    ac: z.number().int().min(1).max(FOE_AC_MAX).nullable().optional(),
+    attacks: z.array(FoeAttackSchema).max(FOE_ATTACKS_MAX).nullable().optional(),
   }),
   /** `via`: os quadrados pisados, até o destino. Sem ele, vale a linha reta. */
   z.object({ t: z.literal("peca.mover"), tokenId: id, x: coord, y: coord, via: z.array(cell).max(200).optional() }),
@@ -390,10 +404,20 @@ export const disguised = (t: Token): boolean => t.kind !== "objeto" && isProp(t.
 /** O que acontece com um baú de verdade não vai para o diário. Com o falso, os jogadores também não podem ler. */
 const publicly = (state: RoomState, t: Token): boolean => tokenVisible(state, t) && !disguised(t);
 
-export function numberedName(state: RoomState, mapId: string, base: string): string {
-  const used = new Set(Object.values(state.tokens).filter((t) => t.mapId === mapId).map((t) => t.name));
-  if (!used.has(base)) return base;
-  for (let i = 2; ; i++) if (!used.has(`${base} ${i}`)) return `${base} ${i}`;
+/**
+ * Os nomes de quem chega em bando: "Goblin 1", "Goblin 2"… Quem já estava lá só como "Goblin" vira o 1,
+ * mas não se os jogadores já o conhecem: o nome mudar na frente deles diria que vem mais.
+ */
+function squadNames(state: RoomState, mapId: string, base: string, n: number): { names: string[]; first?: Token } {
+  const here = Object.values(state.tokens).filter((t) => t.mapId === mapId && t.name.startsWith(base) && /^( \d+)?$/.test(t.name.slice(base.length)));
+  const used = new Set(here.map((t) => t.name));
+  if (n === 1 && !here.length) return { names: [base] };
+  const plain = here.find((t) => t.name === base && t.kind !== "objeto");
+  const first = plain && !used.has(`${base} 1`) && !tokenVisible(state, plain) ? plain : undefined;
+  if (used.has(base)) used.add(`${base} 1`);
+  const names: string[] = [];
+  for (let i = 1; names.length < n; i++) if (!used.has(`${base} ${i}`)) names.push(`${base} ${i}`);
+  return { names, ...(first ? { first } : {}) };
 }
 
 /* ---------- comandos ---------- */
@@ -423,7 +447,7 @@ const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
 const MAPS_MAX = 40;
 const MAPS_FULL = `Limite de ${MAPS_MAX} mapas por mesa.`;
-const TOKENS_MAX = 300;
+export const TOKENS_MAX = 300;
 const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
 const NOT_IN_PACK = "Isso não está mais na mochila.";
 const ZONE_GONE = "Essa área já saiu do mapa.";
@@ -614,11 +638,23 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "peca.por": {
       const map = state.maps[cmd.mapId];
       if (!map || !inside(map, cmd.x, cmd.y)) return fail("Fora do mapa.");
-      if (Object.values(state.tokens).filter((t) => t.mapId === map.id).length >= TOKENS_MAX) return fail(TOKENS_FULL);
+      const crowd = Object.values(state.tokens).filter((t) => t.mapId === map.id);
+      const many = cmd.what.kind === "monstro" || cmd.what.kind === "npc" ? (cmd.count ?? 1) : 1;
+      if (crowd.length + many > TOKENS_MAX) return fail(TOKENS_FULL);
       // Mostrar uma emboscada sem querer não tem volta; esquecer de mostrar custa um clique.
       const hidden = cmd.hidden ?? (cmd.what.kind === "monstro" || cmd.what.kind === "npc");
       const base = { id: ctx.newId(), mapId: map.id, x: cmd.x, y: cmd.y, hidden, conditions: [], size: 1 as const };
       const w = cmd.what;
+      if (w.kind === "monstro" || w.kind === "npc") {
+        const kin = w.kind === "monstro" ? { kind: w.kind, look: w.monster, monster: w.monster } : { kind: w.kind, look: w.npc };
+        const { name, size, hp } = w.kind === "monstro" ? monsterOf(w.monster) : { name: NPCS[w.npc], size: 1 as const, hp: 4 };
+        // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
+        const spots = many > 1 ? spotsFor(map, crowd, cmd.x, cmd.y, size, many) : [{ x: Math.max(0, Math.min(cmd.x, map.w - size)), y: Math.max(0, Math.min(cmd.y, map.h - size)) }];
+        if (spots.length < many) return fail(spots.length ? `Aqui só ${spots.length === 1 ? "cabe 1" : `cabem ${spots.length}`}. Escolha um lugar mais aberto.` : "Aqui não cabe o bando. Clique num lugar aberto.");
+        const { names, first } = squadNames(state, map.id, name, many);
+        const fresh = spots.map((at, i): Token => ({ ...base, ...at, ...kin, id: i ? ctx.newId() : base.id, size, name: names[i]!, hp, maxHp: hp }));
+        return done({ tokens: { ...state.tokens, ...(first ? { [first.id]: { ...first, name: `${first.name} 1` } } : {}), ...Object.fromEntries(fresh.map((t) => [t.id, t])) } });
+      }
       let token: Token;
       if (w.kind === "personagem") {
         const sheet = state.sheets[w.charId];
@@ -626,13 +662,6 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         // Um personagem está num lugar só: pôr de novo tira o recorte de onde estava.
         const old = Object.values(state.tokens).find((t) => t.charId === sheet.id);
         token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}), ...(old.focus ? { focus: old.focus } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
-      } else if (w.kind === "monstro") {
-        const m = monsterOf(w.monster);
-        // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
-        const fit = { x: Math.max(0, Math.min(cmd.x, map.w - m.size)), y: Math.max(0, Math.min(cmd.y, map.h - m.size)) };
-        token = { ...base, ...fit, size: m.size, kind: "monstro", look: w.monster, monster: w.monster, name: numberedName(state, map.id, m.name), hp: m.hp, maxHp: m.hp };
-      } else if (w.kind === "npc") {
-        token = { ...base, kind: "npc", look: w.npc, name: numberedName(state, map.id, NPCS[w.npc]), hp: 4, maxHp: 4 };
       } else {
         token = { ...base, kind: "objeto", look: w.prop, name: PROPS[w.prop] };
       }
@@ -699,6 +728,19 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       };
       // Tirou a condição: a magia e os testes que ela devia saem junto.
       return done({ tokens: { ...state.tokens, [t.id]: next.focus && !focusOf(next) ? withFocus(next, null) : next } });
+    }
+    case "peca.ajustar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t) return fail("Peça não encontrada.");
+      if (t.kind !== "monstro" && t.kind !== "npc") return fail("Só monstro e gente do mestre se ajustam aqui.");
+      const { ac: oldAc, attacks: oldAttacks, ...rest } = t;
+      const ac = cmd.ac === undefined ? oldAc : cmd.ac === null || (t.monster && cmd.ac === monsterOf(t.monster).ac) ? undefined : cmd.ac;
+      const attacks = cmd.attacks === undefined ? oldAttacks : cmd.attacks === null || asInBook(cmd.attacks, t.monster) ? undefined : cmd.attacks;
+      const maxHp = cmd.maxHp ?? t.maxHp;
+      // Quem está inteiro continua inteiro; quem já apanhou guarda os PV que tem, até onde cabem.
+      const hp = t.hp === undefined || maxHp === undefined ? t.hp : t.hp === t.maxHp ? maxHp : Math.min(t.hp, maxHp);
+      const next: Token = { ...rest, ...(hp !== undefined ? { hp } : {}), ...(maxHp !== undefined ? { maxHp } : {}), ...(ac !== undefined ? { ac } : {}), ...(attacks ? { attacks } : {}) };
+      return done({ tokens: { ...state.tokens, [t.id]: next } });
     }
     case "peca.tirar": {
       const gone = new Set(cmd.tokenIds);
@@ -1392,7 +1434,7 @@ const fate = (entry: NewEntry, on: Pick<LogEntry, "who"> & Partial<LogEntry>, d:
 /** O site só conta ao mestre: cobertura, magia Escudo e item mágico ele não conhece. */
 function armorHint(state: RoomState, t: Token, roll: RollResult): string | undefined {
   const sheet = t.charId ? state.sheets[t.charId] : undefined;
-  const ac = sheet ? derive(sheet.data).ac : t.monster ? monsterOf(t.monster).ac : undefined;
+  const ac = sheet ? derive(sheet.data).ac : acOf(t);
   if (ac === undefined) return undefined;
   const hits = roll.crit === "acerto" || (roll.crit !== "falha" && roll.total >= ac);
   return `CA ${ac}: ${hits ? "acerta" : "erra"}`;

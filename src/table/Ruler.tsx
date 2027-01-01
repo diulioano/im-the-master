@@ -11,7 +11,10 @@ import { Btn, Cutout, InkIcon, Paper, Swatch } from "../ui/kit";
 import { useTable } from "./ctx";
 
 export type What = Extract<Command, { t: "peca.por" }>["what"];
-export type Placing = { what: What; name: string };
+export type Placing = { what: What; name: string; /** Quantos de uma vez. */ count?: number };
+/** Herói e objeto entram um a um; monstro e gente, em bando. */
+export const flocks = (w: What): boolean => w.kind === "monstro" || w.kind === "npc";
+const SQUADS = [1, 2, 3, 4, 6, 8];
 
 /** O nome é o que a ferramenta faz: "borracha" sugeriria apagar, e revelar não apaga. */
 export const VERBS = [
@@ -262,7 +265,7 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
   const hit = (s: string) => norm(s).includes(norm(q.trim()));
   const same = (w: What) => JSON.stringify(placing?.what) === JSON.stringify(w);
   const item = (key: string, label: string, note: string, what: What, art: ReactNode, placeName = label) => (
-    <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name: placeName })} className={`flex min-w-0 flex-col items-center justify-end overflow-hidden border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
+    <button key={key} type="button" aria-pressed={same(what)} onClick={() => setPlacing(same(what) ? null : { what, name: placeName, ...(placing?.count && flocks(what) ? { count: placing.count } : {}) })} className={`flex min-w-0 flex-col items-center justify-end overflow-hidden border-[1.6px] px-0.5 pt-1.5 pb-1 ${same(what) ? "border-pen bg-marker" : "border-transparent hover:border-pen-soft"}`}>
       {art}
       <span className="mt-1 max-w-full break-words hyphens-auto text-center font-hand text-[0.72rem] leading-tight font-semibold text-pen">{label}</span>
       {note && <span className="max-w-full truncate text-center text-[0.7rem] leading-tight text-graphite">{note}</span>}
@@ -287,7 +290,17 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
           </Btn>
         ))}
       </div>
-      <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
+      <p className="mt-2 text-sm text-graphite">{placing ? `Clique no mapa para pôr ${placing.count ? `${placing.count} de uma vez: ` : ""}${placing.name}. Esc para parar.` : "Monstros e pessoas entram escondidos; objetos, à vista."}</p>
+      {placing && flocks(placing.what) && (
+        <div className="mt-2 flex items-center gap-1.5" role="group" aria-label="Quantos por clique">
+          <span className="label mr-auto text-sm">Quantos</span>
+          {SQUADS.map((n) => (
+            <Btn key={n} small className="!px-2.5" aria-pressed={(placing.count ?? 1) === n} onClick={() => setPlacing({ what: placing.what, name: placing.name, ...(n > 1 ? { count: n } : {}) })}>
+              {n}
+            </Btn>
+          ))}
+        </div>
+      )}
       <div className="fade-down -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         {!only && group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
         {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} lazy />))))}

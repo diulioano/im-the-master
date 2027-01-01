@@ -328,11 +328,12 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
   };
   for (const [prop, x, y, lit] of sample.props) add({ x, y, size: 1, kind: "objeto", look: prop, name: PROPS[prop], hidden: false, ...(lit === false ? { lit } : {}) });
   const count = new Map<string, number>();
+  const many = (monster: MonsterId) => sample.foes.filter(([m, , , look]) => m === monster && !look).length > 1;
   for (const [monster, x, y, look] of sample.foes) {
     const m = monsterOf(monster);
     const n = (count.get(monster) ?? 0) + (look ? 0 : 1);
     count.set(monster, n);
-    add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : n > 1 ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
+    add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : many(monster) ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
   }
   for (const [npc, x, y] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
   const papers = { ...state.papers };

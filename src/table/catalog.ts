@@ -5,6 +5,7 @@
 import { topicsOf, type Page, type Rule } from "../../shared/book";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
+import { acOf } from "../../shared/foes";
 import { formatMeters, roomRevealed } from "../../shared/map";
 import { PAPER_LOOKS } from "../../shared/papers";
 import type { BookItem } from "../../shared/items";
@@ -103,7 +104,7 @@ function people(view: View, gm: boolean): Found[] {
     .map((t): Found => {
       const m = t.monster ? monsterOf(t.monster) : null;
       const life = t.hp !== undefined && t.maxHp ? `${t.hp} de ${t.maxHp} PV` : "";
-      const about = [m && `CA ${m.ac}`, life, t.hidden ? "escondido dos jogadores" : ""].filter(Boolean).join(", ");
+      const about = [acOf(t) !== undefined && `CA ${acOf(t)}`, life, t.hidden ? "escondido dos jogadores" : ""].filter(Boolean).join(", ");
       return { id: `peca:${t.id}`, name: t.name, words: `peca mapa ${m?.name ?? ""}`, kind: "no mapa", ...(life ? { value: life } : {}), ...(about ? { text: `${about}.` } : {}), art: t.doll ? { of: t.doll } : { look: t.look }, act: { do: "peca", tokenId: t.id }, verb: `Ir até ${t.name}`, ...(gm && t.monster ? { page: { of: "monstro", id: t.monster } } : {}) };
     });
   if (!gm) return pieces;

@@ -15,7 +15,7 @@ import type { Draft } from "./papers";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
-import type { ConditionId, MonsterId, Size } from "./srd";
+import type { ConditionId, MonsterAttack, MonsterId, Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
 import { zoneEnd, zoneLeft, type Spot, type Zone, type ZoneEnd } from "./zones";
 
@@ -47,6 +47,9 @@ export type TokenView = {
   monster?: MonsterId;
   hp?: number;
   maxHp?: number;
+  /** O que o mestre mudou nesta criatura: só ele recebe. */
+  ac?: number;
+  attacks?: MonsterAttack[];
 };
 export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
 export type SheetView = { id: string; ownerId: string; owner: string; death?: Death; /** Tem Inspiração guardada. */ inspired?: true } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
@@ -169,6 +172,8 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
       if (t.monster) view.monster = t.monster;
       if (t.hp !== undefined) view.hp = t.hp;
       if (t.maxHp !== undefined) view.maxHp = t.maxHp;
+      if (t.ac !== undefined) view.ac = t.ac;
+      if (t.attacks) view.attacks = t.attacks;
     }
     tokens.push(view);
   }

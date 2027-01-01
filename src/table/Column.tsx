@@ -1,6 +1,7 @@
 /** O caderno à direita: espiral, divisórias coloridas, capa azul de jogador ou vermelha de mestre. */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dices, Eye, EyeOff, NotebookPen, Swords, Trash2, X } from "lucide-react";
+import { acOf } from "../../shared/foes";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
@@ -11,7 +12,8 @@ import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { ActiveConditions, Conditions, Effects } from "./Conditions";
 import { deathText } from "./Death";
-import { monsterRows } from "./hand";
+import { rowsOf } from "./hand";
+import { Tune } from "./Tune";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { ItemPicker } from "./Pack";
@@ -460,10 +462,11 @@ function Overview() {
 }
 
 function Piece({ t }: { t: TokenView }) {
-  const { run, setDoor, read } = useTable();
+  const { view, run, setDoor, read } = useTable();
   const name = useDraft(t.name, (v) => (v.trim() ? run({ t: "peca.editar", tokenId: t.id, name: v }) : Promise.resolve(true)));
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
+  const rows = rowsOf(view, t);
   return (
     <div className="px-4 pt-4 pb-8">
       <div className="flex items-end gap-3.5">
@@ -472,10 +475,16 @@ function Piece({ t }: { t: TokenView }) {
         </span>
         <div className="min-w-0 flex-1">
           <input className="w-full border-b-[1.6px] border-dashed border-pen-soft bg-transparent font-title text-[2rem] leading-tight text-pen" aria-label="Nome da peça" maxLength={40} {...name} />
-          {m && (
+          {m ? (
             <p className="mt-1">
-              {disguised && `${m.name} disfarçado. `}CA <strong>{m.ac}</strong> · anda {m.speed} · ND {m.cr}
+              {disguised && `${m.name} disfarçado. `}CA <strong>{acOf(t)}</strong> · anda {m.speed} · ND {m.cr}
             </p>
+          ) : (
+            acOf(t) !== undefined && (
+              <p className="mt-1">
+                CA <strong>{acOf(t)}</strong>
+              </p>
+            )
           )}
         </div>
       </div>
@@ -496,16 +505,19 @@ function Piece({ t }: { t: TokenView }) {
         </div>
       )}
       {t.hp !== undefined && t.maxHp && <HpBlock hp={t.hp} maxHp={t.maxHp} onDelta={(delta) => void run({ t: "pv", tokenIds: [t.id], delta })} />}
-      {m && (
+      {(m || rows.length > 0) && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
-          <Attacks tokenId={t.id} rows={monsterRows(t.monster!, t.id)} />
-          {m.note && <p className="mt-2">{m.note}</p>}
-          <button type="button" className="link mt-2" onClick={() => read({ of: "monstro", id: t.monster! })}>
-            Ler a ficha completa
-          </button>
+          {rows.length > 0 ? <Attacks tokenId={t.id} rows={rows} /> : <p className="text-graphite">Não ataca.</p>}
+          {m?.note && <p className="mt-2">{m.note}</p>}
+          {m && (
+            <button type="button" className="link mt-2" onClick={() => read({ of: "monstro", id: t.monster! })}>
+              Ler a ficha completa
+            </button>
+          )}
         </>
       )}
+      {(m || t.kind === "npc") && <Tune key={t.id} t={t} />}
       {t.kind !== "objeto" && (
         <div className="mt-6">
           <Conditions tokens={[t]} />

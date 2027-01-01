@@ -38,7 +38,8 @@ beforeEach(() => {
 const map = () => base.maps[base.activeMapId!]!;
 const sheetOf = (who: string) => Object.values(base.sheets).find((s) => s.ownerId === who)!;
 const pcOf = (who: string) => Object.values(base.tokens).find((t) => t.charId === sheetOf(who).id)!;
-const foe = (name: string) => Object.values(base.tokens).find((t) => t.name === name)!;
+/** O primeiro com esse nome, seja um só ou o número 1 do bando. */
+const foe = (name: string) => Object.values(base.tokens).find((t) => t.name === name || t.name === `${name} 1`)!;
 
 describe("segredos do mestre", () => {
   /** Mexe só no que está coberto ou escondido. */
@@ -51,6 +52,8 @@ describe("segredos do mestre", () => {
       { t: "peca.por", mapId: m.id, x: 24, y: 14, what: { kind: "monstro", monster: "dragao" } },
       { t: "peca.mover", tokenId: foe("Ogro").id, x: 24, y: 12 },
       { t: "peca.editar", tokenId: foe("Goblin").id, name: "Chefe", conditions: ["invisivel"] },
+      { t: "peca.ajustar", tokenId: foe("Goblin").id, maxHp: 30, ac: 18, attacks: [{ name: "Martelada", hit: 7, dmg: "2d8+4", type: "concussão", strike: "impacto" }] },
+      { t: "peca.por", mapId: m.id, x: covered[0]! % m.w, y: Math.floor(covered[0]! / m.w), what: { kind: "npc", npc: "guarda" }, hidden: true },
       { t: "pv", tokenIds: [foe("Orc").id], delta: -5 },
       { t: "concentrar", tokenId: foe("Orc").id, spell: "Escuridão" },
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
@@ -119,7 +122,7 @@ describe("segredos do mestre", () => {
   it("rolagem de monstro escondido não chega ao jogador nem sem nome", () => {
     const { log } = run(base, GM, { t: "rolar", formula: "1d20+4", label: "Cimitarra", tokenId: foe("Goblin").id });
     expect(logFor(log[0]!, false)).toBeNull();
-    expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin", text: "Cimitarra", secret: true });
+    expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin 1", text: "Cimitarra", secret: true });
   });
 
   it("mexer no baú falso e no baú de verdade manda exatamente o mesmo ao jogador", () => {
@@ -213,7 +216,7 @@ describe("ataques", () => {
     const seen = logFor(log[0]!, false)!;
     expect(seen).toMatchObject({ text: "Ataque com Bordão", fx: { by: elder().id } });
     expect(JSON.stringify(seen)).not.toContain(foe("Goblin").id);
-    expect(logFor(log[0]!, true)).toMatchObject({ text: "Ataque com Bordão em Goblin", fx: { at: foe("Goblin").id }, secret: true });
+    expect(logFor(log[0]!, true)).toMatchObject({ text: "Ataque com Bordão em Goblin 1", fx: { at: foe("Goblin").id }, secret: true });
   });
   it("dano aplicado guarda de qual rolagem veio, e só o mestre sabe", () => {
     const { log } = run(base, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -3, of: "rolagem1" });
@@ -552,7 +555,7 @@ describe("permissões", () => {
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },
       { t: "folha.salvar", draft: { title: "x", text: "y", look: "carta" } }, { t: "folha.mostrar", paperId: "x", on: true }, { t: "folha.apagar", paperId: "x" },
-      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
+      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.ajustar", tokenId: t, ac: 12 }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
       { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "efeito", name: "Escudo", kind: "escudo", form: "aura" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },

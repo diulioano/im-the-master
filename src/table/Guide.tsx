@@ -148,7 +148,7 @@ const STEPS: Record<Side, Step[]> = {
       art: look("ogro"),
       text: (
         <>
-          Em <On>Peças</On>, escolha o monstro e clique no mapa. Ele nasce escondido. Quando você revela o lugar, o site pergunta se já é hora de mostrar.
+          Em <On>Peças</On>, escolha o monstro e clique no mapa. Ele nasce escondido. Para um bando, diga quantos por clique. Quando você revela o lugar, o site pergunta se já é hora de mostrar.
         </>
       ),
     },
@@ -220,7 +220,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("mover"),
       text: (
         <>
-          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. Peça tirada, combate encerrado e relógio apagado também voltam. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+          Pintura, peça posta, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. Peça tirada, combate encerrado e relógio apagado também voltam. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
         </>
       ),
     },

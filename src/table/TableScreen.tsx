@@ -195,7 +195,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /** Linhas de vida da última mensagem: a resposta de um comando chega junto com o que ele escreveu no diário. */
   const lastHp = useRef<LogView[]>([]);
   const run = useCallback(
-    async (cmd: Command) => {
+    /** `back`: é o próprio desfazer, que não entra na lista do que se desfaz. */
+    async (cmd: Command, back = false) => {
       const hp = cmd.t === "pv" || cmd.t === "ficha.pv" || cmd.t === "descanso";
       // No celular o caderno tapa o mapa, e é lá que o dado cai e a porta abre.
       if (over && (cmd.t === "rolar" || cmd.t === "efeito" || cmd.t === "morte.rolar" || cmd.t === "teste.rolar" || cmd.t === "vida.rolar" || cmd.t === "porta")) setColumn(false);
@@ -207,6 +208,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       setToast(null);
       const out = REMOVALS.has(cmd.t) ? lastGone() : undefined;
       if (error) say(error);
+      else if (back) return true;
       else if (out && out.id !== before) {
         setGone(out);
         setUndo((u) => [...u.slice(-29), [{ t: "devolver", id: out.id }]]);
@@ -549,7 +551,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const verb: Verb = library ? "pecas" : verbOf(tool);
   const setPlacing = (p: Placing | null) => {
     setPlacingState(p);
-    setTool(p ? { kind: "peca", size: p.what.kind === "monstro" ? monsterOf(p.what.monster).size : 1 } : TOOL_OF.mover);
+    setTool(p ? { kind: "peca", size: p.what.kind === "monstro" ? monsterOf(p.what.monster).size : 1, ...(p.count ? { count: p.count } : {}) } : TOOL_OF.mover);
   };
   const setVerb = (v: Verb) => {
     setLasso([]);
@@ -616,7 +618,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     // Recobriu a sala: a pergunta sobre quem estava escondido nela não vale mais.
     setOffer([]);
     void (async () => {
-      for (const cmd of last) if (!(await run(cmd))) break;
+      for (const cmd of last) if (!(await run(cmd, true))) break;
     })();
   };
 
@@ -676,7 +678,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     pick: pickUp,
     place: (x, y) => {
       if (!placing || !view.map) return;
-      void run({ t: "peca.por", mapId: view.map.id, x, y, what: placing.what });
+      const before = new Set(view.tokens.map((t) => t.id));
+      void run({ t: "peca.por", mapId: view.map.id, x, y, what: placing.what, ...(placing.count ? { count: placing.count } : {}) }).then((ok) => {
+        const fresh = ok ? (client.snapshot().view?.tokens ?? []).flatMap((t) => (before.has(t.id) ? [] : [t.id])) : [];
+        if (fresh.length) setUndo((u) => [...u.slice(-29), [{ t: "peca.tirar", tokenIds: fresh }]]);
+      });
       if (placing.what.kind === "personagem") setPlacing(null);
     },
     room: (id) => {
