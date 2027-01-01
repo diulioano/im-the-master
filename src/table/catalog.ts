@@ -27,7 +27,7 @@ export type Act =
   | { do: "ferramenta"; verb: Verb }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
-export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar";
+export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir";
 export type Art = { look: string } | { of: CharacterSummary } | { icon: string };
 export type Found = {
   id: string;
@@ -154,7 +154,12 @@ export function catalogOf(view: View, o: { gm: boolean; picked: readonly TokenVi
     ...people(view, o.gm),
     ...(o.gm ? backstage(view, o.picked, o.ready) : []),
     ...rules(o.gm, o.picked),
-    ...(view.map ? [deed("apontar", "Mostrar um lugar", "revelar", "Apontar", "Todos veem uma marca no mapa, no ponto que você escolher.", "olha aqui sinal ping")] : []),
+    ...(view.map
+      ? [
+          deed("apontar", "Mostrar um lugar", "revelar", "Apontar", "Todos veem uma marca no mapa, no ponto que você escolher.", "olha aqui sinal ping"),
+          deed("medir", "Régua", "mapa", "Medir", "Arraste de um ponto ao outro: os metros em linha reta e, com uma criatura na ponta, quanto ela andaria.", "medir distancia metros alcance"),
+        ]
+      : []),
     deed("diario", "Diário", "livro", "Abrir", "Tudo o que foi dito e rolado.", "log historico conversa chat"),
     ...(player ? [deed("bilhete", "Bilhete para o mestre", "livro", "Escrever", "Só o mestre lê.", "mensagem segredo falar")] : []),
     ...(view.map ? [deed("camera", o.flat ? "Ver em pé" : "Ver de cima", "mapa", "Mudar", "Troca o jeito de ver o mapa.", "camera topo isometrico"), deed("enquadrar", "Mapa inteiro", "mapa", "Enquadrar", "A câmera se afasta até caber tudo.", "camera zoom")] : []),

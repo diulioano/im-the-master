@@ -127,6 +127,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [door, setDoorId] = useState<string | null>(null);
   const [far, setFar] = useState<(Signal & { id: number }) | null>(null);
   const [pointing, setPointing] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
   const [letterTo, setLetterTo] = useState("");
   const [asking, setAsking] = useState<{ preset: string[] | null; first?: TrialWhat } | null>(null);
   const [recapping, setRecapping] = useState(false);
@@ -740,6 +741,11 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   useEffect(() => board.current?.setTool(tool), [tool]);
   useEffect(() => board.current?.setAim(aim), [aim]);
   useEffect(() => board.current?.setPointing(pointing), [pointing]);
+  // Apontar um lugar ou mirar um golpe larga a régua: o clique só pode querer dizer uma coisa.
+  useEffect(() => {
+    if (pointing || aiming) setMeasuring(false);
+  }, [pointing, aiming]);
+  useEffect(() => board.current?.setMeasuring(measuring), [measuring]);
   useEffect(() => board.current?.setCalm(calm), [calm]);
   useEffect(() => board.current?.setMarks(lasso), [lasso]);
   useEffect(() => board.current?.setSelection(ids), [ids]);
@@ -798,6 +804,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (e.key === "Escape") {
       if (typing) return at!.blur();
       if (pointing) return setPointing(false);
+      if (measuring) return setMeasuring(false);
       if (aiming) return cancelAim();
       if (placing) return setPlacing(null);
       if (zone) return setZoneId(null);
@@ -811,7 +818,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const k = e.key.toLowerCase();
     if (k === "v" && master && !e.repeat) return setPeek(true);
     if (e.repeat && k !== "+" && k !== "-") return;
-    if (k === "q") board.current?.rotate(-1);
+    if (k === "x") board.current?.measureHere(true);
+    else if (k === "q") board.current?.rotate(-1);
     else if (k === "e") board.current?.rotate(1);
     else if (k === "f") board.current?.whole();
     else if (k === "g" && seek) board.current?.focus(seek.id);
@@ -837,8 +845,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   release.current = () => setPeek(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => keys.current(e);
-    const up = (e: KeyboardEvent) => (arrows.lift(e.key), e.key.toLowerCase() === "v" && release.current());
-    const blur = () => (arrows.clear(), release.current());
+    const up = (e: KeyboardEvent) => {
+      arrows.lift(e.key);
+      if (e.key.toLowerCase() === "v") release.current();
+      if (e.key.toLowerCase() === "x") board.current?.measureHere(false);
+    };
+    const blur = () => (arrows.clear(), release.current(), board.current?.measureHere(false));
     const press = (e: PointerEvent) => void (inBook.current = (e.target as HTMLElement | null)?.closest?.("aside") != null);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -944,6 +956,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     guia: help,
     camera: () => setFlat(!flat),
     enquadrar: () => board.current?.whole(),
+    medir: () => setMeasuring(true),
   };
   const act = (a: Act) => {
     // O que acontece no mapa precisa do mapa à vista.
@@ -1029,6 +1042,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                   {byFinger() ? "Toque" : "Clique"} no lugar que você quer mostrar.
                 </p>
               )}
+              {measuring && (
+                <p role="status" className="pointer-events-auto bg-marker px-3 py-1 font-hand font-semibold text-pen">
+                  Arraste de um ponto ao outro.{" "}
+                  <button type="button" className="underline underline-offset-2" onClick={() => setMeasuring(false)}>
+                    Pronto
+                  </button>
+                </p>
+              )}
               {quick && placing && (
                 <p role="status" className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   {byFinger() ? "Toque" : "Clique"} onde pôr {placing.name}
@@ -1103,7 +1124,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
             </div>
             {/* Deitado falta altura: a câmera desce para o lado da tampa dos dados. */}
             <div className={`absolute right-0 ${low ? "-bottom-[64px]" : slim && lift ? "bottom-[calc(var(--hand)-1px)]" : "bottom-1"}`}>
-              <Camera board={() => board.current} flat={flat} setFlat={setFlat} slim={slim} seek={seek} />
+              <Camera board={() => board.current} flat={flat} setFlat={setFlat} measuring={measuring} setMeasuring={(on) => (setPointing(false), cancelAim(), setMeasuring(on))} slim={slim} seek={seek} />
             </div>
             <DiceFall low={low} />
             <div ref={handBox} className={`pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center ${slim ? "bottom-[-9px]" : "bottom-[-11px] px-12"} ${low ? (gm && !noMap ? "pr-[52px] pl-[98px]" : "px-[52px]") : ""}`}>

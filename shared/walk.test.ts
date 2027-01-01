@@ -3,7 +3,7 @@ import { closedDoors } from "./aim";
 import { emptyRoom } from "./room";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
 import { MONSTERS } from "./srd";
-import { metersTo, onFoot, pathsFrom, routeTo, stopsWithin, type Ground, type Walker } from "./walk";
+import { metersNear, metersTo, onFoot, pathsFrom, routeTo, stopsWithin, type Ground, type Walker } from "./walk";
 
 /** `#` parede, `-` mureta, `.` vazio, `?` névoa, `2` degrau, `~` água, `l` lava; o resto é piso. */
 const ground = (rows: string[]): Ground => {
@@ -116,6 +116,28 @@ describe("gente no caminho", () => {
   it("entre caminhos iguais, o que não passa por cima de ninguém", () => {
     const wide = ground(["     ", "     "]);
     expect(routeTo(from(wide, piece("a", 0, 0), piece("b", 2, 0)), 4)).not.toContain(2);
+  });
+});
+
+describe("quanto falta para chegar", () => {
+  const cell = (x: number, y: number) => ({ x, y, size: 1 });
+  it("conta a volta na parede, não a linha reta", () => {
+    const m = ground(["     ", " ### ", "     "]);
+    expect(metersNear(from(m, piece("a", 2, 0)), cell(2, 2), false)).toBe(9);
+  });
+  it("até uma criatura, basta encostar; colado, já chegou", () => {
+    const m = ground(["        "]);
+    const orc = foe("o", 6, 0);
+    expect(metersNear(from(m, piece("a", 0, 0), orc), orc, true)).toBe(7.5);
+    expect(metersNear(from(m, piece("a", 5, 0), orc), orc, true)).toBe(0);
+  });
+  it("criatura grande chega quando qualquer parte dela chega", () => {
+    const m = ground(Array(3).fill("        "));
+    expect(metersNear(from(m, foe("ogro", 0, 0, { size: 2 })), cell(6, 0), false)).toBe(7.5);
+  });
+  it("sem caminho, não inventa número", () => {
+    const m = ground(["  #  "]);
+    expect(metersNear(from(m, piece("a", 0, 0)), cell(4, 0), false)).toBeNull();
   });
 });
 

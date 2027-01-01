@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, UserPlus } from "lucide-react";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
@@ -400,14 +400,17 @@ export function TableActions({ onFind, peek, setPeek, pointing, setPointing, sli
 }
 
 /** A câmera numa tira só, no canto do mapa. */
-export function Camera({ board, flat, setFlat, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
+export function Camera({ board, flat, setFlat, measuring, setMeasuring, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; measuring: boolean; setMeasuring: (on: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
   const item = (label: string, title: string, icon: ReactNode, onClick: () => void) => (
     <button key={label} type="button" className="strip-btn" aria-label={label} title={title} onClick={onClick}>
       {icon}
     </button>
   );
   return (
-    <div className="strip pointer-events-auto flex shrink-0 flex-col overflow-hidden" role="toolbar" aria-label="Câmera" aria-orientation="vertical">
+    <div className="strip pointer-events-auto flex shrink-0 flex-col overflow-hidden" role="toolbar" aria-label="Câmera e régua" aria-orientation="vertical">
+      <button type="button" className="strip-btn" aria-label="Medir" aria-pressed={measuring} title="Medir de um ponto a outro. Segure X para medir de onde o ponteiro está." onClick={() => setMeasuring(!measuring)}>
+        <Ruler size={19} strokeWidth={2.3} />
+      </button>
       {item(flat ? "Ver em pé" : "Ver de cima", `${flat ? "Ver em pé" : "Ver de cima"} (C)`, flat ? <Box size={19} strokeWidth={2.3} /> : <Grid3x3 size={19} strokeWidth={2.3} />, () => setFlat(!flat))}
       {!slim && item("Girar para a esquerda", "Girar (Q)", <RotateCcw size={18} strokeWidth={2.5} />, () => board()?.rotate(-1))}
       {item("Girar para a direita", "Girar (E)", <RotateCw size={18} strokeWidth={2.5} />, () => board()?.rotate(1))}

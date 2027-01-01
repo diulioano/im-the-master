@@ -40,7 +40,7 @@ const STEPS: Record<Side, Step[]> = {
     {
       title: "Ande pelo mapa",
       art: icon("bota"),
-      text: "Clique na sua peça e o mapa marca até onde ela chega. Clique num lugar e ela vai, contornando as paredes e contando os metros. No celular, o primeiro toque mostra o caminho e o segundo confirma. Arrastar também vale.",
+      text: "Clique na sua peça e o mapa marca até onde ela chega. Clique num lugar e ela vai, contornando as paredes e contando os metros. No celular, o primeiro toque mostra o caminho e o segundo confirma. Arrastar também vale. A régua, na tira da câmera, mede sem mover ninguém.",
     },
     {
       title: "Role pela ficha",
@@ -230,6 +230,7 @@ const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },
   { keys: "F + −", does: "Enquadrar, aproximar, afastar" },
+  { keys: "X segurado", does: "Medir até o ponteiro" },
   { keys: "D", does: "Escrever uma rolagem" },
   { keys: "J", does: "Abrir o diário" },
   { keys: "O", does: "Mostrar um lugar para todos" },

@@ -10,7 +10,7 @@ import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlow
 import { isProp, type Fx } from "../../shared/room";
 import type { Area, Size } from "../../shared/srd";
 import type { LogView, MapView, Signal, TokenView, ZoneView } from "../../shared/view";
-import { metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
+import { metersNear, metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
 import { shifted, zoneCells } from "../../shared/zones";
 import { C } from "../ink/colors";
 import { hash, ink, makeCanvas, pencil, poly, trace } from "../ink/ink";
@@ -88,7 +88,9 @@ type Drag =
   /** A área vai pela etiqueta. `x` e `y`: o ponto da folha em que ela foi pega. */
   | { kind: "zone"; id: string; sx: number; sy: number; x: number; y: number; dx: number; dy: number; moved: boolean }
   /** Cone e linha: aperta de onde saem e arrasta para onde vão. */
-  | { kind: "cast"; from: Body; to: Point | null };
+  | { kind: "cast"; from: Body; to: Point | null }
+  /** A outra ponta da régua. */
+  | { kind: "ruler" };
 
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Cantos do lado voltado para cada direção, da esquerda para a direita de quem olha de fora. */
@@ -130,6 +132,8 @@ type Hop = { x: number; y: number; at: number; ms: number; via?: (readonly [numb
 type Reach = { paths: Paths; left: number; stops: Map<number, number>; edges: Edge[] };
 /** As áreas onde estão agora, e quais delas cobrem cada quadrado. */
 type Zoned = { key: string; map: MapView; list: { z: ZoneView; cells: Set<number> }[]; at: Map<number, number[]> };
+/** Uma ponta da régua: um quadrado ou uma criatura, que a régua acompanha. */
+type End = { cell: number; id?: string };
 /** A área que ainda está na ponta do lápis. */
 const DRAFT = "rascunho";
 type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolean }[]; rings: Map<string, "pode" | "longe" | "alvo">; target: TokenView | null; point: Point | null };
@@ -186,7 +190,7 @@ export class Board {
   private stroll: Stroll | null = null;
   /** De quem é o caminho marcado: largar a peça e pegar de novo não apaga o plano. */
   private strolled = "";
-  private walks: { key: string; map: MapView; tokens: TokenView[]; paths: Paths } | null = null;
+  private walks: { map: MapView; tokens: TokenView[]; paths: Map<string, Paths> } | null = null;
   private reached: Reach | null = null;
   /** Caminho deixado à vista: no toque, o primeiro mostra e o segundo confirma. */
   private goal = -1;
@@ -211,9 +215,15 @@ export class Board {
   /** Etiquetas das áreas neste quadro: é por elas que se pega. */
   private zoneTags: { id: string; rect: Rect; held: boolean }[] = [];
   private zonePoint: Point | null = null;
+  /** `loose`: a segunda ponta ainda segue o ponteiro. */
+  private ruler: { from: End; to: End; loose: boolean } | null = null;
+  /** O arrasto mede, em vez de mover a vista. */
+  private measuring = false;
 
   private marks = new Set<number>();
   private hover = -1;
+  /** Onde o ponteiro estava por último, na tela. */
+  private last: [number, number] = [-1, -1];
   private hoverToken: string | null = null;
   private drag: Drag | null = null;
   private space = false;
@@ -354,6 +364,20 @@ export class Board {
     this.pointing = on;
     this.dress();
   }
+  /** A régua na mão: arrastar mede. Largar apaga o que estava riscado. */
+  setMeasuring(on: boolean): void {
+    this.measuring = on;
+    this.ruler = null;
+    this.dress();
+    this.redraw();
+  }
+  /** Com a tecla apertada, mede de onde o ponteiro estava até onde ele for. Soltou, some. */
+  measureHere(on: boolean): void {
+    const end = on && !this.drag ? this.endAt(...this.last) : null;
+    if (end) this.ruler = { from: end, to: end, loose: true };
+    else if (!on && !this.measuring) this.ruler = null;
+    this.redraw();
+  }
   /** Leva a vista até um quadrado, sem mexer no zoom. */
   lookAt(x: number, y: number): void {
     const { map } = this;
@@ -444,7 +468,7 @@ export class Board {
   /** O mapa como esta pessoa o vê, com as portas fechadas no caminho. */
   private field = (map: MapView) => ({ w: map.w, h: map.h, terrain: map.terrain, height: map.height, doors: this.doors });
   private dress(): void {
-    this.canvas.style.cursor = this.pointing || this.aim?.live || this.tool.kind !== "mover" ? "crosshair" : "grab";
+    this.canvas.style.cursor = this.pointing || this.measuring || this.aim?.live || this.tool.kind !== "mover" ? "crosshair" : "grab";
   }
 
   setAim(aim: Aim | null): void {
@@ -551,7 +575,7 @@ export class Board {
       this.pops.clear();
       this.pending.clear();
       this.flying.clear();
-      [this.steps, this.goal] = [null, -1];
+      [this.steps, this.goal, this.ruler] = [null, -1, null];
       if (animate && !this.calm) this.drawIn([...map.terrain].flatMap((t, i) => (t === FOG || t === "." ? [] : [i])), map, now, 900);
     } else if (map && prev && animate && !this.calm) {
       const fresh: number[] = [];
@@ -857,6 +881,15 @@ export class Board {
       };
       if (e.button !== 0 || this.space) return pan();
       if (this.pointing) return pan({ point: true });
+      if (this.measuring) {
+        const end = this.endAt(sx, sy);
+        if (!end) return pan();
+        // O primeiro toque marcou uma ponta: este marca a outra.
+        this.ruler = this.ruler?.loose ? { ...this.ruler, to: end, loose: false } : { from: end, to: end, loose: false };
+        this.drag = { kind: "ruler" };
+        this.redraw();
+        return;
+      }
       if (this.aim?.live) return pan({ aim: true });
       const zone = this.tool.kind === "mover" || this.tool.kind === "area" ? this.zoneAt(sx, sy, touch) : null;
       if (zone && this.map) {
@@ -918,6 +951,7 @@ export class Board {
     c.addEventListener("pointermove", (e) => {
       const [sx, sy] = at(e);
       const d = this.drag;
+      this.last = [sx, sy];
       if (fingers.has(e.pointerId)) {
         fingers.set(e.pointerId, [sx, sy]);
         if (pinch && fingers.size === 2) {
@@ -954,6 +988,8 @@ export class Board {
         [d.dx, d.dy] = [Math.round(x - d.x), Math.round(y - d.y)];
       } else if (d?.kind === "cast" && this.map && this.tool.kind === "area") {
         d.to = this.areaPoint(sx, sy, this.tool.area);
+      } else if (d?.kind === "ruler" && this.ruler) {
+        this.ruler.to = this.endAt(sx, sy) ?? this.ruler.to;
       } else if (d?.kind === "stroke" && this.map) {
         const cell = this.cellAt(sx, sy, d.heights);
         if (cell >= 0) {
@@ -967,6 +1003,10 @@ export class Board {
       } else {
         const cell = this.cellAt(sx, sy);
         const live = this.aim?.live === true;
+        if (this.ruler?.loose) {
+          this.ruler.to = this.endAt(sx, sy) ?? this.ruler.to;
+          this.redraw();
+        }
         const zone = !live && !this.pointing && (this.tool.kind === "mover" || this.tool.kind === "area") ? this.zoneAt(sx, sy) : null;
         const token = this.tool.kind === "mover" && !zone ? (this.tokenAt(sx, sy, live)?.id ?? null) : null;
         const point = live ? this.areaPoint(sx, sy) : this.tool.kind === "area" && !zone && cell >= 0 ? this.areaPoint(sx, sy, this.tool.area) : null;
@@ -1000,6 +1040,8 @@ export class Board {
         if (e.button !== 0 || !this.walkTo(this.cellAt(...at(e)), d.pointer)) this.on.select([]);
       }
       if (d?.kind === "stroke") this.on.stroke([...d.cells]);
+      // Soltou onde apertou: foi um clique, e a outra ponta vem no próximo.
+      if (d?.kind === "ruler" && this.ruler && this.ruler.from.cell === this.ruler.to.cell) this.ruler.loose = true;
       if (d?.kind === "zone") {
         const z = this.zones.find((q) => q.id === d.id);
         if (!d.moved) this.on.zone(d.id);
@@ -1050,8 +1092,10 @@ export class Board {
   /** Os caminhos de uma peça, guardados até o mapa ou alguma peça mudar. */
   private pathsOf(map: MapView, t: TokenView, at: { x: number; y: number } = t): Paths {
     const key = `${t.id}|${at.x}|${at.y}`;
-    if (this.walks?.key !== key || this.walks.map !== map || this.walks.tokens !== this.tokens) this.walks = { key, map, tokens: this.tokens, paths: pathsFrom({ ...this.field(map), revealed: map.revealed }, { ...t, x: at.x, y: at.y }, this.tokens) };
-    return this.walks.paths;
+    if (this.walks?.map !== map || this.walks.tokens !== this.tokens || this.walks.paths.size > 30) this.walks = { map, tokens: this.tokens, paths: new Map() };
+    const known = this.walks.paths.get(key) ?? pathsFrom({ ...this.field(map), revealed: map.revealed }, { ...t, x: at.x, y: at.y }, this.tokens);
+    this.walks.paths.set(key, known);
+    return known;
   }
   /** Por onde a peça que está na mão iria a pé. `null` = parede no caminho, ou é mobília. */
   private routeBy(map: MapView, t: TokenView, cell: number): number[] | null {
@@ -1157,6 +1201,11 @@ export class Board {
     const map = this.map;
     if (!map || !heights) return -1;
     return pick(this.basis(), map, (c) => (map.terrain[c] === "." || map.terrain[c] === FOG ? 0 : Number(heights[c])), sx, sy, 6);
+  }
+  private endAt(sx: number, sy: number): End | null {
+    const id = this.tokenAt(sx, sy, false)?.id;
+    const cell = this.cellAt(sx, sy);
+    return cell < 0 ? null : { cell, ...(id ? { id } : {}) };
   }
   private tokenAt(sx: number, sy: number, props = this.gm): TokenView | null {
     for (let i = this.rects.length - 1; i >= 0; i--) {
@@ -1332,6 +1381,7 @@ export class Board {
         paintFloat(ctx, f, now, x, y, scale, this.calm);
       }
       if (this.tool.kind === "nevoa" || this.tool.kind === "luz" || this.tool.kind === "laco") this.paintRoomNames(b, map);
+      this.paintRuler(b, map);
       this.paintSignals(b, now);
     }
     this.on.frame();
@@ -2489,6 +2539,64 @@ export class Board {
     const speed = turn?.speed ?? this.speeds[t.id];
     const all = meters + (turn ? turn.walked + (this.flying.get(t.id) ?? []).reduce((sum, f) => sum + f.meters, 0) : 0);
     return { text: [formatMeters(all) + (speed ? ` de ${formatMeters(speed)}` : "")], far: speed !== undefined && all > speed };
+  }
+
+  /* ---------- régua ---------- */
+
+  /**
+   * Um risco entre dois pontos, com um tracinho por quadrado. Com criatura numa das pontas, diz
+   * também quanto ela andaria: a linha reta atravessa parede, e as pernas não.
+   */
+  private paintRuler(b: Basis, map: MapView): void {
+    const { ctx, ruler } = this;
+    if (!ruler) return;
+    const end = ({ cell, id }: End) => {
+      const t = id ? this.tokens.find((q) => q.id === id) : undefined;
+      const body: Body = t ? { x: t.x, y: t.y, size: t.size } : { x: cell % map.w, y: Math.floor(cell / map.w), size: 1 };
+      const mid = body.size / 2;
+      return { t, body, x: body.x + mid, y: body.y + mid, z: this.groundAt(map, clamp(Math.floor(body.y + mid), 0, map.h - 1) * map.w + clamp(Math.floor(body.x + mid), 0, map.w - 1)) };
+    };
+    const [p, q] = [end(ruler.from), end(ruler.to)];
+    for (const { body, z } of [p, q]) for (let i = 0; i < body.size ** 2; i++) this.paintMark(b, body.x + (i % body.size), body.y + Math.floor(i / body.size), z, "rgb(255 225 74 / 0.62)");
+    const long = Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y));
+    const [ax, ay] = project(b, p.x, p.y, p.z);
+    const [zx, zy] = project(b, q.x, q.y, q.z);
+    const len = Math.hypot(zx - ax, zy - ay);
+    const meters = metersApart(p.body, q.body);
+    if (len > 1) {
+      const [nx, ny] = [-(zy - ay) / len, (zx - ax) / len];
+      const tick = clamp(b.size * 0.15, 4, 9);
+      ctx.lineCap = "round";
+      for (const [color, wide] of [[C.paper, 3.6], [C.red, 0]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.6 + wide;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(zx, zy);
+        for (let k = p.body.size / 2; k <= long - q.body.size / 2 + 1e-6; k++) {
+          const [x, y] = [ax + ((zx - ax) * k) / long, ay + ((zy - ay) * k) / long];
+          ctx.moveTo(x - nx * tick, y - ny * tick);
+          ctx.lineTo(x + nx * tick, y + ny * tick);
+        }
+        ctx.stroke();
+      }
+    }
+    const text = [ruler.loose && this.measuring && !meters ? `${byFinger() ? "toque" : "clique"} na outra ponta` : formatMeters(meters)];
+    const walker = p.t ?? q.t;
+    if (walker && meters) text.push(...this.onFoot(map, walker, walker === p.t ? q : p, meters));
+    if (meters && wallBetween(this.field(map), p.body, q.body)) text.push("parede no caminho");
+    // Do lado de lá da ponta, para o número não tampar o que se mede.
+    this.note(text, zx + (len ? ((zx - ax) / len) * b.size * 0.5 : 0), zy < ay ? zy - text.length * 19 - 18 - b.size * 0.3 : zy + b.size * 0.45, C.pen);
+  }
+  /** "Ogro chega em 2 vezes, 15 m a pé." Só diz em quantas vezes quando esta tela sabe o deslocamento. */
+  private onFoot(map: MapView, who: TokenView, goal: { t: TokenView | undefined; body: Body }, straight: number): string[] {
+    if (who.down) return [];
+    const walk = metersNear(this.pathsOf(map, who), goal.body, goal.t !== undefined);
+    if (walk === null) return [`${who.name} não chega a pé`];
+    const steps = walk + (goal.t ? METERS_PER_TILE : 0) === straight ? "" : `, ${formatMeters(walk)} a pé`;
+    const speed = this.gm || who.mine ? this.speeds[who.id] : undefined;
+    if (!speed) return steps ? [who.name + steps] : [];
+    return [`${who.name} ${walk <= speed ? "chega numa vez" : walk <= speed * 2 ? "só chega com Disparada" : `chega em ${Math.ceil(walk / speed)} vezes`}${steps}`];
   }
 
   /** O caminho tracejado até o xis, como em mapa do tesouro. */

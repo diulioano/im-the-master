@@ -88,6 +88,7 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | C | Alterna entre visto de cima e em pé |
 | Q, E | Gira o mapa |
 | F, +, − | Enquadra, aproxima, afasta |
+| X segurado | Régua: mede de onde o ponteiro estava até onde ele for |
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
 | ? | Abre o folheto de como usar a mesa |
@@ -107,6 +108,8 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 ## Andar e jogar a vez
 
 Clique na sua peça e o mapa marca até onde ela chega. O caminho contorna parede, porta fechada e lava, conta os metros, e o clique anda. Na vez da peça não é preciso nem selecionar. No toque, o primeiro mostra o caminho e o segundo confirma. As setas do teclado e o arrastar continuam valendo.
+
+Para medir antes de decidir, segure X e mova o ponteiro, ou toque na régua, na tira da câmera, e arraste de um ponto ao outro. Ela dá os metros em linha reta e, com uma criatura numa das pontas, diz se ela chega a pé e em quantas vezes. Só você vê.
 
 Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Magias" para quem conjura, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
 

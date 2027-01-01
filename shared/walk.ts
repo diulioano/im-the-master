@@ -6,7 +6,7 @@
  * dá para passar por um aliado, não por um inimigo, e ninguém para em cima de
  * ninguém. Terreno difícil fica com o mestre: o site não sabe o que atrapalha.
  */
-import type { Body, Field } from "./aim";
+import { metersApart, type Body, type Field } from "./aim";
 import { FOG, METERS_PER_TILE, TERRAINS, cellOf, inside, isHazard, isWall, xyOf, type Terrain } from "./map";
 import { PROPS } from "./srd";
 
@@ -125,6 +125,16 @@ export function stopsWithin(p: Paths, meters: number): Map<number, number> {
         if (!own && !out.has(at)) out.set(at, c);
       }
   return out;
+}
+
+/** Metros a pé até parar ali ou, se ali tem uma criatura, até encostar nela. `null` = andando não chega. */
+export function metersNear(p: Paths, goal: Body, creature: boolean): number | null {
+  const want = creature ? METERS_PER_TILE : 0;
+  const apart = (c: number) => metersApart({ x: c % p.w, y: Math.floor(c / p.w), size: p.who.size }, goal);
+  if (apart(p.who.y * p.w + p.who.x) <= want) return 0;
+  let best = Infinity;
+  for (let c = 0; c < p.stop.length; c++) if (p.stop[c] && p.steps[c]! < best && apart(c) <= want) best = p.steps[c]!;
+  return best === Infinity ? null : best * METERS_PER_TILE;
 }
 
 export const metersTo = (p: Paths, cell: number): number => Math.max(0, p.steps[cell] ?? 0) * METERS_PER_TILE;

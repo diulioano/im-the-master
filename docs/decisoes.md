@@ -133,6 +133,9 @@ Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha p
 | Quem caiu da conexão na própria vez | A mesa para | A vez dele aparece na mão do mestre, e o papel no varal diz "fora" |
 | Metros que o monstro andou | Contam o que o mestre faz com quem está escondido | Só o mestre e o dono da peça recebem |
 | Condição muda a conta sozinha | Ver "Condições sem regra automática", no começo | O bilhete mostra a condição e a regra. Os números não mudam |
+| "Se eu for até a pilastra, o dragão me alcança?" | A linha reta atravessa parede, e a resposta sai errada | A régua dá a linha reta e, do lado, quanto a criatura anda a pé até encostar |
+| Medir a partir de um monstro | O número de vezes diria ao jogador o deslocamento dele | Em quantas vezes chega, só para a própria peça ou para o mestre. O jogador lê os metros |
+| Régua à vista de todos | Mostra o plano de quem ainda está pensando | Só quem mede vê, e nada vai para o servidor |
 | Mapa inteiro no celular | A peça fica do tamanho de uma formiga | Na vez da pessoa a câmera chega perto dela, e volta quando a vez acaba |
 
 `shared/walk.ts` acha o caminho; `src/table/hand.ts` diz o que cada pessoa tem na mão. Quem está na mira ou respondendo ao dano usa o mesmo lugar do bilhete: um papel por vez.
