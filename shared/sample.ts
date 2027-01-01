@@ -1,6 +1,7 @@
 /** Mapas prontos para testar o editor. Lugares inventados aqui, sem nada de livro oficial. */
 import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
+import { SCRIPTS } from "./sample.text";
 import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
@@ -284,6 +285,11 @@ export const sampleInfo = (id: SampleId) => {
   return { name, about, w: rows[0]!.length, h: rows.length, rooms: rooms.length + (rest ? 1 : 0) };
 };
 
+const script = (room: string): Pick<Room, "aloud" | "notes"> => {
+  const [aloud, notes] = SCRIPTS[room] ?? [];
+  return aloud && notes ? { aloud, notes } : {};
+};
+
 /** Põe um mapa pronto na mesa, com salas, luz e peças. Só vira o mapa aberto se não havia nenhum. */
 export function withSampleMap(state: RoomState, newId: () => string, id: SampleId = "mina"): RoomState {
   const sample = SAMPLES[id];
@@ -298,7 +304,7 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
   const height = [...terrain].map((c) => sample.heights[c] ?? "1");
   for (const [x0, y0, x1, y1, level, only] of sample.raised) for (const c of rect([x0, y0, x1, y1])) if (only ? only.includes(terrain[c]!) : !isWall(terrain[c]!)) height[c] = String(level);
 
-  const rooms = sample.rooms.map(([name, rects]): Room => ({ id: newId(), name, cells: [...new Set(rects.flatMap(rect))] }));
+  const rooms = sample.rooms.map(([name, rects]): Room => ({ id: newId(), name, cells: [...new Set(rects.flatMap(rect))], ...script(name) }));
   const cellsOf = (names: string[]) => new Set(rooms.filter((r) => names.includes(r.name)).flatMap((r) => r.cells));
   if (sample.rest) {
     const taken = new Set(rooms.flatMap((r) => r.cells));
@@ -307,7 +313,7 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
       const [x, y] = [c % w, Math.floor(c / w)];
       return isWall(terrain[c]!) && rect([Math.max(0, x - 1), Math.max(0, y - 1), Math.min(w - 1, x + 1), Math.min(h - 1, y + 1)]).some((n) => free.has(n));
     });
-    rooms.push({ id: newId(), name: sample.rest, cells: [...free, ...seen].sort((a, b) => a - b) });
+    rooms.push({ id: newId(), name: sample.rest, cells: [...free, ...seen].sort((a, b) => a - b), ...script(sample.rest) });
   }
   const open = new Set(rooms[0]!.cells);
   const inner = cellsOf(sample.dark.rooms);

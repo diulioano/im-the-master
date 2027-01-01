@@ -291,6 +291,15 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Roteiro das salas
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um campo só de notas | O mestre teria que selecionar o pedaço que pode ler, com a CD da armadilha na linha de baixo | Dois campos: "Para ler em voz alta" e "Só para você". O botão só conhece o primeiro |
+| Mandar a fala sozinho ao revelar | Às vezes o mestre lê com a própria voz, ou muda de ideia | O papel sobe com o texto inteiro, e quem manda ao diário é ele. Já mandado, o papel não volta |
+| Onde guardar | Uma lista à parte perderia o passo da sala | Dentro da sala, no mapa: apagar a marcação e desfazer devolve tudo, e redesenhar não perde o texto |
+| Vazar pela visão do jogador | Sala revelada passa a existir para ele? | Não: quem joga nunca recebe a lista de salas, só os quadrados. Um teste revela a sala e procura o texto |
+
 ## Mochila e tesouro
 
 | Dúvida | Risco | Ficou |

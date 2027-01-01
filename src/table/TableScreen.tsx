@@ -41,6 +41,7 @@ import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUn
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
 import { Reader } from "./Reader";
+import { RoomCall, wasRead } from "./Script";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
@@ -144,6 +145,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /** A janela de itens: a própria mochila, ou o tesouro do mestre. */
   const [packing, setPacking] = useState(false);
   const [gift, setGift] = useState<LogView | null>(null);
+  /** A sala que acabou de ser revelada e tem o que ler em voz alta. */
+  const [entered, setEntered] = useState<string | null>(null);
   /** O livro aberto. */
   const [page, setPage] = useState<Page | null>(null);
   const stickers = useStickers(client);
@@ -592,6 +595,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
 
   const showRoom = (room: Room) => {
     const { map } = view;
+    if (room.aloud && !wasRead(log, room.aloud)) setEntered(room.id);
     if (map) void run({ t: "nevoa", mapId: map.id, cells: room.cells, revealed: true }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: room.cells.filter((c) => map.revealed[c] !== "1"), revealed: false }]]));
   };
   const toggleRoom = (roomId: string) => {
@@ -602,6 +606,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const cells = open ? cellsToCover(map, room) : room.cells;
     if (!cells.length) return say("Esta sala divide todos os quadrados com outra que está aberta.");
     const back = cells.filter((c) => (map.revealed[c] === "1") === open);
+    setEntered(!open && room.aloud && !wasRead(log, room.aloud) ? room.id : null);
     void run({ t: "nevoa", mapId: map.id, cells, revealed: !open }).then((ok) => ok && setUndo((u) => [...u.slice(-29), [{ t: "nevoa", mapId: map.id, cells: back, revealed: open }]]));
   };
   /** O nome, a cor e o prazo vêm do painel; daqui, só o lugar. */
@@ -902,6 +907,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   }, [gm, live, view.recap]);
 
   const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage };
+  const toRead = view.map?.rooms.find((r) => r.id === entered && r.aloud && !wasRead(log, r.aloud));
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -1023,6 +1029,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (a.do === "atacar") return attack(a.row, a.row.hit === undefined ? "dano" : "golpe");
     if (a.do === "condicao") return void toggleCondition(run, selection, a.condition);
     if (a.do === "ferramenta") return setVerb(a.verb);
+    if (a.do === "narrar") return void run({ t: "narrar", text: a.text });
     if (a.do === "item") return void run({ t: "item.usar", sheetId: a.sheetId, itemId: a.itemId });
     deeds[a.what]();
   };
@@ -1121,6 +1128,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {!hidden && undoSlip}
                 {!hidden && goneSlip}
                 {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
+                {gm && toRead && <RoomCall key={toRead.id} room={toRead} onDone={() => setEntered(null)} />}
                 {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
                 {gm && offered.length > 0 && (
                   <Paper data-keep seed={57} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-3 px-4 py-2.5" role="status">

@@ -91,7 +91,11 @@ export const MAX_HEIGHT = 6;
 export const FOG = "?";
 export const METERS_PER_TILE = 1.5;
 
-export type Room = { id: string; name: string; cells: number[] };
+/** `aloud`: o que o mestre lê para a mesa. `notes`: o que só ele sabe. Nada disto sai da visão do mestre. */
+export type Room = { id: string; name: string; cells: number[]; aloud?: string; notes?: string };
+/** O mesmo tanto que cabe numa fala do mestre no diário. */
+export const ALOUD_MAX = 600;
+export const ROOM_NOTES_MAX = 2000;
 export type GameMap = {
   id: string;
   name: string;

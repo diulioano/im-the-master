@@ -1,6 +1,6 @@
 /** O caderno à direita: espiral, divisórias coloridas, capa azul de jogador ou vermelha de mestre. */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Dices, Eye, EyeOff, Swords, Trash2, X } from "lucide-react";
+import { Dices, Eye, EyeOff, NotebookPen, Swords, Trash2, X } from "lucide-react";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
@@ -16,6 +16,7 @@ import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
 import { ItemPicker } from "./Pack";
 import { Plan } from "./Plan";
+import { RoomScript } from "./Script";
 import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
 import { ClockShelf } from "./Clocks";
 import { useStart } from "./Turn";
@@ -346,6 +347,8 @@ function Overview() {
   const { present, ready, start } = useStart();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  /** A sala com o roteiro aberto. */
+  const [script, setScript] = useState<string | null>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -373,27 +376,31 @@ function Overview() {
             const open = roomRevealed(map, r);
             const here = within(r.cells);
             return (
-              <li key={r.id} className="flex min-h-12 items-center gap-1.5 border-b border-grid py-1">
-                <span className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.6px] border-pen font-hand text-sm font-bold text-pen ${open ? "bg-marker" : "bg-paper"}`}>{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-[0.95rem] font-semibold" title={r.name}>
-                  {r.name}
-                </span>
-                {here.length > 0 && (
-                  <button type="button" className="roll flex shrink-0 items-end px-0.5 pointer-coarse:min-h-9" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
-                    {here.slice(0, 3).map((t) => (
-                      <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
-                        {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
-                      </span>
-                    ))}
-                    {here.length > 3 && <span className="pl-0.5 text-xs font-semibold text-graphite">+{here.length - 3}</span>}
+              <li key={r.id} className="border-b border-grid">
+                <div className="flex min-h-12 items-center gap-1.5 py-1">
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.6px] border-pen font-hand text-sm font-bold text-pen ${open ? "bg-marker" : "bg-paper"}`}>{i + 1}</span>
+                  <button type="button" aria-expanded={script === r.id} className="group flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.95rem] font-semibold" title={r.aloud || r.notes ? "Abrir o roteiro da sala" : "Escrever o que tem nesta sala"} onClick={() => setScript(script === r.id ? null : r.id)}>
+                    <span className="truncate group-hover:underline">{r.name}</span>
+                    <NotebookPen size={15} strokeWidth={2.4} aria-hidden className={`shrink-0 ${r.aloud || r.notes ? "text-pen" : "text-grid group-hover:text-pen-soft"}`} />
                   </button>
-                )}
-                <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
-                  {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
-                </button>
-                <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red pointer-coarse:h-9" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
-                  <Trash2 size={15} strokeWidth={2.4} />
-                </button>
+                  {here.length > 0 && (
+                    <button type="button" className="roll flex shrink-0 items-end px-0.5 pointer-coarse:min-h-9" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
+                      {here.slice(0, 3).map((t) => (
+                        <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
+                          {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
+                        </span>
+                      ))}
+                      {here.length > 3 && <span className="pl-0.5 text-xs font-semibold text-graphite">+{here.length - 3}</span>}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
+                    {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
+                  </button>
+                  <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red pointer-coarse:h-9" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
+                    <Trash2 size={15} strokeWidth={2.4} />
+                  </button>
+                </div>
+                {script === r.id && <RoomScript mapId={map.id} room={r} />}
               </li>
             );
           })}

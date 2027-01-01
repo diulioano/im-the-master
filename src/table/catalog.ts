@@ -30,6 +30,7 @@ export type Act =
   | { do: "ferramenta"; verb: Verb }
   | { do: "item"; sheetId: string; itemId: string }
   | { do: "ler"; page: Page }
+  | { do: "narrar"; text: string }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
 export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar";
@@ -118,9 +119,10 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
   const one = picked.length === 1 ? picked[0]! : null;
   return [
     ...(one ? attacks(rowsOf(view, one), `ataque de ${one.name}`) : []),
-    ...(map?.rooms ?? []).map((r): Found => {
+    ...(map?.rooms ?? []).flatMap((r): Found[] => {
       const open = roomRevealed(map!, r);
-      return { id: `sala:${r.id}`, name: r.name, words: "sala revelar cobrir", kind: "sala", value: open ? "à vista" : "coberta", text: open ? "Os jogadores estão vendo." : "Os jogadores ainda não viram.", art: { icon: "revelar" }, act: { do: "sala", roomId: r.id }, verb: open ? "Cobrir" : "Revelar" };
+      const told: Found[] = r.aloud ? [{ id: `narrar:${r.id}`, name: `Ler: ${r.name}`, words: "sala narrar voz alta roteiro descricao", kind: "em voz alta", text: r.aloud, art: { icon: "livro" }, act: { do: "narrar", text: r.aloud }, verb: "Mandar ao diário" }] : [];
+      return [{ id: `sala:${r.id}`, name: r.name, words: "sala revelar cobrir", kind: "sala", value: open ? "à vista" : "coberta", text: `${open ? "Os jogadores estão vendo." : "Os jogadores ainda não viram."}${r.notes ? ` ${r.notes}` : ""}`, art: { icon: "revelar" }, act: { do: "sala", roomId: r.id }, verb: open ? "Cobrir" : "Revelar" }, ...told];
     }),
     ...view.maps.map((m): Found => ({ id: `mapa:${m.id}`, name: m.name, words: "mapa trocar", kind: "mapa", ...(m.active ? { value: "na mesa" } : {}), text: m.active ? "É o mapa que todos estão vendo." : "Abre só para você, para preparar. Os jogadores continuam onde estão.", art: { icon: "mapa" }, act: { do: "mapa", mapId: m.id }, verb: "Abrir o mapa" })),
     ...(map

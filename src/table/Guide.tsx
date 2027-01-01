@@ -139,7 +139,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("revelar"),
       text: (
         <>
-          Os jogadores só veem o que você abre. Sem nenhuma peça selecionada, o caderno mostra a planta: clique numa sala e ela aparece para todos. O olho, no alto, mostra a mesa como eles veem.
+          Os jogadores só veem o que você abre. Sem nenhuma peça selecionada, o caderno mostra a planta: clique numa sala e ela aparece para todos. Na lista, o nome da sala abre o roteiro: o que ler em voz alta e o que é só seu. O olho, no alto, mostra a mesa como eles veem.
         </>
       ),
     },

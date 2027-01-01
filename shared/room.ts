@@ -12,7 +12,7 @@ import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
 import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
-import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
@@ -182,6 +182,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("nevoa"), mapId: id, cells, revealed: z.boolean() }),
   z.object({ t: z.literal("luz"), mapId: id, cells, dark: z.boolean() }),
   z.object({ t: z.literal("sala.salvar"), mapId: id, roomId: id.optional(), name: z.string().trim().min(1, "Dê um nome à sala.").max(40), cells }),
+  z.object({ t: z.literal("sala.anotar"), mapId: id, roomId: id, name: z.string().trim().min(1, "Dê um nome à sala.").max(40).optional(), aloud: z.string().trim().max(ALOUD_MAX).optional(), notes: z.string().trim().max(ROOM_NOTES_MAX).optional() }),
   z.object({ t: z.literal("sala.apagar"), mapId: id, roomId: id }),
   z.object({
     t: z.literal("peca.por"),
@@ -321,7 +322,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("relogio.editar"), clockId: id, filled: z.number().int().min(0).max(8).optional(), hidden: z.boolean().optional() }),
   z.object({ t: z.literal("relogio.apagar"), clockId: id }),
   z.object({ t: z.literal("resumo.salvar"), text: z.string().trim().max(RECAP_MAX) }),
-  z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(600) }),
+  z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(ALOUD_MAX) }),
   z.object({ t: z.literal("bilhete"), to: id, text: z.string().trim().min(1).max(600) }),
 ]);
 export type Command = z.infer<typeof CommandSchema>;
@@ -580,7 +581,16 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const room = { id: cmd.roomId ?? ctx.newId(), name: cmd.name, cells: [...new Set(cmd.cells)].filter((c) => c < map.w * map.h) };
       if (!room.cells.length) return fail("Marque pelo menos um quadrado.");
       const exists = map.rooms.some((r) => r.id === room.id);
-      return done(putMap({ ...map, rooms: exists ? map.rooms.map((r) => (r.id === room.id ? room : r)) : [...map.rooms, room] }));
+      // Redesenhar a sala não perde o que está anotado nela.
+      return done(putMap({ ...map, rooms: exists ? map.rooms.map((r) => (r.id === room.id ? { ...r, ...room } : r)) : [...map.rooms, room] }));
+    }
+    case "sala.anotar": {
+      const map = state.maps[cmd.mapId];
+      const was = map?.rooms.find((r) => r.id === cmd.roomId);
+      if (!map || !was) return fail("Sala não encontrada.");
+      const { aloud = was.aloud, notes = was.notes } = cmd;
+      const room = { id: was.id, name: cmd.name ?? was.name, cells: was.cells, ...(aloud ? { aloud } : {}), ...(notes ? { notes } : {}) };
+      return done(putMap({ ...map, rooms: map.rooms.map((r) => (r === was ? room : r)) }));
     }
     case "sala.apagar": {
       const map = state.maps[cmd.mapId];

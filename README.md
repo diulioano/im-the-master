@@ -163,6 +163,7 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
+- **Roteiro das salas:** no caderno do mestre, clicar no nome de uma sala abre o que se lê em voz alta e o que é só dele: armadilhas, CDs, quem está ali. Ao revelar a sala, o trecho sobe num papel, e um clique o põe no diário para todos. Nada disso chega à tela de quem joga. Os mapas prontos já vêm com o roteiro escrito.
 - **Tesouro:** "Entregar tesouro", no caderno do mestre ou no `Ctrl+K`, põe itens e ouro direto na mochila de quem achou. Quem recebe vê um papel na hora, e o diário guarda. "Só quem recebe fica sabendo" manda por bilhete.
 - **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
 - **Concentração:** quem lança uma magia de concentração fica com ela marcada na peça e no varal, e quem olha a peça lê o nome. Levou dano? Sobe um papel com a resistência de Constituição e a CD já calculada. Lançar outra avisa antes qual vai acabar. Largar é um clique, na ficha ou no bilhete da vez, e o mestre pode dispensar o teste.
@@ -195,7 +196,7 @@ São três, com salas marcadas, objetos no lugar e monstros escondidos:
 
 A mesa nova já vem com os três, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
-Eles ficam em `shared/sample.ts`, desenhados com uma letra por quadrado. `pnpm test` confere se dá para chegar a pé a todas as salas.
+Eles ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas.
 
 ## Onde fica cada coisa
 

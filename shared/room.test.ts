@@ -510,6 +510,22 @@ describe("o mestre devolve o que tirou", () => {
     const cut = run(noRoom, GM, { t: "mapa.editar", mapId: map().id, w: 20 }).state;
     expect(refuse(cut, GM, { t: "devolver", id: last(cut).id })).toMatch(/Marque de novo/);
   });
+  it("o roteiro da sala é só do mestre, sobrevive a redesenhar e some quando fica em branco", () => {
+    const [, mouth] = map().rooms;
+    const at = { mapId: map().id, roomId: mouth!.id };
+    const s = run(base, GM, { t: "sala.anotar", ...at, name: "Garganta", aloud: "Cheiro de ferrugem.", notes: "Alçapão CD 14." }).state;
+    const roomIn = (x: RoomState) => x.maps[at.mapId]!.rooms.find((r) => r.id === at.roomId)!;
+    expect(roomIn(s)).toMatchObject({ name: "Garganta", aloud: "Cheiro de ferrugem.", notes: "Alçapão CD 14.", cells: mouth!.cells });
+    // Revelada, a sala aparece; o que está escrito nela, não.
+    const open = run(s, GM, { t: "nevoa", mapId: at.mapId, cells: mouth!.cells, revealed: true }).state;
+    for (const view of [viewFor(open, LIA), viewFor(open, GM, { asPlayer: true })]) for (const secret of ["ferrugem", "Alçapão", "Garganta"]) expect(JSON.stringify(view)).not.toContain(secret);
+    expect(patchBetween(viewFor(base, LIA)!, viewFor(s, LIA)!)).toBeNull();
+    expect(roomIn(run(s, GM, { t: "sala.salvar", ...at, name: "Boca", cells: [1, 2] }).state)).toMatchObject({ name: "Boca", cells: [1, 2], notes: "Alçapão CD 14." });
+    const { aloud, notes } = roomIn(run(s, GM, { t: "sala.anotar", ...at, aloud: "  " }).state);
+    expect([aloud, notes]).toEqual([undefined, "Alçapão CD 14."]);
+    const gone = run(s, GM, { t: "sala.apagar", ...at }).state;
+    expect(giveBack(gone).state.maps).toEqual(s.maps);
+  });
   it("volta uma vez só, e quem joga nem fica sabendo que existe", () => {
     const out = run(base, GM, { t: "peca.tirar", tokenIds: [foe("Ogro").id] }).state;
     const { id } = last(out);
@@ -534,7 +550,7 @@ describe("permissões", () => {
     return [
       { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
-      { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
+      { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },
       { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
@@ -609,6 +625,7 @@ describe("transmissão e gravação", () => {
       [GM, { t: "iniciativa.anterior" }],
       [GM, { t: "peca.tirar", tokenIds: [foes[0]!] }],
       [GM, { t: "relogio.criar", name: "Reforços", size: 4 }],
+      [GM, { t: "sala.anotar", mapId: m.id, roomId: m.rooms[1]!.id, aloud: "Um cheiro ruim.", notes: "Armadilha CD 14." }],
       [GM, { t: "sala.apagar", mapId: m.id, roomId: m.rooms[4]!.id }],
       [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
