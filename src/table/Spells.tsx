@@ -19,7 +19,7 @@ import type { FullSheet } from "./Sheet";
 export const spellShelf = shelfOf<Spell>(() => import("../../shared/spells.gen.json"));
 const useSpells = spellShelf.use;
 
-const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
+export const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
 /** "3 truques e 1 magia"; vazio quando não falta nada. */
 const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
 
@@ -99,7 +99,7 @@ export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
 }
 
 /** O que a magia diz: o mesmo texto na ficha e na hora de escolher. */
-function About({ spell: s }: { spell: Spell }) {
+export function About({ spell: s }: { spell: Spell }) {
   return (
     <>
       <dl className="text-sm text-graphite">

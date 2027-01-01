@@ -221,14 +221,14 @@ export function GiftCall({ line, onOpen, onDone }: { line: LogView; onOpen: () =
 /* ---------- escolher no livro ---------- */
 
 const SHOWN = 40;
-type PickerProps = { onClose: () => void } & ({ /** A própria mochila. */ own: FullSheet; to?: never } | { own?: never; /** Quem já vem marcado para receber. */ to: string[] });
+type PickerProps = { onClose: () => void; /** O que já vem separado. */ start?: NewItem[] } & ({ /** A própria mochila. */ own: FullSheet; to?: never } | { own?: never; /** Quem já vem marcado para receber. */ to: string[] });
 /** Uma janela só: quem joga guarda na própria mochila, o mestre escolhe para quem vai. */
-export function ItemPicker({ own, to, onClose }: PickerProps) {
+export function ItemPicker({ own, to, start = [], onClose }: PickerProps) {
   const { view, run } = useTable();
   const { all, failed, retry } = itemShelf.use();
   const party = view.sheets.filter((s) => view.table.members.some((m) => m.userId === s.ownerId));
   const [who, setWho] = useState<readonly string[]>(to ?? []);
-  const [bag, setBag] = useState<readonly NewItem[]>([]);
+  const [bag, setBag] = useState<readonly NewItem[]>(start);
   const [gold, setGold] = useState("");
   const [quiet, setQuiet] = useState(false);
   const [query, setQuery] = useState("");
@@ -240,7 +240,7 @@ export function ItemPicker({ own, to, onClose }: PickerProps) {
     // Quem digita "poção de cura" quer a comum, não a suprema.
     return q ? list.sort((a, b) => Number(plain(b.name).startsWith(q)) - Number(plain(a.name).startsWith(q)) || a.name.length - b.name.length) : list;
   }, [all, kind, q]);
-  const own1 = query.trim().slice(0, 60);
+  const typed = query.trim().slice(0, 60);
   const fresh = q.length > 1 && !found.some((b) => plain(b.name) === q);
   const coins = Math.min(GOLD_MAX, Number(gold.replace(/\D/g, "")) || 0);
   const ready = (bag.length > 0 || coins > 0) && (own !== undefined || who.length > 0);
@@ -306,10 +306,10 @@ export function ItemPicker({ own, to, onClose }: PickerProps) {
           {fresh && (
             <li className="flex items-center gap-2.5 border-b border-grid py-1.5">
               <span className="min-w-0 flex-1 leading-snug">
-                <span className="font-semibold">{own1}</span>
+                <span className="font-semibold">{typed}</span>
                 <span className="block text-sm text-graphite">Não é do livro. Dá para anotar o que faz depois, na ficha.</span>
               </span>
-              <Btn small onClick={() => add([{ name: own1, qty: 1 }])} aria-label={`Separar ${own1}`}>
+              <Btn small onClick={() => add([{ name: typed, qty: 1 }])} aria-label={`Separar ${typed}`}>
                 Pôr
               </Btn>
             </li>

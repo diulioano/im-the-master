@@ -1,5 +1,6 @@
 /** O que todas as partes da mesa compartilham. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { Page } from "../../shared/book";
 import type { Advantage } from "../../shared/dice";
 import type { EffectForm, EffectKind } from "../../shared/effects";
 import type { Rest } from "../../shared/rest";
@@ -110,6 +111,8 @@ export type TableCtx = {
   runAll: (cmds: Command[]) => Promise<void>;
   /** Abre o folheto de como usar a mesa. */
   help: () => void;
+  /** Abre o livro nesta página. */
+  read: (page: Page) => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

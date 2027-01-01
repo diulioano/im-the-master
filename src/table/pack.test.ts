@@ -18,7 +18,7 @@ describe("o aviso de que chegou algo", () => {
 describe("o texto do livro em blocos", () => {
   it("junta tabela e lista, e separa título, nota e parágrafo", () => {
     expect(blocksOf(["### Dano", "Um parágrafo.", "- um", "- dois", "| d6 | Cor |", "|---|:-:|", "| 1 | Azul |", "* De uma carta", "1.  Primeiro"])).toEqual([
-      { kind: "h", text: "Dano" },
+      { kind: "h", text: "Dano", level: 3 },
       { kind: "p", text: "Um parágrafo." },
       { kind: "ul", items: ["um", "dois"] },
       { kind: "table", rows: [["d6", "Cor"], ["1", "Azul"]] },

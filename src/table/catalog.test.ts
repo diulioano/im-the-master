@@ -6,7 +6,13 @@ import { blankMap } from "../../shared/map";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomState } from "../../shared/room";
 import { MONSTER_IDS, NPC_IDS, PROP_IDS } from "../../shared/srd";
 import { viewFor } from "../../shared/view";
-import { catalogOf, diceIn, openingPiles, searchPiles, type Found } from "./catalog";
+import { bookOf, catalogOf, diceIn, openingPiles, searchPiles, type Found } from "./catalog";
+import type { Rule } from "../../shared/book";
+import type { BookItem } from "../../shared/items";
+import items from "../../shared/items.gen.json";
+import rules from "../../shared/rules.gen.json";
+import spells from "../../shared/spells.gen.json";
+import type { Spell } from "../../shared/spells";
 import { rank } from "./search";
 
 const [GM, LIA, TEO] = ["mestra", "lia", "teo"];
@@ -140,5 +146,36 @@ describe("a gaveta", () => {
     expect(diceIn("d20")).not.toBeNull();
     for (const q of ["12", "druida", "2d", "", "0 pv"]) expect(diceIn(q), q).toBeNull();
     expect(searchPiles(find(LIA), "1d8")[0]?.items[0]?.id).toBe("dados");
+  });
+});
+
+describe("o livro", () => {
+  const shelf = { spells: spells as unknown as Spell[], items: items as unknown as BookItem[], rules: rules as Rule[] };
+  const book = { [GM]: bookOf({ ...shelf, gm: true }), [LIA]: bookOf({ ...shelf, gm: false }) };
+  const search = (who: string, q: string) => searchPiles(find(who), q, undefined, book[who]);
+  const top = (who: string, q: string) => search(who, q).find((p) => p.title === "No livro")?.items[0];
+
+  it("acha magia, item e pedaço de regra pelo nome, em português ou em inglês", () => {
+    expect(top(LIA, "bola de fogo")).toMatchObject({ name: "Bola de fogo", kind: "magia", value: "3º", act: { do: "ler" } });
+    expect(top(LIA, "fireball")?.name).toBe("Bola de fogo");
+    expect(top(LIA, "manto de protec")).toMatchObject({ kind: "item mágico", act: { do: "ler", page: { of: "item" } } });
+    expect(top(LIA, "agarrar")).toMatchObject({ name: "Agarrar", kind: "Realizando um ataque", act: { do: "ler", page: { of: "regra", name: "Realizando um ataque" } } });
+    expect(top(LIA, "sufoc")?.name).toBe("Sufocamento");
+  });
+  it("a ficha inteira do monstro é só do mestre, na busca e na peça", () => {
+    expect(top(GM, "ogro")).toMatchObject({ kind: "ficha de monstro", act: { do: "ler", page: { of: "monstro", id: "ogro" } } });
+    expect(JSON.stringify(book[LIA])).not.toContain('"monstro"');
+    expect(find(GM).find((f) => f.id === `peca:${wolf}`)?.page).toEqual({ of: "monstro", id: "lobo" });
+    expect(find(LIA).some((f) => f.page)).toBe(false);
+  });
+  it("o que é da mesa vem antes, e um parecido não passa na frente de quem tem o nome certo", () => {
+    expect(search(LIA, "furtividade")[0]!.items[0]).toMatchObject({ name: "Furtividade", kind: "perícia" });
+    const web = search(LIA, "teia");
+    expect(web[0]).toMatchObject({ title: "No livro" });
+    expect(web[0]!.items[0]!.name).toBe("Teia");
+    expect(web[1]!.items.map((f) => f.name)).toContain("Impedido");
+  });
+  it("cada página tem um endereço só", () => {
+    expect(new Set(book[GM]!.map((f) => f.id)).size).toBe(book[GM]!.length);
   });
 });

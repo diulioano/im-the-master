@@ -45,12 +45,17 @@ export function score(query: string, name: string, words = "", typo = false): nu
 
 /** O erro de digitação só entra em jogo quando nada casou direito: senão a lista enche de parecidos. */
 export function rank<T extends { name: string; words?: string }>(query: string, all: readonly T[], limit: number): T[] {
+  return ranked(query, all, limit).items;
+}
+/** `sure`: casou letra por letra, sem precisar perdoar nada. */
+export function ranked<T extends { name: string; words?: string }>(query: string, all: readonly T[], limit: number): { items: T[]; sure: boolean } {
   const pass = (typo: boolean) => all.map((item) => ({ item, at: score(query, item.name, item.words, typo) })).filter((x) => x.at > 0);
   const right = pass(false);
-  return (right.length ? right : pass(true))
+  const items = (right.length ? right : pass(true))
     .sort((a, b) => b.at - a.at)
     .slice(0, limit)
     .map((x) => x.item);
+  return { items, sure: right.length > 0 };
 }
 
 /** Em pedaços, para grifar no nome a parte que a pessoa digitou. */

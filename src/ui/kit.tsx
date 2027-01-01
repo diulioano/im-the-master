@@ -90,8 +90,8 @@ export function Modal({ open, onClose, onAway, className = "", children, ...name
   );
 }
 
-type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number; /** O que se perde ao sair agora. Com isto, sair pergunta antes. */ unsaved?: string | undefined };
-export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved }: DialogProps) {
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; /** Largura de página: para ler. */ page?: boolean; seed?: number; /** O que se perde ao sair agora. Com isto, sair pergunta antes. */ unsaved?: string | undefined };
+export function Dialog({ open, onClose, title, children, wide, page, seed = 5, unsaved }: DialogProps) {
   const titleId = useId();
   const [asking, setAsking] = useState(false);
   useEffect(() => setAsking(false), [open, unsaved]);
@@ -99,7 +99,7 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved
   // O corte da folha vale também para o que está nela: o rodapé preso passava da beirada.
   const clipPath = useMemo(() => cut(seed), [seed]);
   return (
-    <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
+    <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : page ? "max-w-[660px]" : "max-w-[460px]"}`}>
       <Paper seed={seed} className="animate-drop-in">
         <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
         <div className="flex max-h-[92dvh] flex-col" style={{ clipPath }}>

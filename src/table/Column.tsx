@@ -453,7 +453,7 @@ function Overview() {
 }
 
 function Piece({ t }: { t: TokenView }) {
-  const { run, setDoor } = useTable();
+  const { run, setDoor, read } = useTable();
   const name = useDraft(t.name, (v) => (v.trim() ? run({ t: "peca.editar", tokenId: t.id, name: v }) : Promise.resolve(true)));
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
@@ -494,6 +494,9 @@ function Piece({ t }: { t: TokenView }) {
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
           <Attacks tokenId={t.id} rows={monsterRows(t.monster!, t.id)} />
           {m.note && <p className="mt-2">{m.note}</p>}
+          <button type="button" className="link mt-2" onClick={() => read({ of: "monstro", id: t.monster! })}>
+            Ler a ficha completa
+          </button>
         </>
       )}
       {t.kind !== "objeto" && (

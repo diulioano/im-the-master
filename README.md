@@ -25,7 +25,7 @@ node scripts/classes.mjs
 
 ## Base do SRD em português
 
-Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A ficha lê as magias e a mochila lê os itens (`shared/spells.gen.json` e `shared/items.gen.json`, as versões enxutas que o mesmo script grava); os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. O resto da base ainda não aparece na tela.
+Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A mesa lê as versões enxutas que o mesmo script grava em `shared/*.gen.json`: magias, itens, regras e as fichas inteiras dos monstros. Cada uma só desce quando alguém procura ou abre uma página. Os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. Classes, raças e características da base ainda não têm página própria.
 
 Se a base ganhar um monstro: acrescente o id em `BATCHES`, em `scripts/monstros.mjs`; rode `node scripts/monstros.mjs`, que grava `shared/monsters.gen.ts`; e desenhe em `src/ink`, com a chave igual ao id: `animals.ts` tem os animais, `people.ts` gente, licantropos, gigantes e mortos-vivos, `dragons.ts` os dragões, `beasts.ts` os primeiros lotes e `strange.ts` o resto. Os moldes ficam em `molds.ts`. `node scripts/monstros.mjs --faltam` lista os que ainda não vieram, e `pnpm test` cobra o desenho de todos.
 
@@ -128,6 +128,8 @@ O site conta, mas não proíbe: quem arrasta a peça para mais longe só vê qua
 - **Quem joga** acha os próprios ataques, perícias e resistências, o que dá para gastar na mochila e a ficha dos colegas.
 - **O mestre** acha as peças do mapa, salas para revelar, mapas, testes para pedir, condições e tudo que dá para pôr na mesa.
 - **Todos** acham as regras: o que cada condição faz e as ações do combate, em poucas frases.
+
+Com três letras, a busca abre também o livro: 319 magias, 578 itens e as regras por extenso, pedaço por pedaço ("agarrar", "sufocamento", "visão no escuro"). O nome em inglês serve. A página abre por cima, e ao fechar a busca está como ficou. Do item dá para guardar na mochila ou, o mestre, entregar a alguém. A ficha inteira de cada monstro, com traços e ações lendárias, é só do mestre, e abre também pela peça dele no caderno.
 
 A busca só mostra o que a pessoa já podia ver, e nada nela apaga ou encerra. No celular do mestre, ela fica no nome da mesa.
 

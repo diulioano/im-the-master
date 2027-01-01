@@ -172,6 +172,10 @@ A mesa joga à distância. Quem espera a vez abre outra aba, e o combate parava 
 | Perdoar erro de digitação | Com perdão sempre, "cor" traz "Medicina" | Só vale quando nada combinou de verdade |
 | Peça escolhida na busca | A gaveta de peças abriria por cima do lugar dela | Uma tira diz onde clicar, e o mapa fica livre |
 | Mais um botão no celular do mestre | Já não cabia nenhum | A lupa fica no menu do nome da mesa |
+| Abrir o livro inteiro junto com a mesa | 1,4 MB de texto para quem talvez nunca procure | Magias, itens e regras descem na terceira letra digitada; a ficha de monstro, só quando o mestre abre uma |
+| Mostrar o livro misturado com a mesa | "Goblin" traria a ficha antes do goblin que está no mapa | Uma pilha à parte, "No livro", depois do que é da mesa. Só passa na frente quem tem o nome exato: "teia" é a magia, não a condição que fala em teia |
+| Abrir a seção de regra inteira | "Agarrar" fica no meio de duas páginas sobre ataque | Cada título abre só o seu pedaço, com um atalho para a seção toda |
+| Esconder do jogador a ficha do monstro | O SRD é público, e quem quiser acha fora daqui | Não aparece na busca nem por atalho para quem joga. Não é segredo, é não estragar a surpresa sem querer |
 
 As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 230 letras cada: cabem na ficha sem rolar.
 

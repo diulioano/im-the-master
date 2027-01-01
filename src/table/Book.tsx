@@ -41,7 +41,7 @@ function inline(text: string): ReactNode[] {
   });
 }
 
-type Block = { kind: "p"; text: string } | { kind: "h"; text: string } | { kind: "nota"; text: string } | { kind: "ul"; items: string[] } | { kind: "ol"; items: string[] } | { kind: "table"; rows: string[][] };
+type Block = { kind: "p"; text: string } | { kind: "h"; text: string; /** 2 a 6, como no livro. */ level: number } | { kind: "nota"; text: string } | { kind: "ul"; items: string[] } | { kind: "ol"; items: string[] } | { kind: "table"; rows: string[][] };
 /** O texto do livro em blocos. Cada linha é um parágrafo inteiro; só tabela e lista juntam linhas. */
 export function blocksOf(text: readonly string[]): Block[] {
   const out: Block[] = [];
@@ -63,8 +63,8 @@ export function blocksOf(text: readonly string[]): Block[] {
       else out.push({ kind, items: [item[2]!] });
       continue;
     }
-    const head = /^#{1,6}\s+(.*)$/.exec(line);
-    if (head) out.push({ kind: "h", text: head[1]! });
+    const head = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (head) out.push({ kind: "h", text: head[2]!, level: head[1]!.length });
     else if (/^\*\s/.test(line)) out.push({ kind: "nota", text: line });
     else out.push({ kind: "p", text: line });
   }
@@ -73,12 +73,14 @@ export function blocksOf(text: readonly string[]): Block[] {
 
 export function BookText({ text }: { text: readonly string[] }) {
   return blocksOf(text).map((b, i) => {
-    if (b.kind === "h")
+    if (b.kind === "h") {
+      const Head = b.level < 4 ? "h3" : "h4";
       return (
-        <h4 key={i} className="mt-3 text-[1.05rem] leading-tight text-pen first:mt-0">
+        <Head key={i} className={`leading-tight text-pen first:mt-0 ${b.level < 4 ? "mt-4 text-[1.3rem]" : "mt-3 font-semibold"}`}>
           {inline(b.text)}
-        </h4>
+        </Head>
       );
+    }
     if (b.kind === "ul" || b.kind === "ol") {
       const List = b.kind;
       return (

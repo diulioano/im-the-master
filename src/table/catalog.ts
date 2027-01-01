@@ -2,16 +2,19 @@
  * O que a busca acha, e o que acontece ao escolher. Só lê a visão de quem procura: o que
  * ela não traz não aparece. Nada daqui apaga nem encerra: um Enter errado tem que ter volta.
  */
+import { topicsOf, type Page, type Rule } from "../../shared/book";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
 import { formatMeters, roomRevealed } from "../../shared/map";
+import type { BookItem } from "../../shared/items";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isPalaceProp, isSeaProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import type { Spell } from "../../shared/spells";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
 import type { What, Verb } from "./Ruler";
 import type { AttackRow } from "./ctx";
-import { rank } from "./search";
+import { plain, ranked } from "./search";
 import { rowsOf, sheetRows } from "./hand";
 
 export type Act =
@@ -26,6 +29,7 @@ export type Act =
   | { do: "condicao"; condition: ConditionId }
   | { do: "ferramenta"; verb: Verb }
   | { do: "item"; sheetId: string; itemId: string }
+  | { do: "ler"; page: Page }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
 export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar";
@@ -44,6 +48,8 @@ export type Found = {
   act?: Act;
   /** O que o botão diz. Sem `act`, é só para ler. */
   verb?: string;
+  /** A página do livro que fala disto, quando o Enter já faz outra coisa. */
+  page?: Page;
 };
 
 const deed = (what: Deed, name: string, icon: string, verb: string, text: string, words = ""): Found => ({ id: `mesa:${what}`, name, words, kind: "na mesa", text, art: { icon }, act: { do: "mesa", what }, verb });
@@ -95,7 +101,7 @@ function people(view: View, gm: boolean): Found[] {
       const m = t.monster ? monsterOf(t.monster) : null;
       const life = t.hp !== undefined && t.maxHp ? `${t.hp} de ${t.maxHp} PV` : "";
       const about = [m && `CA ${m.ac}`, life, t.hidden ? "escondido dos jogadores" : ""].filter(Boolean).join(", ");
-      return { id: `peca:${t.id}`, name: t.name, words: `peca mapa ${m?.name ?? ""}`, kind: "no mapa", ...(life ? { value: life } : {}), ...(about ? { text: `${about}.` } : {}), art: t.doll ? { of: t.doll } : { look: t.look }, act: { do: "peca", tokenId: t.id }, verb: `Ir até ${t.name}` };
+      return { id: `peca:${t.id}`, name: t.name, words: `peca mapa ${m?.name ?? ""}`, kind: "no mapa", ...(life ? { value: life } : {}), ...(about ? { text: `${about}.` } : {}), art: t.doll ? { of: t.doll } : { look: t.look }, act: { do: "peca", tokenId: t.id }, verb: `Ir até ${t.name}`, ...(gm && t.monster ? { page: { of: "monstro", id: t.monster } } : {}) };
     });
   if (!gm) return pieces;
   const placed = new Set(view.tokens.map((t) => t.charId));
@@ -119,7 +125,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
     ...view.maps.map((m): Found => ({ id: `mapa:${m.id}`, name: m.name, words: "mapa trocar", kind: "mapa", ...(m.active ? { value: "na mesa" } : {}), text: m.active ? "É o mapa que todos estão vendo." : "Abre só para você, para preparar. Os jogadores continuam onde estão.", art: { icon: "mapa" }, act: { do: "mapa", mapId: m.id }, verb: "Abrir o mapa" })),
     ...(map
       ? [
-          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { words: `por peca monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, value: `ND ${monsterOf(id).cr}` })),
+          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { words: `por peca monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, value: `ND ${monsterOf(id).cr}`, page: { of: "monstro", id } })),
           ...NPC_IDS.map((id) => {
             const race = NPC_RACE[id];
             return put({ kind: "npc", npc: id }, NPCS[id], "gente", id, {
@@ -172,6 +178,23 @@ export function catalogOf(view: View, o: { gm: boolean; picked: readonly TokenVi
   ];
 }
 
+/* ---------- o livro ---------- */
+
+const read = (page: Page, name: string, kind: string, words: string, art: Art, value?: string): Found => ({ id: `ler:${JSON.stringify(page)}`, name, words, kind, ...(value ? { value } : {}), art, act: { do: "ler", page }, verb: "Ler" });
+
+/** O que dá para ler no livro. Os textos de monstro são do mestre: quem joga descobre na mesa. */
+export function bookOf({ spells, items, rules, gm }: { spells: readonly Spell[] | null; items: readonly BookItem[] | null; rules: readonly Rule[] | null; gm: boolean }): Found[] {
+  return [
+    ...(spells ?? []).map((s) => read({ of: "magia", id: s.id }, s.name, "magia", `magia ${s.en} ${s.school}`, { icon: "magia" }, s.level ? `${s.level}º` : "truque")),
+    ...(items ?? []).map((b) => read({ of: "item", name: b.name }, b.name, b.rarity ? "item mágico" : "equipamento", `item ${b.en} ${b.kind}`, { icon: "bolsa" }, b.cost)),
+    ...(rules ?? []).flatMap((r) => [
+      read({ of: "regra", name: r.name }, r.name, r.part, `regra ${r.en}`, { icon: "livro" }),
+      ...topicsOf(r).flatMap((t, topic) => (t.text && t.name !== r.name ? [read({ of: "regra", name: r.name, topic }, t.name, r.name, "regra", { icon: "livro" })] : [])),
+    ]),
+    ...(gm ? MONSTER_IDS.map((id) => read({ of: "monstro", id }, monsterOf(id).name, "ficha de monstro", `monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, { look: id }, `ND ${monsterOf(id).cr}`)) : []),
+  ];
+}
+
 /** Escreveu dados em vez de um nome: rola. */
 export function diceIn(query: string, tokenId?: string): Found | null {
   const formula = query.trim().replace(/\s+/g, "");
@@ -192,8 +215,20 @@ export function openingPiles(all: readonly Found[], recent: readonly string[], g
   return [{ title: "Usado há pouco", items: used }, next].filter((p) => p.items.length > 0);
 }
 
-export function searchPiles(all: readonly Found[], query: string, tokenId?: string): Pile[] {
+export function searchPiles(all: readonly Found[], query: string, tokenId?: string, book: readonly Found[] = []): Pile[] {
   const dice = diceIn(query, tokenId);
-  const items = [...(dice ? [dice] : []), ...rank(query, all, LIMIT)];
-  return items.length ? [{ title: "", items }] : [];
+  const [here, there] = [ranked(query, all, LIMIT), ranked(query, book, LIMIT)];
+  // Um parecido não passa na frente de quem tem o nome certo, de um lado ou do outro.
+  const mesa = here.sure || !there.sure ? here.items : [];
+  const livro = there.sure || !here.sure ? there.items : [];
+  // Com os dois cheios, o livro precisa aparecer sem rolar a lista.
+  const top = [...(dice ? [dice] : []), ...mesa.slice(0, livro.length ? 6 : LIMIT)];
+  // "Teia" inteira é a magia, não a condição que fala em teia.
+  const named = (items: readonly Found[]) => items[0] !== undefined && plain(items[0].name) === plain(query.trim());
+  const swap = named(livro) && !named(top);
+  const piles = [
+    { title: swap ? "Na mesa" : "", items: top },
+    { title: "No livro", items: livro },
+  ];
+  return (swap ? piles.reverse() : piles).filter((p) => p.items.length > 0);
 }

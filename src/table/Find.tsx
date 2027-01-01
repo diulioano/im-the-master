@@ -1,16 +1,30 @@
 /** Achar: o fichário da mesa. Escreve-se o começo do nome, a ficha certa sai da gaveta e o Enter faz. */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
+import type { Page } from "../../shared/book";
 import { signed } from "../../shared/dice";
 import { monsterOf } from "../../shared/srd";
 import { Btn, Cutout, InkIcon, Modal, Paper, Tape } from "../ui/kit";
-import { attackText, catalogOf, openingPiles, searchPiles, type Act, type Art, type Found } from "./catalog";
+import { attackText, bookOf, catalogOf, openingPiles, searchPiles, type Act, type Art, type Found } from "./catalog";
 import { useTable } from "./ctx";
+import { itemShelf } from "./Pack";
+import { Glimpse, ruleShelf } from "./Reader";
 import { pieces } from "./search";
+import { spellShelf } from "./Spells";
 import { monsterRows } from "./hand";
 
 /** O que saiu da gaveta por último, enquanto a página estiver aberta. */
 let recent: string[] = [];
+/** As páginas lidas há pouco: o livro só abre depois que se digita, e elas precisam estar à mão antes. */
+let pages: Found[] = [];
+
+/** O livro só desce quando alguém escreve o bastante para procurar nele. */
+function useBook(on: boolean, gm: boolean) {
+  const [spells, items, rules] = [spellShelf.use(on), itemShelf.use(on), ruleShelf.use(on)];
+  const all = useMemo(() => bookOf({ spells: spells.all, items: items.all, rules: rules.all, gm }), [spells.all, items.all, rules.all, gm]);
+  const shelves = [spells, items, rules];
+  return { all, failed: shelves.some((s) => s.failed), loading: shelves.some((s) => !s.all && !s.failed), retry: () => shelves.forEach((s) => s.failed && s.retry()) };
+}
 
 type Props = { ready: boolean; playing: boolean; flat: boolean; act: (a: Act) => void; onClose: () => void };
 
@@ -45,7 +59,9 @@ function Drawer({ ready, playing, flat, act, onClose }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const tall = useVisible();
   const all = useMemo(() => catalogOf(view, { gm, picked: selection, ready, playing, flat }), [view, gm, selection, ready, playing, flat]);
-  const piles = useMemo(() => (query.trim() ? searchPiles(all, query) : openingPiles(all, recent, gm)), [all, query, gm]);
+  const asked = query.trim().length > 2;
+  const book = useBook(asked, gm);
+  const piles = useMemo(() => (query.trim() ? searchPiles(all, query, undefined, asked ? book.all : []) : openingPiles([...all, ...pages.filter((p) => gm || !(p.act?.do === "ler" && p.act.page.of === "monstro"))], recent, gm)), [all, query, gm, asked, book.all]);
   const items = piles.flatMap((p) => p.items);
   const on = Math.min(at, items.length - 1);
   const now = items[on];
@@ -59,7 +75,9 @@ function Drawer({ ready, playing, flat, act, onClose }: Props) {
   const choose = (f: Found) => {
     recent = [f.id, ...recent.filter((r) => r !== f.id)].slice(0, 6);
     if (!f.act) return;
-    onClose();
+    // O livro abre por cima: ao fechar, a busca está como ficou.
+    if (f.act.do === "ler") pages = [f, ...pages.filter((p) => p.id !== f.id)].slice(0, 6);
+    else onClose();
     act(f.act);
   };
   const press = (e: KeyboardEvent) => {
@@ -85,7 +103,7 @@ function Drawer({ ready, playing, flat, act, onClose }: Props) {
             aria-activedescendant={now ? `${id}${now.id}` : undefined}
             aria-autocomplete="list"
             aria-label="O que você procura?"
-            placeholder={gm ? "goblin, caído, capela…" : "furtividade, caído…"}
+            placeholder={gm ? "goblin, capela, teia…" : "furtividade, teia…"}
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
@@ -112,15 +130,26 @@ function Drawer({ ready, playing, flat, act, onClose }: Props) {
               })}
             </div>
           ))}
-          {!items.length && (
-            <p className="px-2 py-4">
-              Nada com esse nome. Procure por {gm ? "peça, sala, monstro, teste" : "ataque, perícia, peça"} ou regra.
+          {asked && book.failed ? (
+            <p className="px-2 py-2 text-sm">
+              O livro não abriu.{" "}
+              <button type="button" className="link" onClick={book.retry}>
+                Tentar de novo
+              </button>
             </p>
+          ) : asked && book.loading ? (
+            <p className="px-2 py-2 text-sm text-graphite">Procurando no livro…</p>
+          ) : (
+            !items.length && (
+              <p className="px-2 py-4">
+                Nada com esse nome. Procure por {gm ? "peça, sala, monstro, magia, item" : "ataque, perícia, magia, item"} ou regra.
+              </p>
+            )
           )}
         </div>
         <p className="border-t-[1.5px] border-dashed border-grid px-4 py-2 font-hand text-sm font-semibold text-graphite max-[819px]:hidden">↑ ↓ escolhem, Enter faz, Esc fecha.</p>
       </Paper>
-      {now && <Card key={now.id} item={now} go={() => choose(now)} />}
+      {now && <Card key={now.id} item={now} go={() => choose(now)} open={(page) => act({ do: "ler", page })} />}
     </div>
   );
 }
@@ -155,8 +184,10 @@ function Row({ id, item: f, on, query, point, choose }: { id: string; item: Foun
 }
 
 /** A ficha pautada que saiu da gaveta: o que é, por extenso, e o que o Enter faz. */
-function Card({ item: f, go }: { item: Found; go: () => void }) {
-  const beast = f.act?.do === "por" && f.act.what.kind === "monstro" ? f.act.what.monster : null;
+function Card({ item: f, go, open }: { item: Found; go: () => void; open: (p: Page) => void }) {
+  const page = f.act?.do === "ler" ? f.act.page : null;
+  // O resumo do monstro já está no site: não precisa descer o bestiário só para apontar.
+  const beast = f.act?.do === "por" && f.act.what.kind === "monstro" ? f.act.what.monster : page?.of === "monstro" ? page.id : null;
   const m = beast && monsterOf(beast);
   return (
     <Paper seed={f.name.length + 7} className="mt-9 -ml-1.5 flex min-h-[290px] w-[340px] shrink-0 rotate-[0.8deg] flex-col px-6 pt-4 pb-5 max-[819px]:hidden">
@@ -186,11 +217,17 @@ function Card({ item: f, go }: { item: Found; go: () => void }) {
           {m.note && <p className="border-b border-grid py-1.5 leading-snug">{m.note}</p>}
         </>
       )}
+      {page && !beast && <Glimpse page={page} />}
       {f.text && <p className="bg-[linear-gradient(transparent_calc(100%-1px),var(--color-grid)_1px)] bg-[size:100%_1.75rem] pt-0.5 leading-7">{whole(f.text)}</p>}
       {f.act && f.verb && (
         <Btn look="main" className="mt-auto max-w-full self-start [&]:mt-5" onClick={go}>
           <span className="truncate">{f.verb}</span>
         </Btn>
+      )}
+      {f.page && (
+        <button type="button" className="link mt-3 self-start text-sm" onClick={() => open(f.page!)}>
+          Ler a ficha completa
+        </button>
       )}
     </Paper>
   );

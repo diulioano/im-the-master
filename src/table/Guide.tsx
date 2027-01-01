@@ -83,7 +83,7 @@ const STEPS: Record<Side, Step[]> = {
       art: button(Search),
       text: (
         <>
-          Na lupa, escreva <On>furtiv</On> e role a perícia, ou <On>caído</On> e leia o que a condição faz. As ações do combate também estão lá, explicadas em duas frases.
+          Na lupa, escreva <On>furtiv</On> e role a perícia, ou <On>caído</On> e leia o que a condição faz. As ações do combate também estão lá, explicadas em duas frases. Escreva <On>bola de fogo</On> e leia a magia inteira: itens e regras também.
         </>
       ),
     },
@@ -166,7 +166,7 @@ const STEPS: Record<Side, Step[]> = {
       art: button(Search),
       text: (
         <>
-          <Key>Ctrl K</Key> ou a lupa. Escreva <On>gob</On> e ponha goblins no mapa, <On>refeit</On> e revele o refeitório, <On>agarrar</On> e leia a regra. No celular, ela está no nome da mesa.
+          <Key>Ctrl K</Key> ou a lupa. Escreva <On>gob</On> e ponha goblins no mapa, <On>refeit</On> e revele o refeitório, <On>agarrar</On> e leia a regra. Magias, itens e a ficha inteira de cada monstro abrem dali. No celular, ela está no nome da mesa.
         </>
       ),
     },

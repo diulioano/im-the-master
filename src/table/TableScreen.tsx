@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { BookOpen } from "lucide-react";
+import type { Page } from "../../shared/book";
 import { PENCILS } from "../../shared/character";
 import { areaCells, bandOf, bodiesIn, closedDoors, isCentered, isShot, metersApart, type Point } from "../../shared/aim";
 import { withMod, type Advantage } from "../../shared/dice";
@@ -39,6 +40,7 @@ import { Letters, useMail } from "./Letters";
 import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
+import { Reader } from "./Reader";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
@@ -142,6 +144,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /** A janela de itens: a própria mochila, ou o tesouro do mestre. */
   const [packing, setPacking] = useState(false);
   const [gift, setGift] = useState<LogView | null>(null);
+  /** O livro aberto. */
+  const [page, setPage] = useState<Page | null>(null);
   const stickers = useStickers(client);
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
@@ -897,7 +901,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -987,6 +991,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     guardar: () => setPacking(true),
   };
   const act = (a: Act) => {
+    if (a.do === "ler") return setPage(a.page);
+    setPage(null);
+    setFinding(false);
     // O que acontece no mapa precisa do mapa à vista.
     if (over && a.do !== "ficha" && a.do !== "pedir" && a.do !== "condicao") setColumn(false);
     if (a.do === "por") {
@@ -1197,6 +1204,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         )}
         <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} first={asking?.first} onClose={() => setAsking(null)} />
         <Find open={finding} onClose={() => setFinding(false)} ready={starter.ready} playing={gm ? view.turn !== null : hand !== null} flat={flat} act={act} />
+        {page && (gm || page.of !== "monstro") && <Reader key={JSON.stringify(page)} page={page} turn={setPage} act={act} onClose={() => setPage(null)} />}
         <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
         {packing && (gm ? <ItemPicker to={selection.flatMap((t) => t.charId ?? [])} onClose={() => setPacking(false)} /> : ownFull && <ItemPicker own={ownFull} onClose={() => setPacking(false)} />)}
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
