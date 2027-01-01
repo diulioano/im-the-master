@@ -287,6 +287,21 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Mochila e tesouro
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Guardar a mochila junto do resto da ficha | O jogador salva a ficha inteira: com o montador aberto, apagaria o que o mestre entregou nesse meio-tempo | Mora na ficha, e viaja no arquivo dela, mas só os comandos `item.*` mexem. Salvar a ficha ignora o que vier ali |
+| Trocar as anotações pela mochila | Quem já anotou os itens em texto perderia tudo | As anotações ficam. A lista é ao lado, e começa vazia |
+| Guardar o texto do item na ficha | Cada varinha levaria um parágrafo para o servidor, e a correção da tradução não chegaria | Guarda o nome. A ficha acha o texto pelo nome, e item inventado vive da anotação |
+| Abrir `itens-magicos.json` e `equipamentos.json` na mesa | 520 kB, com campos que ninguém lê | `shared/items.gen.json`, com 350 kB em disco, desce só quando alguém abre um item ou a janela de escolher |
+| Poção só rola, e a pessoa soma os PV | Dois passos para a coisa mais comum do combate | Um clique rola, cura e desconta. O mestre desfaz, e a poção volta |
+| Quem caiu beber a própria poção | A regra não deixa, e é o erro mais fácil de cometer | O site recusa e diz que um colega pode dar. Passar e dar de beber não conferem distância: isso é da mesa |
+| Cargas voltarem sozinhas ao amanhecer | Cada item tem a sua conta, e o site não sabe quando amanhece | Dois botões. O texto do item diz quanto volta |
+| Somar o peso | Pouca mesa usa, e o aviso seria barulho | O peso aparece em cada item, sem conta |
+| Tesouro entregue em segredo | Uma linha no diário contaria para todos | Vira bilhete para quem recebeu. Com "Fichas abertas", a mochila inteira é da mesa |
+| Arma na mochila já atacar | O site não sabe se ela está na mão | Arma do livro tem "Pôr nos ataques". A mágica se monta em Ataques |
+
 ## O diário
 
 | Dúvida | Risco | Ficou |

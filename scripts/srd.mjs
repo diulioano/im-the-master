@@ -3,7 +3,7 @@
  * A estrutura e os números vêm da 5e-database (MIT), num commit fixo; o texto
  * em português mora em scripts/srd-pt/, indexado pelo trecho em inglês.
  *
- *   node scripts/srd.mjs                  grava public/srd/*.json
+ *   node scripts/srd.mjs                  grava public/srd/*.json e as versões enxutas de shared/ (spells.gen.json e items.gen.json)
  *   node scripts/srd.mjs --faltam x.json  grava o que ainda não tem tradução
  */
 import { createHash } from "node:crypto";
@@ -187,17 +187,67 @@ function grimoire({ magias, subclasses }) {
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "pt-BR"));
 }
 
+/** Equipamento e itens mágicos no formato que a mochila usa. Ver shared/items.ts. */
+function trove({ equipamentos, "itens-magicos": magicos }) {
+  const kg = (e) => (e.weight ? { kg: e.weight } : {});
+  const KIND = { weapon: "Armas e armaduras", armor: "Armas e armaduras", tools: "Ferramentas", "mounts-and-vehicles": "Montarias", "adventuring-gear": "Aventura" };
+  const sentence = (parts) => parts.filter(Boolean).join(", ");
+  const stat = (e) => {
+    if (e.damage) return sentence([`${e.damage.damage_dice} ${e.damage.damage_type.name.toLowerCase()}`, e.two_handed_damage && `${e.two_handed_damage.damage_dice} em duas mãos`, ...e.properties.filter((p) => !["monk", "versatile"].includes(p.index)).map((p) => p.name.toLowerCase())]);
+    if (e.armor_class) return sentence([`${e.armor_category === "Escudo" ? "+" : ""}${e.armor_class.base} de CA${e.armor_class.dex_bonus ? ` + DES${e.armor_class.max_bonus ? ` (até ${e.armor_class.max_bonus})` : ""}` : ""}`, e.str_minimum && `Força ${e.str_minimum}`, e.stealth_disadvantage && "desvantagem em Furtividade"]);
+    if (e.vehicle_category) return sentence([e.speed && `anda ${String(e.speed.quantity).replace(".", ",")} ${e.speed.unit}`, e.capacity && `carrega ${e.capacity}`]);
+    return "";
+  };
+  const gear = equipamentos.map((e) => ({
+    name: e.name,
+    en: e.name_en,
+    kind: e.contents?.length ? "Pacotes" : KIND[e.equipment_category.index],
+    cost: `${e.cost.quantity.toLocaleString("pt-BR")} ${e.cost.unit}`,
+    ...kg(e),
+    ...(stat(e) ? { stat: stat(e) } : {}),
+    text: [...(e.desc ?? []), ...(e.special ?? [])],
+    // "O kit tem dez usos": o único equipamento comum que conta uso.
+    ...(e.index === "healers-kit" ? { charges: 10 } : {}),
+    ...(e.quantity ? { lot: e.quantity } : {}),
+    ...(e.contents?.length ? { pack: e.contents.map((c) => [c.item.name, c.quantity]) } : {}),
+  }));
+  // Quem tem variantes é só o título delas: na mochila entra a "Munição +1", não a "+1, +2 ou +3".
+  const magic = magicos.filter((m) => !m.variants.length).map((m) => {
+    const [line, ...text] = m.desc;
+    const said = text.join(" ");
+    const charges = /(?:tem|com|possui) (\d+) (?:cargas|contas|usos)/.exec(said)?.[1];
+    const heal = m.equipment_category.index === "potion" && /recupera (\d+d\d+(?: \+ \d+)?) pontos de vida/.exec(said)?.[1];
+    return {
+      name: m.name,
+      en: m.name_en,
+      kind: ["potion", "scroll"].includes(m.equipment_category.index) ? "Poções e pergaminhos" : "Mágicos",
+      rarity: m.rarity.name.toLowerCase(),
+      stat: line,
+      text,
+      ...(charges ? { charges: Number(charges) } : {}),
+      ...(heal ? { heal: heal.replace(/ /g, "") } : {}),
+    };
+  });
+  return [...gear, ...magic].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+/** O que a tela lê sem passar por public/srd/: entra no pacote do site, e por isso existe também na demonstração. */
+const lean = async () => {
+  await writeFile(new URL("shared/spells.gen.json", root), `${JSON.stringify(grimoire(built))}\n`);
+  await writeFile(new URL("shared/items.gen.json", root), `${JSON.stringify(trove(built))}\n`);
+};
+
 const at = process.argv.indexOf("--faltam");
 if (at > 0) {
   await writeFile(process.argv[at + 1], JSON.stringify([...missing.values()]));
   console.log(`${missing.size} trechos sem tradução`);
 } else if (local) {
-  await writeFile(new URL("shared/spells.gen.json", root), `${JSON.stringify(grimoire(built))}\n`);
-  console.log("shared/spells.gen.json atualizado a partir de public/srd/");
+  await lean();
+  console.log("shared/spells.gen.json e shared/items.gen.json atualizados a partir de public/srd/");
 } else {
   if (missing.size) throw new Error(`${missing.size} trechos sem tradução. Rode com --faltam para ver quais.`);
   await mkdir(new URL("public/srd/", root), { recursive: true });
   for (const [name, items] of Object.entries(built)) await writeFile(new URL(`public/srd/${name}.json`, root), `${JSON.stringify(items)}\n`);
-  await writeFile(new URL("shared/spells.gen.json", root), `${JSON.stringify(grimoire(built))}\n`);
-  console.log(`${Object.keys(built).length} arquivos em public/srd/ e shared/spells.gen.json`);
+  await lean();
+  console.log(`${Object.keys(built).length} arquivos em public/srd/, shared/spells.gen.json e shared/items.gen.json`);
 }

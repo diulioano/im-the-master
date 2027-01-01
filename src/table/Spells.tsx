@@ -9,36 +9,15 @@ import { ABILITY_NAME, classOf, type Ability } from "../../shared/srd";
 import { plain } from "../../shared/import";
 import { spellArea, stayOf } from "../../shared/zones";
 import { Btn, Dialog, Field } from "../ui/kit";
+import { BookText, shelfOf } from "./Book";
 import { SpellForm } from "./Attacks";
 import { useTable, type AttackAsk } from "./ctx";
 import { EndFocus } from "./Focus";
 import type { FullSheet } from "./Sheet";
 
-/** O grimório é grande: só desce quando alguém abre a ficha de quem conjura. */
-let loading: Promise<Spell[]> | null = null;
-let ready: Spell[] | null = null;
-const load = () =>
-  (loading ??= import("../../shared/spells.gen.json").then(
-    (m) => (ready = m.default as unknown as Spell[]),
-    (e: unknown) => ((loading = null), Promise.reject(e)),
-  ));
-
-function useSpells(): { all: Spell[] | null; failed: boolean; retry: () => void } {
-  const [all, setAll] = useState(ready);
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    load().then(
-      (list) => live && setAll(list),
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [tries]);
-  return { all, failed, retry: () => (setFailed(false), setTries((n) => n + 1)) };
-}
+/** Só quem conjura abre. */
+export const spellShelf = shelfOf<Spell>(() => import("../../shared/spells.gen.json"));
+const useSpells = spellShelf.use;
 
 const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
 /** "3 truques e 1 magia"; vazio quando não falta nada. */
@@ -139,11 +118,7 @@ function About({ spell: s }: { spell: Spell }) {
           </div>
         ))}
       </dl>
-      {s.text.map((p, i) => (
-        <p key={i} className="mt-1 leading-snug whitespace-pre-line">
-          {p.replace(/\*\*\*|\*\*|###? /g, "")}
-        </p>
-      ))}
+      <BookText text={s.text} />
     </>
   );
 }

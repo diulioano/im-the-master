@@ -14,6 +14,7 @@ A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, p
 - **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
 - **Magias e habilidades:** quem conjura escolhe na ficha, vendo dano, alcance e concentração na própria lista, ou deixa o site sugerir o que falta. Lê o texto, lança ou rola ataque, dano e cura com animação desenhada à mão e som no tabuleiro — vale para todas as magias do SRD e também para os talentos de classe, traços raciais e poderes em Recursos. Marcar o espaço ou a bolinha gasta continua num clique separado. Passar da conta avisa, mas não trava.
 - **Arma mágica ou ataque próprio:** em "Ataques", na ficha, ou em "Equipamento", no montador. Parte de uma arma do livro e ganha nome, bônus de +1 a +3, dano extra (`1d6` de fogo) e, se precisar, outro dado, tipo ou atributo. A ficha refaz a conta, e o golpe sai da cor do elemento. Ao trazer uma ficha pronta, arma com o mesmo tanto a mais no acerto e no dano já entra como mágica.
+- **Mochila:** itens do livro ou inventados, com quantidade, cargas e anotação. Poção de cura tem botão: rola, cura e gasta uma, em quem bebe ou num colega caído. Tocha, pergaminho e munição descontam ao usar. Abrir o item mostra o texto do livro, e dali ele passa para outra pessoa.
 - **Baixar:** a ficha vira um arquivo que entra em outra mesa.
 
 Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:
@@ -24,7 +25,7 @@ node scripts/classes.mjs
 
 ## Base do SRD em português
 
-Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A ficha lê as magias (`shared/spells.gen.json`, a versão enxuta que o mesmo script grava); os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. O resto da base ainda não aparece na tela.
+Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A ficha lê as magias e a mochila lê os itens (`shared/spells.gen.json` e `shared/items.gen.json`, as versões enxutas que o mesmo script grava); os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. O resto da base ainda não aparece na tela.
 
 Se a base ganhar um monstro: acrescente o id em `BATCHES`, em `scripts/monstros.mjs`; rode `node scripts/monstros.mjs`, que grava `shared/monsters.gen.ts`; e desenhe em `src/ink`, com a chave igual ao id: `animals.ts` tem os animais, `people.ts` gente, licantropos, gigantes e mortos-vivos, `dragons.ts` os dragões, `beasts.ts` os primeiros lotes e `strange.ts` o resto. Os moldes ficam em `molds.ts`. `node scripts/monstros.mjs --faltam` lista os que ainda não vieram, e `pnpm test` cobra o desenho de todos.
 
@@ -124,7 +125,7 @@ O site conta, mas não proíbe: quem arrasta a peça para mais longe só vê qua
 
 `Ctrl+K`, `/` ou a lupa. Escreva o começo do nome, sem se preocupar com acento, e o Enter faz.
 
-- **Quem joga** acha os próprios ataques, perícias e resistências, e a ficha dos colegas.
+- **Quem joga** acha os próprios ataques, perícias e resistências, o que dá para gastar na mochila e a ficha dos colegas.
 - **O mestre** acha as peças do mapa, salas para revelar, mapas, testes para pedir, condições e tudo que dá para pôr na mesa.
 - **Todos** acham as regras: o que cada condição faz e as ações do combate, em poucas frases.
 
@@ -160,6 +161,7 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
+- **Tesouro:** "Entregar tesouro", no caderno do mestre ou no `Ctrl+K`, põe itens e ouro direto na mochila de quem achou. Quem recebe vê um papel na hora, e o diário guarda. "Só quem recebe fica sabendo" manda por bilhete.
 - **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
 - **Concentração:** quem lança uma magia de concentração fica com ela marcada na peça e no varal, e quem olha a peça lê o nome. Levou dano? Sobe um papel com a resistência de Constituição e a CD já calculada. Lançar outra avisa antes qual vai acabar. Largar é um clique, na ficha ou no bilhete da vez, e o mestre pode dispensar o teste.
 - **Áreas que ficam:** Teia, Nuvem de névoa, Raio lunar e as outras magias que duram continuam no mapa depois de lançadas, com nome e rodadas. A caixa "Fica no mapa", na mira, desliga isso. Quem lançou arrasta a área pela etiqueta, muda o prazo ou apaga. Guardiões espirituais e outras auras andam junto com a pessoa. Com a ferramenta "Área", o mestre põe as dele: círculo, quadrado, cone ou linha, à vista ou escondida. Clicar na etiqueta diz quem está dentro e, para o mestre, seleciona todos. Acabou o prazo ou a concentração? Um papel avisa, e quem apaga é a mesa.

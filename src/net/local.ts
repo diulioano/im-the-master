@@ -3,6 +3,7 @@
  * própria visão, em JSON, como receberia do servidor: nada atravessa por fora.
  */
 import { cryptoRng } from "../../shared/dice";
+import { named } from "../../shared/items";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
 import { withEverySample } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
@@ -32,10 +33,11 @@ export class LocalRoom {
       data: {
         ...draftCharacter("Aurora", "elfo", "mago", "#2f6fde", 3),
         spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "flaming-sphere", "web"],
+        items: [named("Poção de cura", 2), named("Tocha", 5), named("Corda de cânhamo (15 m)"), { ...named("Varinha de mísseis mágicos"), charges: { left: 5, max: 7 }, note: "Achada na primeira noite. Falta uma lasca na ponta." }].map((i, n) => ({ ...i, id: `m${n}` })),
         notes: "Procurando o irmão, que desceu na mina há três dias.",
       },
     });
-    this.run("teo", { t: "ficha.salvar", data: draftCharacter("Brom", "anao", "guerreiro", "#e23b3b", 3) });
+    this.run("teo", { t: "ficha.salvar", data: { ...draftCharacter("Brom", "anao", "guerreiro", "#e23b3b", 3), items: [{ ...named("Poção de cura"), id: "m0" }, { ...named("Pé de cabra"), id: "m1" }] } });
     const at = [[8, 7], [9, 8]] as const;
     Object.values(this.state.sheets).forEach((s, i) => this.run("nina", { t: "peca.por", mapId: this.state.activeMapId!, x: at[i]![0], y: at[i]![1], what: { kind: "personagem", charId: s.id } }));
     this.run("nina", { t: "narrar", text: "A neve engoliu a trilha. Lá na frente, a boca da mina respira um ar morno que não devia existir." });

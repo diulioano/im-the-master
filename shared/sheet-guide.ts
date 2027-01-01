@@ -7,6 +7,7 @@ import { counterOf } from "./classes";
 import { derive, finalAbilities, modOf, proficiencyOf, type Character } from "./character";
 import { signed, withMod } from "./dice";
 import { plain } from "./import";
+import { named, type NewItem } from "./items";
 import {
   ABILITIES,
   STANDARD_ARRAY,
@@ -559,38 +560,29 @@ export const ADVENTURE_PACKS: readonly AdventurePack[] = [
   },
 ];
 
-export type UsefulItem = { id: string; name: string; cost: string; about: string };
+/** O pacote aberto, pronto para a mochila: "10× Tocha" são dez tochas. */
+export const packItems = (pack: AdventurePack): NewItem[] =>
+  pack.items.map((line) => {
+    const m = /^(\d+)× (.+)$/.exec(line);
+    return m ? named(m[2]!, Number(m[1])) : named(line);
+  });
+
+export type UsefulItem = { id: string; name: string; cost: string; about: string; /** O que entra na mochila, com o nome do livro. */ gives: NewItem };
 
 export const USEFUL_ITEMS: readonly UsefulItem[] = [
-  { id: "pocao", name: "Poção de cura", cost: "50 PO", about: "Ação: recupera 2d4+2 PV." },
-  { id: "corda", name: "Corda de cânhamo (15 m)", cost: "1 PO", about: "Amarrar, escalar e puxar aliados." },
-  { id: "tochas", name: "Tochas (5)", cost: "5 PC", about: "Luz plena 6 m, penumbra mais 6 m (1 h)." },
-  { id: "kitcurandeiro", name: "Kit de curandeiro", cost: "5 PO", about: "10 usos: estabiliza quem está a 0 PV sem teste." },
-  { id: "ferramentasladrao", name: "Ferramentas de ladrão", cost: "25 PO", about: "Abrir fechaduras e desarmar armadilhas." },
-  { id: "pedecabra", name: "Pé de cabra", cost: "2 PO", about: "Vantagem em Força para forçar portas e caixotes." },
-  { id: "lanterna", name: "Lanterna furta-fogo", cost: "10 PO", about: "Cone de luz plena 18 m + 18 m penumbra (6 h/óleo)." },
-  { id: "simbolosagrado", name: "Símbolo sagrado (amuleto)", cost: "5 PO", about: "Substitui materiais baratos de magias divinas." },
-  { id: "focoarcano", name: "Foco arcano (cristal)", cost: "10 PO", about: "Substitui materiais baratos de magias arcanas." },
-  { id: "grimorio", name: "Grimório", cost: "50 PO", about: "Caderno de couro onde o mago guarda e copia magias." },
+  { id: "pocao", name: "Poção de cura", cost: "50 PO", about: "Ação: recupera 2d4+2 PV.", gives: named("Poção de cura") },
+  { id: "corda", name: "Corda de cânhamo (15 m)", cost: "1 PO", about: "Amarrar, escalar e puxar aliados.", gives: named("Corda de cânhamo (15 m)") },
+  { id: "tochas", name: "Tochas (5)", cost: "5 PC", about: "Luz plena 6 m, penumbra mais 6 m (1 h).", gives: named("Tocha", 5) },
+  { id: "kitcurandeiro", name: "Kit de curandeiro", cost: "5 PO", about: "10 usos: estabiliza quem está a 0 PV sem teste.", gives: { ...named("Kit de curandeiro"), charges: { left: 10, max: 10 } } },
+  { id: "ferramentasladrao", name: "Ferramentas de ladrão", cost: "25 PO", about: "Abrir fechaduras e desarmar armadilhas.", gives: named("Ferramentas de ladrão") },
+  { id: "pedecabra", name: "Pé de cabra", cost: "2 PO", about: "Vantagem em Força para forçar portas e caixotes.", gives: named("Pé de cabra") },
+  { id: "lanterna", name: "Lanterna furta-fogo", cost: "10 PO", about: "Cone de luz plena 18 m + 18 m penumbra (6 h/óleo).", gives: named("Lanterna furta-fogo") },
+  { id: "simbolosagrado", name: "Símbolo sagrado (amuleto)", cost: "5 PO", about: "Substitui materiais baratos de magias divinas.", gives: named("Amuleto") },
+  { id: "focoarcano", name: "Foco arcano (cristal)", cost: "10 PO", about: "Substitui materiais baratos de magias arcanas.", gives: named("Cristal") },
+  { id: "grimorio", name: "Grimório", cost: "50 PO", about: "Caderno de couro onde o mago guarda e copia magias.", gives: named("Grimório") },
 ];
 
 export const NOTES_LIMIT = 4000;
-
-export function hasNoteItem(notes: string, text: string): boolean {
-  return plain(notes).includes(plain(text));
-}
-
-export function appendItemToNotes(notes: string, text: string): string {
-  const clean = text.trim();
-  if (!clean || hasNoteItem(notes, clean)) return notes;
-  const trimmed = notes.trimEnd();
-  const next = trimmed ? `${trimmed}\n- ${clean}` : `- ${clean}`;
-  return next.length <= NOTES_LIMIT ? next : notes;
-}
-
-export function packNoteText(pack: AdventurePack): string {
-  return `${pack.name}: ${pack.items.join(", ")}.`;
-}
 
 /* ---------- nomes sugeridos por raça ---------- */
 

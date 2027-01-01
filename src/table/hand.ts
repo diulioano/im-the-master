@@ -4,7 +4,7 @@ import { guessEffectKind, monsterAttackEffect, type AbilityAction } from "../../
 import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
 import { bodiesIn, closedDoors } from "../../shared/aim";
 import { isProp } from "../../shared/room";
-import type { TokenView, View, ZoneView } from "../../shared/view";
+import type { LogView, TokenView, View, ZoneView } from "../../shared/view";
 import { onFoot } from "../../shared/walk";
 import { zoneCells } from "../../shared/zones";
 import type { AttackAsk, AttackRow } from "./ctx";
@@ -15,6 +15,9 @@ export function insideOf({ map, tokens }: View, z: ZoneView): TokenView[] {
   const cells = new Set(zoneCells({ ...map, doors: closedDoors(map, tokens) }, z, z.on ? tokens.find((t) => t.id === z.on) : undefined));
   return bodiesIn(map, cells, tokens).filter((t) => !isProp(t.look) && t.id !== z.on);
 }
+
+/** As linhas do diário que puseram algo na mochila deste personagem. */
+export const giftsTo = (lines: readonly LogView[], name: string): LogView[] => lines.filter((l) => l.kind === "tesouro" && (l.text.startsWith("ganhou ") ? l.who === name : l.text.endsWith(` a ${name}.`)));
 
 /** Quem não está no bestiário anda como gente. */
 const USUAL = 9;

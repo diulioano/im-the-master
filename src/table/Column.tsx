@@ -14,6 +14,7 @@ import { deathText } from "./Death";
 import { monsterRows } from "./hand";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
+import { ItemPicker } from "./Pack";
 import { Plan } from "./Plan";
 import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
 import { ClockShelf } from "./Clocks";
@@ -219,6 +220,7 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
   const { view, online, run } = useTable();
   /** A ficha que o primeiro clique marcou: apagar não tem volta. */
   const [armed, setArmed] = useState<string | null>(null);
+  const [giving, setGiving] = useState(false);
   const shown = view.sheets.find((s): s is FullSheet => s.full && s.id === open);
   if (shown)
     return (
@@ -262,11 +264,17 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
         })}
       </ul>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {view.sheets.length > 0 && (
+          <Btn look="main" onClick={() => setGiving(true)}>
+            <InkIcon name="bolsa" size={20} /> Entregar tesouro
+          </Btn>
+        )}
         <Btn onClick={() => onMake()}>Recortar personagem</Btn>
         <button type="button" className="link" onClick={() => onMake(true)}>
           Trazer uma ficha
         </button>
       </div>
+      {giving && <ItemPicker to={[]} onClose={() => setGiving(false)} />}
       <label className="mt-5 flex cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 accent-pen" checked={view.table.openSheets} onChange={(e) => void run({ t: "mesa.editar", openSheets: e.target.checked })} />
         <span>

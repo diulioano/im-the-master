@@ -527,7 +527,7 @@ describe("o mestre devolve o que tirou", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar"]);
+  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
@@ -546,6 +546,8 @@ describe("permissões", () => {
       { t: "inspirar", sheetId: "x", on: true }, { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
       { t: "concentrar", tokenId: t, spell: "Teia" }, { t: "concentrar.rolar", tokenId: t, of: "x" },
       { t: "area.por", mapId: m, name: "x", kind: "fogo", area: { shape: "circulo", size: 3, x: 5, y: 5 } }, { t: "area.mover", zoneId: "x", x: 1, y: 1 }, { t: "area.editar", zoneId: "x", rounds: 2 }, { t: "area.tirar", zoneIds: ["x"] },
+      { t: "item.por", sheetId: "x", items: [{ name: "Corda", qty: 1 }] }, { t: "item.mudar", sheetId: "x", itemId: "x", to: { qty: 2 } }, { t: "item.tirar", sheetId: "x", itemId: "x" }, { t: "item.usar", sheetId: "x", itemId: "x" },
+      { t: "item.passar", sheetId: "x", itemId: "x", qty: 1, toId: "y" }, { t: "item.entregar", sheetIds: ["x"], items: [], gold: 1 },
     ];
   };
 
@@ -627,6 +629,9 @@ describe("transmissão e gravação", () => {
       [GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 6 }],
       [GM, { t: "iniciativa.entrar", tokenIds: [foe("Anciã").id] }],
       [LIA, { t: "gasto", sheetId: sheetOf(LIA).id, pool: "e1", by: 2 }],
+      [LIA, { t: "item.por", sheetId: sheetOf(LIA).id, items: [{ name: "Corda", qty: 1 }] }],
+      [GM, { t: "item.entregar", sheetIds: [sheetOf(LIA).id, sheetOf(TEO).id], items: [{ name: "Poção de cura", qty: 2, once: true, heal: "2d4+2" }], gold: 30 }],
+      [GM, { t: "item.entregar", sheetIds: [sheetOf(LIA).id], items: [{ name: "Chave de osso", qty: 1 }], quiet: true }],
       [LIA, { t: "efeito", name: "Teia", kind: "natureza", form: "area", verb: "lançou", focus: "Teia", area: { shape: "quadrado", size: 6, x: 9, y: 9 }, stays: { name: "Teia", rounds: 10 } }],
       [GM, { t: "area.por", mapId: m.id, name: "Óleo em chamas", kind: "fogo", area: { shape: "circulo", size: 3, x: 8, y: 9 }, rounds: 3 }],
       [GM, { t: "efeito", name: "Nuvem", kind: "veneno", form: "onda", verb: "lançou", tokenId: foes[1]!, stays: { name: "Nuvem", around: 3, follows: true } }],

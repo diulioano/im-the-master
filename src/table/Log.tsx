@@ -70,7 +70,7 @@ const Line = memo(function Line({ line, text, brief, clock }: { line: LogView; t
       <span className="font-semibold" style={{ color: line.color ? `color-mix(in oklab, ${line.color} 62%, #101840)` : "var(--color-pen)" }}>
         {line.who}
       </span>{" "}
-      <span className={`${line.kind === "dano" ? "text-red" : line.kind === "cura" ? "text-ok" : ""} ${gone ? "line-through opacity-60" : ""}`}>
+      <span className={`${line.kind === "dano" ? "text-red" : line.kind === "cura" ? "text-ok" : line.kind === "tesouro" ? "font-semibold text-pen" : ""} ${gone ? "line-through opacity-60" : ""}`}>
         {text}
         {roll && ": "}
       </span>
@@ -134,7 +134,7 @@ export function LogLines({ groups, brief }: { groups: Group[]; brief?: boolean }
 /** O que o mestre contou se perde no meio de cem rolagens, e quem faltou quer ler só a história. */
 const PARTS = [
   { id: "tudo", name: "Tudo", has: () => true, empty: "Rolagens, golpes e passos da sessão ficam anotados aqui." },
-  { id: "historia", name: "História", has: (l: LogView) => ["narracao", "resumo", "sessao", "bilhete"].includes(l.kind), empty: "O que o mestre narrar e os seus bilhetes ficam aqui." },
+  { id: "historia", name: "História", has: (l: LogView) => ["narracao", "resumo", "sessao", "bilhete", "tesouro"].includes(l.kind), empty: "O que o mestre narrar e os seus bilhetes ficam aqui." },
   { id: "dados", name: "Rolagens", has: (l: LogView) => l.roll !== undefined, empty: "Ninguém rolou nada ainda." },
 ] as const;
 

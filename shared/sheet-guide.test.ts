@@ -4,22 +4,18 @@ import { derive, draftCharacter } from "./character";
 import {
   ADVENTURE_PACKS,
   BACKGROUNDS,
-  NOTES_LIMIT,
   POINT_BUY_BUDGET,
   RACE_NAMES,
   SHIELD_COST,
   SHIELD_WEIGHT,
   WEAPON_PROPS,
-  appendItemToNotes,
   armorPreview,
   assignScoresByClass,
   classProficiencySummary,
   hasArmorProficiency,
-  hasNoteItem,
   hasWeaponProficiency,
   isStandardArray,
   nextPointCost,
-  packNoteText,
   pointBuySpent,
   roll4d6Set,
   shieldPreview,
@@ -245,13 +241,4 @@ describe("atributos, nomes, antecedentes e mochila", () => {
     expect(BACKGROUNDS.length).toBe(9);
   });
 
-  test("appendItemToNotes adiciona sem duplicar e respeita o limite", () => {
-    const line = packNoteText(ADVENTURE_PACKS[0]!);
-    const once = appendItemToNotes("", line);
-    expect(once).toBe(`- ${line}`);
-    expect(hasNoteItem(once, ADVENTURE_PACKS[0]!.name)).toBe(true);
-    expect(appendItemToNotes(once, line)).toBe(once);
-    const full = "a".repeat(NOTES_LIMIT - 2);
-    expect(appendItemToNotes(full, "Corda")).toBe(full);
-  });
 });

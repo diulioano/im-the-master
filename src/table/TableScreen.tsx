@@ -34,10 +34,11 @@ import { InspirationCall } from "./Inspiration";
 import { renewed, toggled, type Used } from "./Economy";
 import { FocusCalls } from "./Focus";
 import { NextUp, TurnCard } from "./TurnCard";
-import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
+import { giftsTo, covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
 import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
+import { GiftCall, ItemPicker } from "./Pack";
 import { Pile } from "./Pile";
 import { LastTime, RecapEditor } from "./Recap";
 import type { FullSheet } from "./Sheet";
@@ -119,6 +120,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
   /** Ficha com a escolha de magias aberta, vinda do aviso. */
   const [picking, setPicking] = useState<string | null>(null);
+  const ownFull = view.you.role === "jogador" ? view.sheets.find((s): s is FullSheet => s.full && s.ownerId === view.you.userId) : undefined;
   const scribe = view.sheets.find((s): s is FullSheet => s.full && s.id === picking);
   const [maker, setMaker] = useState<{ sheet?: FullSheet; bring?: boolean } | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -137,6 +139,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [asking, setAsking] = useState<{ preset: string[] | null; first?: TrialWhat } | null>(null);
   const [recapping, setRecapping] = useState(false);
   const [askingRest, setAskingRest] = useState<Rest | null>(null);
+  /** A janela de itens: a própria mochila, ou o tesouro do mestre. */
+  const [packing, setPacking] = useState(false);
+  const [gift, setGift] = useState<LogView | null>(null);
   const stickers = useStickers(client);
   const [flat, setFlatState] = useState(false);
   const [wide, setWide] = useState(window.innerWidth);
@@ -455,6 +460,9 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         const now = client.snapshot().view;
         if (lines.some((l) => l.note?.to === now?.you.userId)) play("bilhete");
         if (!master && lines.some((l) => l.kind === "descanso" && now?.sheets.some((s) => s.ownerId === now.you.userId && s.data.name === l.who))) play("bilhete");
+        const own = master ? undefined : now?.sheets.find((s) => s.ownerId === now.you.userId);
+        const got = own && giftsTo(lines, own.data.name).at(-1);
+        if (got) setGift(got), play("cola");
         const dice = lines.flatMap((l) => l.roll?.dice ?? []).length;
         if (dice && !document.hidden) {
           play("dados", { dice });
@@ -951,6 +959,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     setTab("dois");
   };
 
+  const openPack = () => {
+    setColumn(true);
+    setTab("um");
+    setTimeout(() => document.querySelector('#fichario [data-part="Mochila"]')?.scrollIntoView({ block: "start" }), 60);
+  };
+
   /* ---------- achar ---------- */
 
   const starter = startOf(view, run);
@@ -969,6 +983,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     camera: () => setFlat(!flat),
     enquadrar: () => board.current?.whole(),
     medir: () => setMeasuring(true),
+    tesouro: () => setPacking(true),
+    guardar: () => setPacking(true),
   };
   const act = (a: Act) => {
     // O que acontece no mapa precisa do mapa à vista.
@@ -1000,6 +1016,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (a.do === "atacar") return attack(a.row, a.row.hit === undefined ? "dano" : "golpe");
     if (a.do === "condicao") return void toggleCondition(run, selection, a.condition);
     if (a.do === "ferramenta") return setVerb(a.verb);
+    if (a.do === "item") return void run({ t: "item.usar", sheetId: a.sheetId, itemId: a.itemId });
     deeds[a.what]();
   };
   // Deitado, o varal só sai da gaveta no combate: fora dele, quem precisa de lugar é o mapa.
@@ -1093,6 +1110,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
                 {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
                 {!hidden && <InspirationCall />}
+                {!hidden && gift && <GiftCall key={gift.id} line={gift} onOpen={() => (setGift(null), openPack())} onDone={() => setGift(null)} />}
                 {!hidden && undoSlip}
                 {!hidden && goneSlip}
                 {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
@@ -1180,6 +1198,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <AskTrial key={asking ? "a" : "b"} open={asking !== null} preset={asking?.preset ?? null} first={asking?.first} onClose={() => setAsking(null)} />
         <Find open={finding} onClose={() => setFinding(false)} ready={starter.ready} playing={gm ? view.turn !== null : hand !== null} flat={flat} act={act} />
         <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
+        {packing && (gm ? <ItemPicker to={selection.flatMap((t) => t.charId ?? [])} onClose={() => setPacking(false)} /> : ownFull && <ItemPicker own={ownFull} onClose={() => setPacking(false)} />)}
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />
 

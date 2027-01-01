@@ -25,9 +25,10 @@ export type Act =
   | { do: "atacar"; row: AttackRow }
   | { do: "condicao"; condition: ConditionId }
   | { do: "ferramenta"; verb: Verb }
+  | { do: "item"; sheetId: string; itemId: string }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
-export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir";
+export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar";
 export type Art = { look: string } | { of: CharacterSummary } | { icon: string };
 export type Found = {
   id: string;
@@ -73,6 +74,8 @@ function own(view: View): Found[] {
   const die = (name: string, mod: number, kind: string, text: string, words: string, icon = "dado"): Found => ({ id: `rolar:${name}`, name, words: `rolar ${words}`, kind, value: signed(mod), text, art: { icon }, act: { do: "rolar", formula: withMod("1d20", mod), label: name, ...(token ? { tokenId: token.id } : {}) }, verb: `Rolar ${signed(mod)}` });
   return [
     ...attacks(token ? rowsOf(view, token) : sheetRows(d), "ataque"),
+    // Só o que se gasta: o resto da mochila lê-se na ficha.
+    ...(s.data.items ?? []).filter((i) => i.once || i.heal).map((i): Found => ({ id: `item:${i.id}`, name: i.name, words: "mochila item usar beber", kind: "mochila", ...(i.qty > 1 ? { value: `× ${i.qty}` } : {}), text: i.heal ? `Rola ${i.heal} de cura e gasta uma.` : "Gasta uma e anota no diário.", art: { icon: "bolsa" }, act: { do: "item", sheetId: s.id, itemId: i.id }, verb: i.heal ? "Beber" : "Usar" })),
     ...SKILL_IDS.map((k) => {
       const { mod, proficient, expert } = d.skills[k];
       return die(SKILLS[k].name, mod, "perícia", `${SKILL_RULES[k].text} Usa ${ABILITY_NAME[SKILLS[k].ability]}${expert ? ", com proficiência em dobro" : proficient ? ", com proficiência" : ""}.`, `pericia teste ${SKILL_RULES[k].words}`);
@@ -141,6 +144,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
     deed("teste", "Pedir um teste", "dado", "Escolher", "Cada jogador recebe um botão, e os números chegam juntos.", "pericia rolar"),
     deed("curto", "Descanso curto", "luz", "Chamar", "Uma hora. Cada um gasta dados de vida se quiser.", "descansar short rest"),
     deed("longo", "Descanso longo", "luz", "Chamar", "Oito horas. Enche os PV e devolve as magias.", "descansar dormir long rest"),
+    ...(view.sheets.length ? [deed("tesouro", "Entregar tesouro", "bolsa", "Escolher", "Item do livro, coisa inventada ou ouro, direto na mochila de quem achou.", "dar item pocao ouro recompensa loot mochila")] : []),
     deed("travar", view.table.locked ? "Soltar o movimento" : "Travar o movimento", "mover", view.table.locked ? "Soltar" : "Travar", "Travado, só você move as peças.", "cadeado jogadores"),
   ];
 }
@@ -161,6 +165,7 @@ export function catalogOf(view: View, o: { gm: boolean; picked: readonly TokenVi
         ]
       : []),
     deed("diario", "Diário", "livro", "Abrir", "Tudo o que foi dito e rolado.", "log historico conversa chat"),
+    ...(player && view.sheets.some((s) => s.full && s.ownerId === view.you.userId) ? [deed("guardar", "Pôr na mochila", "bolsa", "Escolher", "Equipamento, item mágico ou coisa inventada.", "item comprar guardar equipamento inventario")] : []),
     ...(player ? [deed("bilhete", "Bilhete para o mestre", "livro", "Escrever", "Só o mestre lê.", "mensagem segredo falar")] : []),
     ...(view.map ? [deed("camera", o.flat ? "Ver em pé" : "Ver de cima", "mapa", "Mudar", "Troca o jeito de ver o mapa.", "camera topo isometrico"), deed("enquadrar", "Mapa inteiro", "mapa", "Enquadrar", "A câmera se afasta até caber tudo.", "camera zoom")] : []),
     deed("guia", "Como usar a mesa", "livro", "Abrir o folheto", "O passo a passo e os atalhos.", "ajuda help atalhos teclado"),

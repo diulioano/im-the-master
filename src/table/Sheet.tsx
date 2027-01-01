@@ -15,6 +15,7 @@ import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
 import { ArmsFold } from "./Arms";
 import { Attacks } from "./Attacks";
+import { Pack } from "./Pack";
 import { DeathPanel } from "./Death";
 import { InspirationSeal } from "./Inspiration";
 import { Resources } from "./Rest";
@@ -339,6 +340,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         <NumberDraft label="Peças de ouro" value={c.gold} max={999_999} readOnly={!mine} onSave={(gold) => save({ gold })} />
         <NumberDraft label="PV temporários" value={c.tempHp} max={999} readOnly={!mine} onSave={(tempHp) => save({ tempHp })} />
       </div>
+      <Pack sheet={sheet} mine={mine} />
       <Notes value={c.notes} readOnly={!mine} onSave={(notes) => save({ notes })} />
       {footer}
     </article>
@@ -408,7 +410,7 @@ function Notes({ value, readOnly, onSave }: { value: string; readOnly: boolean; 
         className="block min-h-40 w-full resize-y border-[1.6px] border-pen bg-paper bg-[linear-gradient(transparent_calc(100%-1px),var(--color-grid)_1px)] bg-[size:100%_1.75rem] bg-local px-3 leading-7"
         maxLength={4000}
         readOnly={readOnly}
-        placeholder="Itens, segredos, dívidas…"
+        placeholder="Segredos, dívidas, promessas…"
         {...draft}
       />
     </label>

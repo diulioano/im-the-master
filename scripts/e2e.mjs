@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
- * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, resumo, cair e voltar.
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -327,6 +327,20 @@ await settle();
 assert.deepEqual([own().spent, own().data.hp], [{ vida: 1 }, full - 1], "desfazer o descanso devolve o gasto");
 await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });
 console.log("ok  gastos e descanso");
+
+assert.equal((await p.send({ t: "item.entregar", sheetIds: [own().id], items: [], gold: 999 })).t, "erro", "só o mestre entrega tesouro");
+await g.send({ t: "item.entregar", sheetIds: [own().id], items: [{ name: "Poção de cura", qty: 2, once: true, heal: "2d4+2" }], gold: 30 });
+await settle();
+const potion = own().data.items.find((i) => i.name === "Poção de cura");
+assert.ok(potion?.qty === 2 && p.log.some((e) => e.kind === "tesouro"), "quem recebe vê na mochila e no diário");
+await p.send({ t: "ficha.salvar", sheetId: own().id, data: { ...own().data, items: [] } });
+await p.send({ t: "ficha.pv", sheetId: own().id, delta: -3 });
+await settle();
+assert.equal(own().data.items[0].qty, 2, "salvar a ficha não apaga a mochila");
+await p.send({ t: "item.usar", sheetId: own().id, itemId: potion.id });
+await settle();
+assert.ok(own().data.items[0].qty === 1 && own().data.hp > full - 3, "beber cura e gasta uma");
+console.log("ok  tesouro e mochila");
 
 await g.send({ t: "sessao.abrir" });
 await g.send({ t: "narrar", text: "A ponte range." });

@@ -22,15 +22,15 @@ import {
   type Strike,
 } from "./srd";
 import { bumpsOf, counterOf, expertiseOf } from "./classes";
-import { addUp, parseFormula } from "./dice";
+import { addUp, isDice } from "./dice";
+import { ITEMS_MAX, ItemSchema } from "./items";
 
 /** Cores de lápis para o recorte do personagem. */
 export const PENCILS = ["#e23b3b", "#f08a24", "#f2c230", "#43a047", "#17a398", "#2f6fde", "#7a4fd0", "#d9468f"] as const;
 
+export const GOLD_MAX = 999_999;
 export const DAMAGE_TYPES = ["cortante", "perfurante", "concussão", "fogo", "frio", "elétrico", "trovejante", "ácido", "veneno", "necrótico", "radiante", "psíquico", "energia"] as const;
 export type DamageType = (typeof DAMAGE_TYPES)[number];
-/** Vinte dados no máximo: o da arma e o extra, somados, ainda cabem numa rolagem. */
-export const isDice = (f: string): boolean => f.length <= 12 && (parseFormula(f)?.reduce((n, t) => n + ("count" in t ? t.count : 0), 0) ?? 99) <= 20;
 const dice = z.string().trim().refine(isDice, "Escreva os dados assim: 1d6.");
 /** Arma com nome ou magia própria, ou um ataque que o livro não tem. O que não for dito vem da arma do livro. */
 export const ArmSchema = z.object({
@@ -77,11 +77,13 @@ export const CharacterSchema = z.object({
   weapons: z.array(z.enum(WEAPON_IDS)).max(6),
   /** As que não estão no livro, ou estão com algo a mais. */
   arms: z.array(ArmSchema).max(ARMS_MAX).optional(),
+  /** A mochila. Depois que a ficha existe, só os comandos `item.*` mexem aqui: ver `ficha.salvar`. */
+  items: z.array(ItemSchema).max(ITEMS_MAX).optional(),
   /** Magias escolhidas, pelo id da base (shared/spells.gen.json). As da subclasse do SRD não entram aqui. */
   spells: z.array(z.string().regex(/^[a-z0-9-]+$/).max(60)).max(100).optional(),
   hp: z.number().int().min(0).max(999),
   tempHp: z.number().int().min(0).max(999),
-  gold: z.number().int().min(0).max(999_999),
+  gold: z.number().int().min(0).max(GOLD_MAX),
   notes: z.string().max(4000),
 });
 export type Character = z.infer<typeof CharacterSchema>;

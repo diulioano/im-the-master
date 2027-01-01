@@ -1,8 +1,8 @@
 /** As armas da própria pessoa: mágicas, com nome, ou um ataque que o livro não tem. Vale na ficha e no montador. */
 import { useId, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
-import { ARMS_MAX, DAMAGE_TYPES, armName, derive, isDice, type Arm, type Character, type DamageType } from "../../shared/character";
-import { signed } from "../../shared/dice";
+import { ARMS_MAX, DAMAGE_TYPES, armName, derive, type Arm, type Character, type DamageType } from "../../shared/character";
+import { isDice, signed } from "../../shared/dice";
 import { ABILITIES, ABILITY_NAME, WEAPON_IDS, weaponOf, type Ability, type WeaponId } from "../../shared/srd";
 import { Btn, InkIcon } from "../ui/kit";
 import { CloseX } from "./Notices";

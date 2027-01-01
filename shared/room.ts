@@ -5,10 +5,11 @@
  */
 import { z } from "zod";
 import { centerOf, isCentered, type Body } from "./aim";
-import { CharacterSchema, derive, type Character } from "./character";
+import { CharacterSchema, GOLD_MAX, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
 import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
+import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
 import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
@@ -62,7 +63,7 @@ export type Clock = { id: string; name: string; size: 4 | 6 | 8; filled: number;
 /** De quem é a vida: personagem guarda na ficha, o resto na própria peça. */
 export type LifeKey = { sheetId: string } | { tokenId: string };
 /** `id` é o da linha no diário. `by: null` = só o mestre desfaz. `open`: a mesa toda leu a linha. */
-export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean; /** O que mudou junto nos gastos. */ spent?: Spent };
+export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean; /** O que mudou junto nos gastos. */ spent?: Spent; /** A poção que virou esta cura, e de qual mochila saiu. */ drunk?: { sheetId: string; item: NewItem } };
 
 /**
  * O que o mestre tirou da mesa e ainda dá para devolver. `what` é a frase que ele lê.
@@ -101,7 +102,7 @@ export type RoomState = {
   zones: Zone[];
 };
 
-export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete";
+export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete" | "tesouro";
 /** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
 export type Fx = {
   part: "golpe" | "dano" | "cura" | "efeito";
@@ -230,6 +231,15 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("inspirar"), sheetId: id, on: z.boolean() }),
   /** Gasta um dado de vida e recupera o que ele der. */
   z.object({ t: z.literal("vida.rolar"), sheetId: id }),
+  /** Mexer na própria mochila. O mestre mexe em qualquer uma. */
+  z.object({ t: z.literal("item.por"), sheetId: id, items: z.array(NewItemSchema).min(1).max(20) }),
+  z.object({ t: z.literal("item.mudar"), sheetId: id, itemId: id, to: ItemEditSchema }),
+  z.object({ t: z.literal("item.tirar"), sheetId: id, itemId: id }),
+  /** Gasta um. Poção de cura rola e cura; `forId`: dá na boca de outro. */
+  z.object({ t: z.literal("item.usar"), sheetId: id, itemId: id, forId: id.optional() }),
+  z.object({ t: z.literal("item.passar"), sheetId: id, itemId: id, qty: z.number().int().min(1).max(QTY_MAX), toId: id }),
+  /** Tesouro do mestre, o mesmo para cada ficha. `quiet`: só quem recebe fica sabendo. */
+  z.object({ t: z.literal("item.entregar"), sheetIds: z.array(id).min(1).max(20), items: z.array(NewItemSchema).max(20), gold: z.number().int().min(0).max(GOLD_MAX).optional(), quiet: z.boolean().optional() }),
   z.object({ t: z.literal("descanso"), rest: z.enum(["curto", "longo"]), sheetIds: z.array(id).min(1).max(60) }),
   z.object({ t: z.literal("morte.rolar"), sheetId: id, ...luck }),
   /** O mestre acerta a contagem: três sucessos estabilizam, três falhas matam. */
@@ -391,7 +401,7 @@ const uninspired = (sheets: RoomState["sheets"], id: string): RoomState["sheets"
   return { ...sheets, [id]: sheet };
 };
 
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 const GONE_KEPT = 12;
@@ -404,6 +414,7 @@ const MAPS_MAX = 40;
 const MAPS_FULL = `Limite de ${MAPS_MAX} mapas por mesa.`;
 const TOKENS_MAX = 300;
 const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
+const NOT_IN_PACK = "Isso não está mais na mochila.";
 const ZONE_GONE = "Essa área já saiu do mapa.";
 
 export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx): Outcome {
@@ -429,6 +440,12 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
   const mySheet = Object.values(state.sheets).find((s) => s.ownerId === userId);
   const owns = (t: Token | undefined): boolean => t?.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
   const remember = (fresh: Change[]) => ({ recent: [...state.recent, ...fresh].slice(-RECENT_KEPT) });
+  /** A ficha e o item, se esta pessoa pode mexer ali. */
+  const carried = (sheetId: string, itemId: string): [Sheet, Item] | [] => {
+    const sheet = state.sheets[sheetId];
+    const item = sheet && (gm || sheet.ownerId === userId) ? sheet.data.items?.find((i) => i.id === itemId) : undefined;
+    return sheet && item ? [sheet, item] : [];
+  };
   const keep = (what: string, was: GoneThing) => ({ gone: [...state.gone, { id: ctx.newId(), what, ...was }].slice(-GONE_KEPT) });
 
   /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
@@ -712,6 +729,9 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         recent = recent.filter((q) => q.id !== gone).map((q) => fixed.get(q.id) ?? q);
         all = withLife(all, c.key, again?.now ?? shift(c, life.now, life.max, life.mortal));
         all = { ...all, tokens: relieved(all.tokens, gone) };
+        const giver = c.drunk && all.sheets[c.drunk.sheetId];
+        // Mochila que encheu nesse meio-tempo: a vida volta, a poção não cabe.
+        if (giver) all = { ...all, sheets: packed(all.sheets, giver.id, stash(giver.data.items ?? [], [c.drunk!.item], ctx.newId) ?? giver.data.items!) };
         if (c.spent && "sheetId" in c.key) all = withSpent(all, c.key.sheetId, Object.fromEntries(Object.entries(c.spent).map(([pool, n]) => [pool, -n])));
         const t = "tokenId" in c.key ? state.tokens[c.key.tokenId] : undefined;
         log.push(entry({ kind: "mesa", who: me.name, text: `desfez ${c.what}.`, undid: gone, audience: c.open && (!t || publicly(state, t)) ? "todos" : "mestre" }));
@@ -792,7 +812,10 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // PV de ficha existente só muda por dano e cura: o formulário pode ter sido aberto antes do golpe.
       // Quem está no chão não levanta por subir de nível.
       const hp = !old ? cmd.data.hp : old.data.hp && old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp);
-      const data = { ...cmd.data, hp: Math.min(hp, maxHp) };
+      // O mestre pode ter entregado algo com o montador aberto: a mochila de quem já tem ficha não vem daqui.
+      const { items: brought, ...rest } = cmd.data;
+      const items = old ? old.data.items : brought?.map((i) => ({ ...i, id: ctx.newId() }));
+      const data: Character = { ...rest, ...(items?.length ? { items } : {}), hp: Math.min(hp, maxHp) };
       const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}), ...(old?.spent ? { spent: old.spent } : {}), ...(old?.inspired ? { inspired: old.inspired } : {}) };
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens)) if (t.charId === sheet.id && t.name !== data.name) tokens[t.id] = { ...t, name: data.name };
@@ -840,6 +863,90 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const heal = wound(all, key, data.name, gain, { open: true, tokenId, of: line.id });
       // Como no teste contra a morte, quem rolou não desfaz a própria sorte.
       return done({ sheets: heal.all.sheets, ...remember([{ ...heal.undo, by: null, what: `um dado de vida de ${data.name}`, spent: { [HIT_DICE]: 1 } }]) }, [line, heal.line]);
+    }
+
+    case "item.por": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
+      const items = stash(sheet.data.items ?? [], cmd.items, ctx.newId);
+      return items ? done({ sheets: packed(state.sheets, sheet.id, items) }) : fail(PACK_FULL);
+    }
+    case "item.mudar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      const { charges, note, ...to } = cmd.to;
+      const { charges: hadCharges, note: hadNote, ...was } = item;
+      const [load, text] = [charges === undefined ? hadCharges : charges, note === undefined ? hadNote : note];
+      const next: Item = { ...was, ...(to.name ? { name: to.name } : {}), ...(to.qty ? { qty: to.qty } : {}), ...(load ? { charges: load } : {}), ...(text ? { note: text } : {}) };
+      return done({ sheets: packed(state.sheets, sheet.id, sheet.data.items!.map((q) => (q === item ? next : q))) });
+    }
+    case "item.tirar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      return done({ sheets: packed(state.sheets, sheet.id, take(sheet.data.items!, item.id, item.qty)) });
+    }
+    case "item.usar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      if (!item.once && !item.heal) return fail("Isso não se gasta.");
+      const { data } = sheet;
+      const from = tokenOf(state, sheet);
+      const sheets = packed(state.sheets, sheet.id, take(data.items!, item.id, 1));
+      const base = { who: data.name, color: data.color, ...(from ? { tokenId: from.id } : {}) };
+      if (!item.heal) return done({ sheets }, [entry({ ...base, kind: "mesa", text: `usou ${item.name}.` })]);
+
+      const mate = cmd.forId && cmd.forId !== sheet.id ? state.sheets[cmd.forId] : sheet;
+      if (!mate) return fail("Ficha não encontrada.");
+      const { id: _, ...unit } = { ...item, qty: 1 };
+      const key = { sheetId: mate.id };
+      const life = lifeOf(state, key)!;
+      const self = mate === sheet;
+      if (life.now.death && deathState(life.now.death) === "morto") return fail("Cura não traz de volta quem morreu. Fale com o mestre.");
+      if (self && life.now.death) return fail("Quem está no chão não bebe sozinho. Um colega pode dar a poção.");
+      if (life.now.hp >= life.max) return fail(`${self ? "Já está" : `${mate.data.name} já está`} com todos os PV.`);
+      const roll = rollFormula(item.heal, ctx.rng)!;
+      const at = tokenOf(state, mate);
+      // Em mapas diferentes não há o que encenar.
+      const fx: Fx | undefined = from && at && from.mapId === at.mapId ? { part: "cura", strike: "magia", kind: "cura", form: self ? "aura" : "toque", by: from.id, at: at.id } : undefined;
+      const line = entry({ ...base, kind: "rolagem", text: self ? `bebeu ${item.name}` : `deu ${item.name} a ${mate.data.name}`, roll, ...(fx ? { fx } : {}) });
+      const gain = Math.min(life.max - life.now.hp, Math.max(1, roll.total));
+      const heal = wound({ tokens: state.tokens, sheets }, key, mate.data.name, gain, { open: true, tokenId: at?.id, of: line.id });
+      // Quem rolou não desfaz a própria sorte. O mestre desfaz, e a poção volta para a mochila.
+      return done({ tokens: heal.all.tokens, sheets: heal.all.sheets, ...remember([{ ...heal.undo, by: null, what: `${item.name} em ${mate.data.name}`, drunk: { sheetId: sheet.id, item: unit } }]) }, [line, heal.line]);
+    }
+    case "item.passar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      const mate = state.sheets[cmd.toId];
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      if (!mate || mate === sheet) return fail("Ficha não encontrada.");
+      const n = Math.min(cmd.qty, item.qty);
+      const { id: _, ...unit } = { ...item, qty: n };
+      const items = stash(mate.data.items ?? [], [unit], ctx.newId);
+      if (!items) return fail(`A mochila de ${mate.data.name} está cheia.`);
+      const sheets = packed(packed(state.sheets, sheet.id, take(sheet.data.items!, item.id, n)), mate.id, items);
+      const from = tokenOf(state, sheet);
+      return done({ sheets }, [entry({ kind: "tesouro", who: sheet.data.name, text: `deu ${withQty(unit)} a ${mate.data.name}.`, color: sheet.data.color, ...(from ? { tokenId: from.id } : {}) })]);
+    }
+    case "item.entregar": {
+      const gold = cmd.gold ?? 0;
+      if (!cmd.items.length && !gold) return fail("Escolha o que entregar.");
+      let { sheets } = state;
+      const log: LogEntry[] = [];
+      for (const sheetId of new Set(cmd.sheetIds)) {
+        const sheet = state.sheets[sheetId];
+        if (!sheet) return fail("Ficha não encontrada.");
+        const { data } = sheet;
+        const items = stash(data.items ?? [], cmd.items, ctx.newId);
+        if (!items) return fail(`A mochila de ${data.name} está cheia.`);
+        sheets = packed(sheets, sheetId, items, Math.min(GOLD_MAX, data.gold + gold));
+        const got = haul(cmd.items, gold);
+        const owner = state.members[sheet.ownerId];
+        const tokenId = tokenOf(state, sheet)?.id;
+        // Em segredo vira bilhete: a mesa não vê, e quem recebe lê no papel dobrado.
+        if (cmd.quiet && owner && owner.userId !== userId) log.push(entry({ kind: "bilhete", who: me.name, text: `${data.name} ganhou, sem ninguém ver: ${got}.`, audience: "bilhete", note: { from: userId, to: owner.userId, name: owner.name } }));
+        else log.push(entry({ kind: "tesouro", who: data.name, text: `ganhou ${got}.`, color: data.color, audience: cmd.quiet ? "mestre" : "todos", ...(tokenId ? { tokenId } : {}) }));
+      }
+      return done({ sheets }, log);
     }
     case "descanso": {
       if (state.turn) return fail("Encerre o combate antes de descansar.");
@@ -1193,6 +1300,13 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({}, [entry({ kind: "bilhete", who: me.name, text: cmd.text, audience: "bilhete", note: { from: userId, to: to.userId, name: to.name } })]);
     }
   }
+}
+
+/** A ficha com outra mochila. Vazia, o campo some: ficha antiga e ficha sem nada ficam iguais. */
+function packed(sheets: RoomState["sheets"], sheetId: string, items: Item[], gold?: number): RoomState["sheets"] {
+  const sheet = sheets[sheetId]!;
+  const { items: _, ...data } = sheet.data;
+  return { ...sheets, [sheetId]: { ...sheet, data: { ...data, ...(items.length ? { items } : {}), ...(gold !== undefined ? { gold } : {}) } } };
 }
 
 /* ---------- vida ---------- */
