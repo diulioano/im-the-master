@@ -27,5 +27,5 @@ export function Sky({ board }: { board: () => Board | null }) {
   useEffect(() => setBeds(map?.sounds ?? []), [sounds]);
   useEffect(() => () => setBeds([]), []);
 
-  return weather ? <canvas key={`${map!.id}${weather}`} ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" /> : null;
+  return weather ? <canvas key={`${map!.id}${weather}`} ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" /> : null;
 }

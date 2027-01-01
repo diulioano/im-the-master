@@ -55,7 +55,7 @@ function TuneForm({ t, tuned, onClose }: { t: TokenView; tuned: boolean; onClose
   const book = t.monster ? monsterOf(t.monster) : null;
   const [hp, setHp] = useState(text(t.maxHp));
   const [ac, setAc] = useState(text(acOf(t)));
-  const [rows, setRows] = useState<Draft[]>(() => attacksOf(t).map(draftOf));
+  const [rows, setRows] = useState<Draft[]>(() => attacksOf(t).map((k, i) => draftOf(k, i)));
   const set = (key: number, part: Partial<Draft>) => setRows((old) => old.map((r) => (r.key === key ? { ...r, ...part } : r)));
   const attacks = rows.map(attackOf);
   const [maxHp, armor] = [number(hp), number(ac)];

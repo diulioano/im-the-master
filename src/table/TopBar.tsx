@@ -431,7 +431,10 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
     e.preventDefault();
     if (file || ready) {
       const had = view.maps.map((m) => m.id);
-      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) (onBrought?.(had), onClose());
+      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) {
+        onBrought?.(had);
+        onClose();
+      }
       return;
     }
     const [a, b] = [size(w), size(h)];

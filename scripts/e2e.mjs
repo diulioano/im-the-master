@@ -366,7 +366,7 @@ assert.ok(!/Refeitório|Mina do Uivo|"monster"|"maxHp"/.test(JSON.stringify(tv.f
 assert.ok(!JSON.stringify(tablet.frames).includes(letter), "bilhete de quem abriu a tela não aparece nela");
 assert.deepEqual({ ...tv.view, you: 0 }, { ...tablet.view, you: 0 });
 const present = g.frames.findLast((f) => f.t === "presentes");
-assert.ok(present.stage && present.online.length === 2, "a TV não conta como gente");
+assert.ok(present?.stage && present.online.length === 2, "a TV não conta como gente");
 assert.equal((await tv.send({ t: "tela.por", cover: true })).t, "erro", "a tela só mostra");
 await g.send({ t: "tela.por", cover: true });
 await settle();
