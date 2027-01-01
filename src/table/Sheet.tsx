@@ -15,6 +15,7 @@ import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
 import { Attacks } from "./Attacks";
 import { DeathPanel } from "./Death";
+import { InspirationSeal } from "./Inspiration";
 import { Resources } from "./Rest";
 import { Spells } from "./Spells";
 import { actionToAsk, sheetRows } from "./hand";
@@ -234,6 +235,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
 
       <HpBlock hp={c.hp} maxHp={d.maxHp} temp={c.tempHp} onDelta={canHurt ? (delta) => void run({ t: "ficha.pv", sheetId: sheet.id, delta }) : undefined} />
       <DeathPanel sheet={sheet} canRoll={canRoll} />
+      <InspirationSeal sheet={sheet} />
       {extra}
 
       <div className="mt-4 grid grid-cols-4 gap-0.5 border-y-[1.6px] border-pen py-1.5 text-center">

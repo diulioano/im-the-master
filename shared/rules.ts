@@ -43,6 +43,7 @@ export const COMBAT_RULES: readonly Rule[] = [
   { name: "Reação", text: "Uma por rodada. Volta no começo da sua vez.", words: "reaction" },
   { name: "Cobertura", text: "Metade do corpo: +2 na CA e nas resistências de Destreza. Três quartos: +5. Coberto por inteiro, não pode ser alvo.", words: "cover abrigo parede meia" },
   { name: "Vantagem e desvantagem", text: "Dois d20: fica o maior, ou o menor. Várias não se somam, e uma de cada lado se anula.", words: "advantage disadvantage" },
+  { name: "Inspiração", text: "O mestre dá a quem interpreta bem. Vale vantagem num d20 seu, de ataque, resistência ou teste. Só dá para guardar uma.", words: "inspiration estrela" },
   { name: "Acerto crítico", text: "20 no dado acerta sempre e dobra os dados do dano, não o bônus. 1 no dado erra sempre.", words: "critical hit natural" },
   { name: "Surpresa", text: "Quem foi surpreendido não anda nem age na primeira vez dele, e só ganha a reação depois dela.", words: "surprise emboscada" },
   { name: "A 0 PV", text: "No começo de cada vez sua, um d20: 10 ou mais é sucesso. Três sucessos estabilizam, três falhas matam. 20 levanta com 1 PV e 1 vale duas falhas. Dano no chão é uma falha; crítico, duas.", words: "death saving throw morte morrer caiu zero" },

@@ -30,6 +30,8 @@ import { toggleCondition } from "./Conditions";
 import { DeathCall } from "./Death";
 import { DiceFall, DiceTray } from "./Dice";
 import { Find } from "./Find";
+import { InspirationCall } from "./Inspiration";
+import { renewed, toggled, type Used } from "./Economy";
 import { FocusCalls } from "./Focus";
 import { NextUp, TurnCard } from "./TurnCard";
 import { covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
@@ -48,7 +50,7 @@ import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { CombatButtons, Varal, hungPlayers, startOf } from "./Turn";
 import { ZONE_DRAFT, ZoneBalloon, ZoneCalls, ZonePanel, lookOf, zoneNamed, zoneTool, type ZoneDraft } from "./Zones";
-import { Ctx, type AttackAsk, type AttackPart, type RollAsk, type TableCtx } from "./ctx";
+import { Ctx, luckWith, type AttackAsk, type AttackPart, type RollAsk, type TableCtx } from "./ctx";
 
 type Props = {
   client: TableClient;
@@ -108,7 +110,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const [quick, setQuick] = useState(false);
   const [lasso, setLasso] = useState<number[]>([]);
   const [undo, setUndo] = useState<Command[][]>([]);
-  const [advantage, setAdvantage] = useState<Advantage>("normal");
+  const [manual, setManual] = useState<Advantage>("normal");
+  const [inspiring, setInspiring] = useState<string | null>(null);
+  const setAdvantage = useCallback((a: Advantage) => (setManual(a), setInspiring(null)), []);
+  const [worn, setWorn] = useState<Used>({});
   const [tab, setTab] = useState<Tab>("um");
   const [reading, setReading] = useState<string | null>(null);
   const [column, setColumn] = useState(() => window.innerWidth >= 1000);
@@ -247,13 +252,17 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     },
     [gm],
   );
+  const own = view.you.role === "jogador" ? view.sheets.find((s) => s.ownerId === view.you.userId)?.id : undefined;
+  const luckOf = useCallback((sheetId: string | undefined) => luckWith(manual, sheetId !== undefined && sheetId === inspiring && view.sheets.some((s) => s.id === sheetId && s.inspired)), [manual, inspiring, view.sheets]);
+  /** Quem joga rola sempre pela própria ficha; o mestre, pela da peça. */
+  const sheetBy = (tokenId: string | undefined) => (gm ? view.tokens.find((t) => t.id === tokenId)?.charId : own);
   const roll = useCallback(
     (r: RollAsk) => {
       const d20 = /^\s*1?d20(?!\d)/i.test(r.formula);
-      void run({ t: "rolar", formula: r.formula, label: r.label, ...(r.tokenId ? { tokenId: r.tokenId } : {}), ...(r.crit ? { crit: true } : {}), ...(d20 && advantage !== "normal" ? { advantage } : {}) });
+      void run({ t: "rolar", formula: r.formula, label: r.label, ...(r.tokenId ? { tokenId: r.tokenId } : {}), ...(r.crit ? { crit: true } : {}), ...(d20 ? luckOf(sheetBy(r.tokenId)) : {}) });
       if (d20) setAdvantage("normal");
     },
-    [run, advantage],
+    [run, luckOf, gm, own, view.tokens],
   );
 
   /* ---------- ataque ---------- */
@@ -302,7 +311,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     const meters = from && target ? metersApart(from, target) : 0;
     const golpe = part === "golpe";
     const far = golpe && farHurts && target !== null && bandOf(ask, meters) === "longe";
-    const adv: Advantage = !golpe ? "normal" : !far ? advantage : advantage === "vantagem" ? "normal" : "desvantagem";
+    const { advantage = "normal", inspired } = golpe ? luckOf(sheetBy(ask.tokenId)) : {};
+    const adv: Advantage = !far ? advantage : advantage === "vantagem" ? "normal" : "desvantagem";
     const strike = ask.strike !== "flecha" && ask.strike !== "magia" && ask.strike !== "sopro" && target && isShot(ask, meters) ? "arremesso" : ask.strike;
     const label =
       golpe
@@ -320,6 +330,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
       ...(ask.tokenId ? { tokenId: ask.tokenId } : {}),
       ...(ask.crit ? { crit: true } : {}),
       ...(adv !== "normal" ? { advantage: adv } : {}),
+      ...(inspired ? { inspired } : {}),
       attack: {
         part,
         strike,
@@ -471,6 +482,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /* ---------- a vez ---------- */
 
   const moment = momentOf(view);
+  useEffect(() => setWorn((now) => renewed(now, view.turn ? view.turn.current : undefined)), [moment]);
   /** A vez em que a pessoa escolheu correr: na seguinte já não vale. */
   const [dashed, setDashed] = useState("");
   const dash = moment !== "" && dashed === moment;
@@ -877,7 +889,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage, setAdvantage, roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn };
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
     setOffer([]);
@@ -1080,6 +1092,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {!hidden && restCalls}
                 {gm && !aiming && <TrialNote inside={new Set(notes.slice(-3).map((n) => n.id))} />}
                 {gm && !aiming && <DamageNotes notes={notes} settle={(id, done) => (hush(), settle(id, done))} />}
+                {!hidden && <InspirationCall />}
                 {!hidden && undoSlip}
                 {!hidden && goneSlip}
                 {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}

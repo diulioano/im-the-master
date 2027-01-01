@@ -55,6 +55,58 @@ beforeEach(() => {
 });
 const darken = () => act(GM, { t: "luz", mapId: "m", cells: [...Array(W * 9).keys()], dark: true });
 
+describe("inspiração", () => {
+  const give = (who: string, on = true) => act(GM, { t: "inspirar", sheetId: sheetOf(who).id, on });
+  const has = (who: string, eyes = GM) => viewFor(state, eyes)!.sheets.find((s) => s.ownerId === who)!.inspired === true;
+
+  it("o mestre dá, a mesa toda sabe, e só cabe uma", () => {
+    expect(give(LIA).map((l) => `${l.who} ${l.text}`)).toEqual(["Aurora ganhou Inspiração."]);
+    expect([has(LIA), has(LIA, LIA), has(LIA, TEO), has(TEO)]).toEqual([true, true, true, false]);
+    expect(give(LIA)).toEqual([]);
+    expect(give(LIA, false).map((l) => l.text)).toEqual(["ficou sem a Inspiração."]);
+    expect(has(LIA)).toBe(false);
+    expect(refuse(LIA, { t: "inspirar", sheetId: sheetOf(LIA).id, on: true })).toMatch(/Só o mestre/);
+  });
+  it("sai junto com o d20, diz de onde veio, e não sai duas vezes", () => {
+    give(LIA);
+    const goblin = put(5, 4, { kind: "monstro", monster: "goblin" });
+    dice = [4, 17];
+    const roll: Command = { t: "rolar", formula: "1d20+4", label: "Ataque com Adaga", advantage: "vantagem", inspired: true, attack: { part: "golpe", strike: "estocada", targetId: goblin } };
+    const [line] = act(LIA, roll);
+    expect(line).toMatchObject({ text: "Ataque com Adaga em Goblin (com Inspiração)", roll: { total: 21, advantage: "vantagem" } });
+    expect(has(LIA)).toBe(false);
+    expect(refuse(LIA, roll)).toMatch(/já foi gasta/);
+  });
+  it("vale no teste pedido, na concentração e contra a morte; quem não tem é recusado", () => {
+    act(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id] });
+    const ask: Command = { t: "teste.rolar", sheetId: sheetOf(LIA).id, advantage: "vantagem", inspired: true };
+    expect(refuse(LIA, ask)).toMatch(/já foi gasta/);
+    give(LIA);
+    expect(act(LIA, ask)[0]!.text).toBe("Percepção (com Inspiração)");
+    expect(has(LIA)).toBe(false);
+
+    give(LIA);
+    act(LIA, { t: "concentrar", tokenId: lia, spell: "Teia" });
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 });
+    const of = state.tokens[lia]!.focus!.due[0]!.id;
+    expect(act(LIA, { t: "concentrar.rolar", tokenId: lia, of, inspired: true })[0]!.text).toMatch(/\(com Inspiração\)$/);
+    expect(has(LIA)).toBe(false);
+
+    give(LIA);
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -7 });
+    expect(act(LIA, { t: "morte.rolar", sheetId: sheetOf(LIA).id, inspired: true })[0]!.text).toMatch(/\(com Inspiração\)$/);
+    expect(has(LIA)).toBe(false);
+  });
+  it("o mestre só gasta a da peça com que rola, e editar a ficha não a apaga", () => {
+    give(TEO);
+    expect(refuse(GM, { t: "rolar", formula: "1d20", tokenId: lia, inspired: true })).toMatch(/já foi gasta/);
+    act(TEO, { t: "ficha.salvar", sheetId: sheetOf(TEO).id, data: { ...sheetOf(TEO).data, notes: "x" } });
+    expect(has(TEO)).toBe(true);
+    act(GM, { t: "rolar", formula: "1d20", tokenId: teo, inspired: true });
+    expect(has(TEO)).toBe(false);
+  });
+});
+
 describe("peças de todo tamanho", () => {
   it("a enorme posta na beirada encosta nela em vez de sobrar para fora", () => {
     const at = (id: string) => [state.tokens[id]!.x, state.tokens[id]!.y, state.tokens[id]!.size];

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { deathState, type Death } from "../../shared/life";
 import type { SheetView } from "../../shared/view";
 import { Btn, Paper } from "../ui/kit";
+import { Spend } from "./Inspiration";
 import { useTable } from "./ctx";
 
 const words = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,14 +14,14 @@ export const deathText = (d: Death): string => {
 
 /** Um clique, uma rolagem: o segundo clique do susto não pode custar uma falha. */
 export function useDeathRoll(sheetId: string): [busy: boolean, roll: () => Promise<boolean>] {
-  const { run, advantage, setAdvantage } = useTable();
+  const { run, luckOf, setAdvantage } = useTable();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const roll = async () => {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
-    const ok = await run({ t: "morte.rolar", sheetId, ...(advantage !== "normal" ? { advantage } : {}) });
+    const ok = await run({ t: "morte.rolar", sheetId, ...luckOf(sheetId) });
     if (ok) setAdvantage("normal");
     setTimeout(() => ((lock.current = false), setBusy(false)), 1400);
     return ok;
@@ -84,6 +85,7 @@ export function DeathPanel({ sheet, canRoll }: { sheet: SheetView; canRoll: bool
               Rolar contra a morte
             </Btn>
           )}
+          {canRoll && <Spend sheetId={sheet.id} />}
           {gm && (
             <Btn small onClick={() => set({ ok: 3, fail: 0 })} title="Primeiros socorros ou magia">
               Estabilizar
@@ -120,6 +122,7 @@ function Call({ sheet, moment, mine }: { sheet: SheetView; moment: string | null
       <Btn small look={mine ? "main" : "plain"} disabled={busy} onClick={() => void roll().then((ok) => ok && setDone(moment))}>
         {mine ? "Rolar contra a morte" : "Rolar daqui"}
       </Btn>
+      <Spend sheetId={sheet.id} />
     </Paper>
   );
 }

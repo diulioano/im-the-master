@@ -52,6 +52,8 @@ type Clip = {
   init?: number;
   conditions: ConditionId[];
   focus?: TokenView["focus"];
+  /** Tem Inspiração guardada. */
+  star: boolean;
   title: string;
   open: () => void;
 };
@@ -127,9 +129,10 @@ export function Varal({ onSheet, slim, alone, onInvite, onMake }: VaralProps) {
     ? turn.order.flatMap((e): Clip[] => {
         const t = tokens.find((q) => q.id === e.tokenId);
         if (!t) return [];
-        const owner = playing(sheets.find((s) => s.id === t.charId)?.ownerId);
+        const sheet = sheets.find((s) => s.id === t.charId);
+        const owner = playing(sheet?.ownerId);
         const away = owner !== undefined && !online.includes(owner);
-        return [{ key: t.id, owner, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, away, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, focus: t.focus, title: `${t.name}, iniciativa ${e.init}${away ? ", fora agora" : ""}`, open: () => select([t.id]) }];
+        return [{ key: t.id, owner, name: t.name, hue: t.doll?.color ?? HUES[t.kind], doll: t.doll, look: t.look, hp: t.hp, maxHp: t.maxHp, down: t.down, away, now: t.id === turn.current, soon: t.id === soon, init: e.init, conditions: t.conditions, focus: t.focus, star: sheet?.inspired === true, title: `${t.name}, iniciativa ${e.init}${away ? ", fora agora" : ""}`, open: () => select([t.id]) }];
       })
     : sheets.map((s) => {
         const c = s.data;
@@ -147,6 +150,7 @@ export function Varal({ onSheet, slim, alone, onInvite, onMake }: VaralProps) {
           away,
           conditions: token?.conditions ?? [],
           focus: token?.focus,
+          star: s.inspired === true,
           title: `${c.name}, ${raceOf(c.race).name.toLowerCase()} ${classOf(c.cls).name.toLowerCase()} de nível ${c.level}. ${s.owner}${away ? ", fora agora" : ""}`,
           open: () => {
             if (token) select([token.id]);
@@ -290,7 +294,7 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
         <span className={`pb-0.5 text-xs leading-tight tabular-nums ${c.now ? "text-ink" : "text-graphite"}`}>{c.down ? <strong className={c.now ? "" : "text-red"}>no chão</strong> : known ? `${c.hp}/${c.maxHp}` : c.away ? "fora" : c.init !== undefined ? " " : c.doll ? `nível ${c.doll.level}` : " "}</span>
       </button>
       {c.init !== undefined && <span className="absolute top-[11px] left-[-5px] z-10 min-w-5 rounded-full border-[1.6px] border-pen bg-paper px-1 text-xs leading-[1.15rem] font-bold text-pen tabular-nums">{c.init}</span>}
-      {(ails > 0 || focused) && (
+      {(ails > 0 || focused || c.star) && (
         <span className="absolute top-[11px] right-[-5px] z-10 flex flex-col items-center gap-0.5">
           {ails > 0 && (
             <span className="grid size-5 place-items-center rounded-full border-[1.6px] border-pen bg-red text-xs leading-none font-bold text-white" aria-label={list}>
@@ -300,6 +304,11 @@ function Hung({ clip: c, big, style }: { clip: Clip; big: boolean; style: CSSPro
           {focused && (
             <span role="img" aria-label={focusName(c)}>
               <InkIcon name="magia" size={21} />
+            </span>
+          )}
+          {c.star && (
+            <span role="img" aria-label="Tem Inspiração" title="Tem Inspiração">
+              <InkIcon name="estrela" size={21} />
             </span>
           )}
         </span>

@@ -48,7 +48,7 @@ export type TokenView = {
   maxHp?: number;
 };
 export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
-export type SheetView = { id: string; ownerId: string; owner: string; death?: Death } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
+export type SheetView = { id: string; ownerId: string; owner: string; death?: Death; /** Tem Inspiração guardada. */ inspired?: true } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
 export type TurnView = {
   round: number;
   order: { tokenId: string; init: number }[];
@@ -169,7 +169,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
 
   const sheets = Object.values(state.sheets).map((s): SheetView => {
     const death = deathOf(s);
-    const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa", ...(death ? { death } : {}) };
+    const head = { id: s.id, ownerId: s.ownerId, owner: state.members[s.ownerId]?.name ?? "fora da mesa", ...(death ? { death } : {}), ...(s.inspired ? { inspired: s.inspired } : {}) };
     return gm || s.ownerId === userId || state.table.openSheets ? { ...head, full: true, data: s.data, ...(s.spent ? { spent: s.spent } : {}) } : { ...head, full: false, data: summaryOf(s.data) };
   });
 

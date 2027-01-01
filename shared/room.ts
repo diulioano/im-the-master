@@ -48,7 +48,7 @@ export type Token = {
   focus?: Focus;
 };
 /** `death` (testes contra a morte) e `spent` ficam fora de `data`, que o jogador salva inteira. */
-export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent };
+export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent; /** Tem Inspiração guardada. Só cabe uma. */ inspired?: true };
 export type TurnEntry = { tokenId: string; init: number };
 /** De onde a peça da vez saiu e quanto já andou. */
 export type Walk = { x: number; y: number; meters: number };
@@ -156,6 +156,8 @@ const half = z.number().min(-1).max(MAX_SIDE + 1).multipleOf(0.5);
 const edge = z.number().min(-1).max(MAX_SIDE + 1);
 const area = z.object({ shape: z.enum(AREA_SHAPES), size: z.number().min(1.5).max(36), x: half, y: half });
 const terrain = z.enum(TERRAIN_KEYS);
+/** Como cai o d20. `inspired`: gasta a Inspiração da ficha; a vantagem dela já vem na conta de `advantage`. */
+const luck = { advantage: z.enum(["vantagem", "desvantagem"]).optional(), inspired: z.boolean().optional() };
 const skill = z.enum(SKILL_IDS as [SkillId, ...SkillId[]]);
 const ability = z.enum(ABILITIES);
 const mapName = z.string().trim().min(1, "Dê um nome ao mapa.").max(60);
@@ -218,23 +220,25 @@ export const CommandSchema = z.discriminatedUnion("t", [
   /** A magia que a criatura passa a segurar; `null` encerra. */
   z.object({ t: z.literal("concentrar"), tokenId: id, spell: focus.nullable() }),
   /** A resistência de Constituição que aquele dano cobrou. `of`: a linha do dano. `skip`: o mestre dispensa, e a magia continua. */
-  z.object({ t: z.literal("concentrar.rolar"), tokenId: id, of: id, advantage: z.enum(["vantagem", "desvantagem"]).optional(), skip: z.boolean().optional() }),
+  z.object({ t: z.literal("concentrar.rolar"), tokenId: id, of: id, ...luck, skip: z.boolean().optional() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
   /** Marca o que foi gasto; negativo devolve. Relativo: dois cliques seguidos valem dois. */
   z.object({ t: z.literal("gasto"), sheetId: id, pool: z.string().min(1).max(20), by: z.number().int().min(-999).max(999) }),
+  /** O mestre dá ou recolhe a Inspiração. */
+  z.object({ t: z.literal("inspirar"), sheetId: id, on: z.boolean() }),
   /** Gasta um dado de vida e recupera o que ele der. */
   z.object({ t: z.literal("vida.rolar"), sheetId: id }),
   z.object({ t: z.literal("descanso"), rest: z.enum(["curto", "longo"]), sheetIds: z.array(id).min(1).max(60) }),
-  z.object({ t: z.literal("morte.rolar"), sheetId: id, advantage: z.enum(["vantagem", "desvantagem"]).optional() }),
+  z.object({ t: z.literal("morte.rolar"), sheetId: id, ...luck }),
   /** O mestre acerta a contagem: três sucessos estabilizam, três falhas matam. */
   z.object({ t: z.literal("morte.marcar"), sheetId: id, ok: z.number().int().min(0).max(3), fail: z.number().int().min(0).max(3) }),
   z.object({
     t: z.literal("rolar"),
     formula: z.string().min(2).max(40),
     label: z.string().trim().max(60).optional(),
-    advantage: z.enum(["vantagem", "desvantagem"]).optional(),
+    ...luck,
     crit: z.boolean().optional(),
     tokenId: id.optional(),
     /** Sem alvo ou com alvo fora de alcance também vale: a rolagem sai do mesmo jeito. */
@@ -299,7 +303,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
     secret: z.boolean().optional(),
     of: id.optional(),
   }),
-  z.object({ t: z.literal("teste.rolar"), sheetId: id, advantage: z.enum(["vantagem", "desvantagem"]).optional() }),
+  z.object({ t: z.literal("teste.rolar"), sheetId: id, ...luck }),
   z.object({ t: z.literal("teste.encerrar") }),
   /** Quero falar. Só o mestre abaixa a mão de outra pessoa. */
   z.object({ t: z.literal("mao"), up: z.boolean(), userId: id.optional() }),
@@ -379,6 +383,14 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
+const NO_INSPIRATION = "Essa Inspiração já foi gasta.";
+/** No fim da linha do diário, para a mesa saber de onde veio a vantagem. */
+const INSPIRED = " (com Inspiração)";
+const uninspired = (sheets: RoomState["sheets"], id: string): RoomState["sheets"] => {
+  const { inspired: _, ...sheet } = sheets[id]!;
+  return { ...sheets, [id]: sheet };
+};
+
 const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
@@ -750,13 +762,14 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const paid: Focus = { ...held, due: held.due.filter((d) => d !== due) };
       if (cmd.skip) return gm ? done({ tokens: { ...state.tokens, [t.id]: withFocus(t, paid) } }) : fail("Só o mestre dispensa o teste.");
       const sheet = t.charId ? state.sheets[t.charId] : undefined;
+      if (cmd.inspired && !sheet?.inspired) return fail(NO_INSPIRATION);
       const mod = sheet ? sheetMod(sheet, { kind: "resistencia", ability: "con" }) : tokenSave(t, "con");
       const roll = rollFormula(withMod("1d20", mod), ctx.rng, cmd.advantage ?? "normal")!;
       const ok = roll.total >= due.dc;
-      const name = (spell: string) => `Concentração${spell && ` em ${spell}`}, CD ${due.dc}: ${ok ? "manteve" : "perdeu"}`;
+      const name = (spell: string) => `Concentração${spell && ` em ${spell}`}, CD ${due.dc}: ${ok ? "manteve" : "perdeu"}${cmd.inspired ? INSPIRED : ""}`;
       const open = publicly(state, t);
       const secret = open && !sheet && held.spell !== "";
-      return done({ tokens: { ...state.tokens, [t.id]: withFocus(t, ok ? paid : null) } }, [
+      return done({ tokens: { ...state.tokens, [t.id]: withFocus(t, ok ? paid : null) }, ...(cmd.inspired ? { sheets: uninspired(state.sheets, sheet!.id) } : {}) }, [
         entry({
           kind: "rolagem",
           who: t.name,
@@ -780,7 +793,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Quem está no chão não levanta por subir de nível.
       const hp = !old ? cmd.data.hp : old.data.hp && old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp);
       const data = { ...cmd.data, hp: Math.min(hp, maxHp) };
-      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}), ...(old?.spent ? { spent: old.spent } : {}) };
+      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}), ...(old?.spent ? { spent: old.spent } : {}), ...(old?.inspired ? { inspired: old.inspired } : {}) };
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens)) if (t.charId === sheet.id && t.name !== data.name) tokens[t.id] = { ...t, name: data.name };
       // Trocar de nível ou de classe muda o que há para gastar: `withSpent` ajusta.
@@ -800,6 +813,13 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
       if (!poolsOf(sheet.data).some((p) => p.id === cmd.pool)) return fail("Essa ficha não tem isso para gastar.");
       return done({ sheets: withSpent(state, sheet.id, { [cmd.pool]: cmd.by }).sheets });
+    }
+    case "inspirar": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet) return fail("Ficha não encontrada.");
+      if ((sheet.inspired ?? false) === cmd.on) return done({});
+      const tokenId = tokenOf(state, sheet)?.id;
+      return done({ sheets: cmd.on ? { ...state.sheets, [sheet.id]: { ...sheet, inspired: true } } : uninspired(state.sheets, sheet.id) }, [entry({ kind: "mesa", who: sheet.data.name, text: cmd.on ? "ganhou Inspiração." : "ficou sem a Inspiração.", color: sheet.data.color, ...(tokenId ? { tokenId } : {}) })]);
     }
     case "vida.rolar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -852,6 +872,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const before = lifeOf(state, key)!.now;
       if (!before.death) return fail("Só quem está com 0 PV rola contra a morte.");
       if (!dying(before)) return fail(deathState(before.death) === "morto" ? "Quem morreu não rola mais." : "Já está estável: não precisa rolar.");
+      if (cmd.inspired && !sheet.inspired) return fail(NO_INSPIRATION);
       const roll = rollFormula("1d20", ctx.rng, cmd.advantage ?? "normal")!;
       const after = deathSave(before, roll.total);
       const { data } = sheet;
@@ -859,11 +880,12 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const on = { who: data.name, color: data.color, ...(tokenId ? { tokenId } : {}) };
       const good = roll.total >= 10;
       const count = !after.death ? "" : good ? `, sucesso ${after.death.ok} de 3` : `, falha ${after.death.fail} de 3`;
-      const line = entry({ ...on, kind: "rolagem", text: `Teste contra a morte${count}`, roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) } });
+      const line = entry({ ...on, kind: "rolagem", text: `Teste contra a morte${count}${cmd.inspired ? INSPIRED : ""}`, roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) } });
       const end = !after.death ? entry({ ...on, kind: "cura", text: "voltou a si com 1 PV.", delta: 1 }) : dying(after) ? null : fate(entry, on, after.death);
       // Quem rolou não desfaz a própria sorte.
       const undo: Change = { id: line.id, key, by: null, what: `um teste contra a morte de ${data.name}`, open: true, before, after, save: roll.total };
-      return done({ sheets: withLife(state, key, after).sheets, ...remember([undo]) }, end ? [line, end] : [line]);
+      const { sheets } = withLife(state, key, after);
+      return done({ sheets: cmd.inspired ? uninspired(sheets, sheet.id) : sheets, ...remember([undo]) }, end ? [line, end] : [line]);
     }
     case "morte.marcar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -895,6 +917,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // O jogador ataca sempre com a própria peça: o servidor acha qual é.
       const mine = attack && !gm && mySheet ? Object.values(state.tokens).find((t) => t.charId === mySheet.id && t.mapId === state.activeMapId) : undefined;
       const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : mine;
+      const roller = gm ? (token?.charId ? state.sheets[token.charId] : undefined) : mySheet;
+      if (cmd.inspired && !roller?.inspired) return fail(NO_INSPIRATION);
       const label = cmd.label || "Rolagem";
       const who = token?.name ?? (gm ? me.name : (mySheet?.data.name ?? me.name));
       const secret = token !== undefined && !publicly(state, token);
@@ -926,11 +950,11 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
               },
             }
           : {};
-      const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "");
+      const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "") + (cmd.inspired ? INSPIRED : "");
       const partial = !secret && ((other !== undefined && !seen) || !lit);
       const hint = other && attack?.part === "golpe" ? armorHint(state, other, roll) : attack?.save ? `CD ${attack.save.dc}` : undefined;
       const held = token && attack?.focus ? hold(token, attack.focus) : null;
-      return done({ ...(held ? { tokens: held.tokens } : {}), ...(token && attack ? pin(token, attack, held === null) : {}) }, [
+      return done({ ...(held ? { tokens: held.tokens } : {}), ...(token && attack ? pin(token, attack, held === null) : {}), ...(cmd.inspired ? { sheets: uninspired(state.sheets, roller!.id) } : {}) }, [
         entry({
           kind: "rolagem",
           who,
@@ -1076,14 +1100,15 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
       if (!trial || !seat) return fail("O mestre já recolheu esse teste.");
       if (seat.total !== undefined) return fail("Esse teste já foi rolado.");
+      if (cmd.inspired && !sheet.inspired) return fail(NO_INSPIRATION);
       const roll = rollFormula(withMod("1d20", sheetMod(sheet, trial.what)), ctx.rng, cmd.advantage ?? "normal")!;
       const rolled: TrialSeat = { id: seat.id, total: roll.total, ...(roll.crit ? { crit: roll.crit } : {}) };
       const ok = passes(rolled, trial.dc);
-      return done({ trial: { ...trial, seats: trial.seats.map((s) => (s === seat ? rolled : s)) } }, [
+      return done({ trial: { ...trial, seats: trial.seats.map((s) => (s === seat ? rolled : s)) }, ...(cmd.inspired ? { sheets: uninspired(state.sheets, sheet.id) } : {}) }, [
         entry({
           kind: "rolagem",
           who: sheet.data.name,
-          text: trialName(trial.what),
+          text: trialName(trial.what) + (cmd.inspired ? INSPIRED : ""),
           roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) },
           color: sheet.data.color,
           ...(trial.secret ? { audience: "mestre" as const } : {}),

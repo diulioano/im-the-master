@@ -241,6 +241,11 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
                     Pôr no mapa
                   </Btn>
                 )}
+                {!orphan && (
+                  <Btn small aria-pressed={s.inspired === true} title={s.inspired ? "Tem Inspiração guardada. Clique para recolher." : "Dar Inspiração: vantagem num d20, quando a pessoa quiser"} onClick={() => void run({ t: "inspirar", sheetId: s.id, on: !s.inspired })}>
+                    <InkIcon name="estrela" size={18} /> Inspiração
+                  </Btn>
+                )}
                 {orphan &&
                   (armed === s.id ? (
                     <Btn small look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: s.id })}>

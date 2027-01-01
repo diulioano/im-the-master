@@ -117,6 +117,16 @@ O que o tabuleiro não pode contar:
 
 São até 40 por mapa. `shared/zones.ts` tem o lugar, a contagem e a lista das 44 magias que ficam; `src/table/Zones.tsx`, o balão, o papel e a ferramenta; o desenho está em `src/board/board.ts` e entra na imagem do chão parado, sem custo por quadro.
 
+## Inspiração
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quando ela se gasta | Clicou sem querer e perdeu | O clique só prepara. Ela sai junto com o próximo d20, no mesmo comando, e até lá dá para guardar |
+| Dois cliques, ou duas abas | Duas rolagens com uma Inspiração só | O servidor confere e recusa a segunda |
+| Com desvantagem | A conta do livro é fácil de esquecer | Uma anula a outra: um d20 só, e a Inspiração se gasta |
+| Quem vê | Segredo aqui só atrapalha | A mesa toda: a estrela está no papel do varal e o diário diz em que rolagem ela saiu |
+| Jogador dar a sua a outro, que o livro permite | Mais um botão para um caso raro | O mestre recolhe de um e dá ao outro |
+
 ## A vez, o caminho e o bilhete
 
 Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha para achar o ataque e esperava o mestre clicar em "Próximo". Agora o que ela precisa está num papel só, perto da mão, e o mapa mostra o resto.
@@ -136,6 +146,8 @@ Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha p
 | "Se eu for até a pilastra, o dragão me alcança?" | A linha reta atravessa parede, e a resposta sai errada | A régua dá a linha reta e, do lado, quanto a criatura anda a pé até encostar |
 | Medir a partir de um monstro | O número de vezes diria ao jogador o deslocamento dele | Em quantas vezes chega, só para a própria peça ou para o mestre. O jogador lê os metros |
 | Régua à vista de todos | Mostra o plano de quem ainda está pensando | Só quem mede vê, e nada vai para o servidor |
+| Ação, bônus e reação | Contar sozinho erra com surto de ação, ataque extra e poder de classe | Três marcas que a pessoa risca se quiser. O site não deduz nem bloqueia |
+| Marcas dos outros na tela | Mais uma coisa para todo mundo acompanhar, e o mestre contaria a reação do monstro | Ficam só na tela de quem marcou e somem se a página recarregar |
 | Mapa inteiro no celular | A peça fica do tamanho de uma formiga | Na vez da pessoa a câmera chega perto dela, e volta quando a vez acaba |
 
 `shared/walk.ts` acha o caminho; `src/table/hand.ts` diz o que cada pessoa tem na mão. Quem está na mira ou respondendo ao dano usa o mesmo lugar do bilhete: um papel por vez.

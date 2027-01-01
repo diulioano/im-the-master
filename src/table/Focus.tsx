@@ -6,6 +6,7 @@ import { CONDITIONS } from "../../shared/srd";
 import { MONSTER_SAVES, sheetMod } from "../../shared/trial";
 import type { TokenView } from "../../shared/view";
 import { Btn } from "../ui/kit";
+import { Spend } from "./Inspiration";
 import { useDraft, useTable } from "./ctx";
 import { Slip } from "./Notices";
 
@@ -50,7 +51,7 @@ export function FocusCalls() {
 }
 
 function Due({ t, due }: { t: TokenView; due: { id: string; dc: number } }) {
-  const { view, gm, online, run, advantage, setAdvantage } = useTable();
+  const { view, gm, online, run, luckOf, setAdvantage } = useTable();
   const [later, setLater] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -60,11 +61,12 @@ function Due({ t, due }: { t: TokenView; due: { id: string; dc: number } }) {
   /** Quem joga está na mesa e tem este mesmo papel: o do mestre é só para não travar. */
   const theirs = gm && sheet !== undefined && sheet.ownerId !== view.you.userId && online.includes(sheet.ownerId);
   const more = t.focus!.due!.length - 1;
+  const luck = luckOf(t.charId);
   const roll = async () => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    const ok = await run({ t: "concentrar.rolar", tokenId: t.id, of: due.id, ...(advantage !== "normal" ? { advantage } : {}) });
+    const ok = await run({ t: "concentrar.rolar", tokenId: t.id, of: due.id, ...luck });
     if (ok) setAdvantage("normal");
     lock.current = false;
     setBusy(false);
@@ -82,8 +84,9 @@ function Due({ t, due }: { t: TokenView; due: { id: string; dc: number } }) {
       </span>
       <Btn small look={theirs ? "plain" : "main"} disabled={busy} title={`Resistência de Constituição: abaixo de ${due.dc}, a magia acaba`} onClick={() => void roll()}>
         {theirs ? "Rolar daqui" : `Constituição ${signed(mod)}`}, CD {due.dc}
-        {advantage !== "normal" && `, com ${advantage}`}
+        {luck.advantage && `, com ${luck.advantage}`}
       </Btn>
+      {t.charId && <Spend sheetId={t.charId} />}
     </Slip>
   );
 }

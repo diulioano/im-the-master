@@ -5,6 +5,7 @@ import { useTable } from "./ctx";
 import { isLamp } from "../../shared/light";
 import { Torch } from "./Column";
 import { Conditions } from "./Conditions";
+import { Economy } from "./Economy";
 import { HpBar, HpInput } from "./Sheet";
 
 /** Preso à porta ou ao lampião: um clique na peça, outro no botão. */
@@ -30,7 +31,7 @@ export const PropBalloon = forwardRef<HTMLDivElement, { prop: TokenView }>(funct
 
 /** Bilhete preso à peça: vida e condições sem tirar o olho do mapa. */
 export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
-  const { selection, run, gm } = useTable();
+  const { selection, run, gm, view } = useTable();
   const [more, setMore] = useState(false);
   const alive = selection.filter((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || t.mine));
   const [first] = alive;
@@ -57,6 +58,12 @@ export const Balloon = forwardRef<HTMLDivElement>(function Balloon(_, ref) {
         )}
         {!gm && alive.length === 1 && first.charId && <Torch t={first} />}
         <HpInput full key={alive.map((t) => t.id).join()} id="pv-rapido" onDelta={hurt} />
+        {/* Na própria vez as três marcas estão no bilhete; aqui é a reação, que se gasta na vez dos outros. */}
+        {alive.length === 1 && view.turn && view.turn.current !== first.id && view.turn.order.some((e) => e.tokenId === first.id) && (
+          <div className="mt-1 -ml-1.5">
+            <Economy token={first} only="reacao" />
+          </div>
+        )}
         {gm && (
           <div className="mt-1.5 flex items-center justify-between gap-2">
             <button type="button" className="link text-sm" aria-expanded={more} onClick={() => setMore(!more)}>

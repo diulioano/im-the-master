@@ -113,6 +113,8 @@ Para medir antes de decidir, segure X e mova o ponteiro, ou toque na régua, na 
 
 Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Magias" para quem conjura, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
 
+Embaixo dos ataques há três quadradinhos: Ação, Bônus e Reação. Quem quiser risca o que já usou, e eles se limpam quando a vez volta. Fora da vez, a reação continua no balão da peça. É um lembrete que fica só na sua tela e não trava nada.
+
 O mestre joga os monstros pelo mesmo bilhete, e também a vez de quem está fora agora, que o varal marca com "fora". "Próximo" e a seta ao lado dele passam e voltam a vez.
 
 O site conta, mas não proíbe: quem arrasta a peça para mais longe só vê quantos metros passou.
@@ -144,6 +146,10 @@ Alguém chegou com o combate andando? Selecione a peça e clique em "Pôr no com
 Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por linha. Encerrar o combate, tirar peça do mapa, apagar relógio ou marcação de sala também oferecem "Desfazer" por dez segundos, e o `Ctrl+Z` traz de volta depois disso.
 
 As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema. Os sons ligam no mesmo menu; vêm desligados.
+
+## Inspiração
+
+O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece no papel da pessoa. Ela gasta quando quiser: o botão com a estrela está na ficha, no bilhete da vez e ao lado de todo teste pedido, e o próximo d20 sai com vantagem. Dá para desistir antes de rolar. O diário diz qual rolagem foi com Inspiração. Só cabe uma por personagem.
 
 ## Durante a sessão
 
