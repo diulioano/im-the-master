@@ -47,17 +47,22 @@ export const useVolume = (): number =>
 /* ---------- tocar ---------- */
 
 let live: { ctx: AudioContext; out: GainNode } | null = null;
-/** O navegador só libera som depois de um clique ou tecla. */
-function wake(): void {
-  if (!volume) return;
+/** O áudio do aparelho, um só para os golpes e para o fundo do mapa. `start`: pode criar, porque a pessoa acabou de clicar. */
+export function audio(start: boolean): AudioContext | null {
   if (!live) {
+    if (!start) return null;
     const ctx = new AudioContext();
     const out = ctx.createGain();
     out.gain.value = volume;
     out.connect(ctx.destination);
     live = { ctx, out };
   }
-  if (live.ctx.state === "suspended") void live.ctx.resume();
+  if (start && live.ctx.state === "suspended") void live.ctx.resume();
+  return live.ctx;
+}
+/** O navegador só libera som depois de um clique ou tecla. */
+function wake(): void {
+  if (volume) audio(true);
 }
 if (typeof window !== "undefined") for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, wake, { capture: true, passive: true });
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { derive, draftCharacter } from "./character";
 import { cellOf, cellsToCover, roomsAtDoor } from "./map";
+import { mapFileOf } from "./map-file";
 import { changedRows, hydrate, type Row } from "./persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type Command, type LogEntry, type RoomState } from "./room";
 import { withSampleMap } from "./sample";
@@ -38,7 +39,8 @@ beforeEach(() => {
 const map = () => base.maps[base.activeMapId!]!;
 const sheetOf = (who: string) => Object.values(base.sheets).find((s) => s.ownerId === who)!;
 const pcOf = (who: string) => Object.values(base.tokens).find((t) => t.charId === sheetOf(who).id)!;
-const foe = (name: string) => Object.values(base.tokens).find((t) => t.name === name)!;
+/** O primeiro com esse nome, seja um só ou o número 1 do bando. */
+const foe = (name: string) => Object.values(base.tokens).find((t) => t.name === name || t.name === `${name} 1`)!;
 
 describe("segredos do mestre", () => {
   /** Mexe só no que está coberto ou escondido. */
@@ -51,11 +53,18 @@ describe("segredos do mestre", () => {
       { t: "peca.por", mapId: m.id, x: 24, y: 14, what: { kind: "monstro", monster: "dragao" } },
       { t: "peca.mover", tokenId: foe("Ogro").id, x: 24, y: 12 },
       { t: "peca.editar", tokenId: foe("Goblin").id, name: "Chefe", conditions: ["invisivel"] },
+      { t: "peca.ajustar", tokenId: foe("Goblin").id, maxHp: 30, ac: 18, attacks: [{ name: "Martelada", hit: 7, dmg: "2d8+4", type: "concussão", strike: "impacto" }] },
+      { t: "peca.por", mapId: m.id, x: covered[0]! % m.w, y: Math.floor(covered[0]! / m.w), what: { kind: "npc", npc: "guarda" }, hidden: true },
       { t: "pv", tokenIds: [foe("Orc").id], delta: -5 },
+      { t: "concentrar", tokenId: foe("Orc").id, spell: "Escuridão" },
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
       { t: "mapa.pronto", sample: "naufragio" },
+      { t: "mapa.trazer", map: mapFileOf(viewFor(base, GM)!)! },
       { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
+      { t: "area.por", mapId: m.id, name: "Armadilha de gás", kind: "veneno", area: { shape: "circulo", size: 3, x: 8, y: 8 }, hidden: true },
+      { t: "area.por", mapId: m.id, name: "Lago de lava", kind: "fogo", area: { shape: "quadrado", size: 6, x: 24, y: 14 }, rounds: 5 },
+      { t: "efeito", name: "Guardiões espirituais", kind: "radiante", form: "onda", verb: "lançou", tokenId: foe("Orc").id, focus: "Guardiões espirituais", stays: { name: "Guardiões espirituais", around: 4.5, follows: true } },
     ];
   };
 
@@ -115,7 +124,7 @@ describe("segredos do mestre", () => {
   it("rolagem de monstro escondido não chega ao jogador nem sem nome", () => {
     const { log } = run(base, GM, { t: "rolar", formula: "1d20+4", label: "Cimitarra", tokenId: foe("Goblin").id });
     expect(logFor(log[0]!, false)).toBeNull();
-    expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin", text: "Cimitarra", secret: true });
+    expect(logFor(log[0]!, true)).toMatchObject({ who: "Goblin 1", text: "Cimitarra", secret: true });
   });
 
   it("mexer no baú falso e no baú de verdade manda exatamente o mesmo ao jogador", () => {
@@ -209,7 +218,7 @@ describe("ataques", () => {
     const seen = logFor(log[0]!, false)!;
     expect(seen).toMatchObject({ text: "Ataque com Bordão", fx: { by: elder().id } });
     expect(JSON.stringify(seen)).not.toContain(foe("Goblin").id);
-    expect(logFor(log[0]!, true)).toMatchObject({ text: "Ataque com Bordão em Goblin", fx: { at: foe("Goblin").id }, secret: true });
+    expect(logFor(log[0]!, true)).toMatchObject({ text: "Ataque com Bordão em Goblin 1", fx: { at: foe("Goblin").id }, secret: true });
   });
   it("dano aplicado guarda de qual rolagem veio, e só o mestre sabe", () => {
     const { log } = run(base, GM, { t: "pv", tokenIds: [pcOf(TEO).id], delta: -3, of: "rolagem1" });
@@ -506,6 +515,22 @@ describe("o mestre devolve o que tirou", () => {
     const cut = run(noRoom, GM, { t: "mapa.editar", mapId: map().id, w: 20 }).state;
     expect(refuse(cut, GM, { t: "devolver", id: last(cut).id })).toMatch(/Marque de novo/);
   });
+  it("o roteiro da sala é só do mestre, sobrevive a redesenhar e some quando fica em branco", () => {
+    const [, mouth] = map().rooms;
+    const at = { mapId: map().id, roomId: mouth!.id };
+    const s = run(base, GM, { t: "sala.anotar", ...at, name: "Garganta", aloud: "Cheiro de ferrugem.", notes: "Alçapão CD 14." }).state;
+    const roomIn = (x: RoomState) => x.maps[at.mapId]!.rooms.find((r) => r.id === at.roomId)!;
+    expect(roomIn(s)).toMatchObject({ name: "Garganta", aloud: "Cheiro de ferrugem.", notes: "Alçapão CD 14.", cells: mouth!.cells });
+    // Revelada, a sala aparece; o que está escrito nela, não.
+    const open = run(s, GM, { t: "nevoa", mapId: at.mapId, cells: mouth!.cells, revealed: true }).state;
+    for (const view of [viewFor(open, LIA), viewFor(open, GM, { asPlayer: true })]) for (const secret of ["ferrugem", "Alçapão", "Garganta"]) expect(JSON.stringify(view)).not.toContain(secret);
+    expect(patchBetween(viewFor(base, LIA)!, viewFor(s, LIA)!)).toBeNull();
+    expect(roomIn(run(s, GM, { t: "sala.salvar", ...at, name: "Boca", cells: [1, 2] }).state)).toMatchObject({ name: "Boca", cells: [1, 2], notes: "Alçapão CD 14." });
+    const { aloud, notes } = roomIn(run(s, GM, { t: "sala.anotar", ...at, aloud: "  " }).state);
+    expect([aloud, notes]).toEqual([undefined, "Alçapão CD 14."]);
+    const gone = run(s, GM, { t: "sala.apagar", ...at }).state;
+    expect(giveBack(gone).state.maps).toEqual(s.maps);
+  });
   it("volta uma vez só, e quem joga nem fica sabendo que existe", () => {
     const out = run(base, GM, { t: "peca.tirar", tokenIds: [foe("Ogro").id] }).state;
     const { id } = last(out);
@@ -523,15 +548,17 @@ describe("o mestre devolve o que tirou", () => {
 });
 
 describe("permissões", () => {
-  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+  const forPlayers = new Set(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.subir", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
   const samples = (): Command[] => {
     const m = map().id;
     const t = foe("Goblin").id;
     return [
+      { t: "ficha.subir", sheetId: "x", to: 4, hp: "media" }, { t: "mapa.clima", mapId: m, weather: "neve", sounds: ["vento"] },
       { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
-      { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" },
-      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
+      { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },
+      { t: "folha.salvar", draft: { title: "x", text: "y", look: "carta" } }, { t: "folha.mostrar", paperId: "x", on: true }, { t: "folha.apagar", paperId: "x" }, { t: "tela.por", cover: true },
+      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.ajustar", tokenId: t, ac: 12 }, { t: "mapa.trazer", map: mapFileOf(viewFor(base, GM)!)! }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
       { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "efeito", name: "Escudo", kind: "escudo", form: "aura" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },
@@ -539,7 +566,11 @@ describe("permissões", () => {
       { t: "luz", mapId: m, cells: [1], dark: true }, { t: "tocha", tokenId: pcOf(TEO).id, lit: true }, { t: "iniciativa.entrar", tokenIds: [t] },
       { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id] }, { t: "teste.rolar", sheetId: sheetOf(TEO).id }, { t: "teste.encerrar" },
       { t: "mao", up: true }, { t: "relogio.criar", name: "x", size: 4 }, { t: "relogio.editar", clockId: "x", filled: 1 }, { t: "relogio.apagar", clockId: "x" }, { t: "resumo.salvar", text: "x" },
-      { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
+      { t: "inspirar", sheetId: "x", on: true }, { t: "gasto", sheetId: "x", pool: "e1", by: 1 }, { t: "vida.rolar", sheetId: "x" }, { t: "descanso", rest: "curto", sheetIds: ["x"] },
+      { t: "concentrar", tokenId: t, spell: "Teia" }, { t: "concentrar.rolar", tokenId: t, of: "x" },
+      { t: "area.por", mapId: m, name: "x", kind: "fogo", area: { shape: "circulo", size: 3, x: 5, y: 5 } }, { t: "area.mover", zoneId: "x", x: 1, y: 1 }, { t: "area.editar", zoneId: "x", rounds: 2 }, { t: "area.tirar", zoneIds: ["x"] },
+      { t: "item.por", sheetId: "x", items: [{ name: "Corda", qty: 1 }] }, { t: "item.mudar", sheetId: "x", itemId: "x", to: { qty: 2 } }, { t: "item.tirar", sheetId: "x", itemId: "x" }, { t: "item.usar", sheetId: "x", itemId: "x" },
+      { t: "item.passar", sheetId: "x", itemId: "x", qty: 1, toId: "y" }, { t: "item.entregar", sheetIds: ["x"], items: [], gold: 1 },
     ];
   };
 
@@ -591,7 +622,9 @@ describe("transmissão e gravação", () => {
       [GM, { t: "nevoa", mapId: m.id, cells: m.rooms[1]!.cells, revealed: true }],
       [GM, { t: "peca.editar", tokenId: foe("Lobo").id, hidden: false }],
       [LIA, { t: "peca.mover", tokenId: pcOf(LIA).id, x: 10, y: 8 }],
-      [TEO, { t: "rolar", formula: "1d20+5", label: "Ataque" }],
+      [GM, { t: "inspirar", sheetId: sheetOf(TEO).id, on: true }],
+      [GM, { t: "inspirar", sheetId: sheetOf(LIA).id, on: true }],
+      [TEO, { t: "rolar", formula: "1d20+5", label: "Ataque", advantage: "vantagem", inspired: true }],
       [GM, { t: "pv", tokenIds: [foe("Lobo").id], delta: -20 }],
       [GM, { t: "iniciativa.rolar", tokenIds: [...foes, pcOf(LIA).id, pcOf(TEO).id] }],
       [GM, { t: "iniciativa.proximo" }],
@@ -599,6 +632,7 @@ describe("transmissão e gravação", () => {
       [GM, { t: "iniciativa.anterior" }],
       [GM, { t: "peca.tirar", tokenIds: [foes[0]!] }],
       [GM, { t: "relogio.criar", name: "Reforços", size: 4 }],
+      [GM, { t: "sala.anotar", mapId: m.id, roomId: m.rooms[1]!.id, aloud: "Um cheiro ruim.", notes: "Armadilha CD 14." }],
       [GM, { t: "sala.apagar", mapId: m.id, roomId: m.rooms[4]!.id }],
       [GM, { t: "mapa.editar", mapId: m.id, w: 20, h: 12 }],
       [GM, { t: "nevoa", mapId: m.id, cells: [1, 2, 3], revealed: false }],
@@ -619,6 +653,17 @@ describe("transmissão e gravação", () => {
       [GM, { t: "relogio.criar", name: "O gelo está cedendo", size: 6 }],
       [GM, { t: "iniciativa.entrar", tokenIds: [foe("Anciã").id] }],
       [LIA, { t: "gasto", sheetId: sheetOf(LIA).id, pool: "e1", by: 2 }],
+      [LIA, { t: "item.por", sheetId: sheetOf(LIA).id, items: [{ name: "Corda", qty: 1 }] }],
+      [GM, { t: "item.entregar", sheetIds: [sheetOf(LIA).id, sheetOf(TEO).id], items: [{ name: "Poção de cura", qty: 2, once: true, heal: "2d4+2" }], gold: 30 }],
+      [GM, { t: "item.entregar", sheetIds: [sheetOf(LIA).id], items: [{ name: "Chave de osso", qty: 1 }], quiet: true }],
+      [LIA, { t: "efeito", name: "Teia", kind: "natureza", form: "area", verb: "lançou", focus: "Teia", area: { shape: "quadrado", size: 6, x: 9, y: 9 }, stays: { name: "Teia", rounds: 10 } }],
+      [GM, { t: "area.por", mapId: m.id, name: "Óleo em chamas", kind: "fogo", area: { shape: "circulo", size: 3, x: 8, y: 9 }, rounds: 3 }],
+      [GM, { t: "efeito", name: "Nuvem", kind: "veneno", form: "onda", verb: "lançou", tokenId: foes[1]!, stays: { name: "Nuvem", around: 3, follows: true } }],
+      [GM, { t: "iniciativa.proximo" }],
+      [LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 }],
+      [GM, { t: "peca.editar", tokenId: foes[1]!, conditions: ["concentrando"] }],
+      [GM, { t: "concentrar", tokenId: foes[1]!, spell: "Escuridão" }],
+      [GM, { t: "pv", tokenIds: [foes[1]!], delta: -1 }],
       [GM, { t: "iniciativa.encerrar" }],
       [LIA, { t: "vida.rolar", sheetId: sheetOf(LIA).id }],
       [GM, { t: "descanso", rest: "longo", sheetIds: [sheetOf(LIA).id, sheetOf(TEO).id] }],

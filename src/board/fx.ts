@@ -3,6 +3,7 @@
  * tempo e traço: nada disto muda onde a peça está, o que clica nela ou o que
  * o mestre decidiu.
  */
+import { isCentered } from "../../shared/aim";
 import { EFFECT_STYLE, type EffectForm, type EffectKind, type EffectStyle } from "../../shared/effects";
 import type { Area, Strike } from "../../shared/srd";
 import { C } from "../ink/colors";
@@ -65,6 +66,9 @@ export function swingTimes(strike: Strike, squares: number, area: boolean, form?
   const impact = RELEASE + clamp(110 + squares * 26, 170, 420);
   return { impact, ms: impact + (strike === "magia" ? 380 : 620) };
 }
+
+/** Espada em chamas continua sendo espada: o golpe é o da arma, só com a cor do elemento. Magia tem desenho próprio. */
+export const isThemed = (s: Pick<Swing, "kind" | "form" | "strike">): boolean => Boolean(s.kind && (s.form || s.strike === "magia" || s.strike === "sopro"));
 
 /** Quem ataca ou conjura: recua, avança, sobe ou vibra. `toward` é a direção do alvo na tela, já com tamanho 1. */
 export function attackerPose(s: Swing, now: number, toward: readonly [number, number]): Pose | null {
@@ -641,10 +645,12 @@ export function paintSwing(ctx: Ctx2D, s: Swing, now: number, stage: Stage, calm
     ctx.restore();
   }
 
-  if (s.kind) {
+  if (isThemed(s)) {
     paintEffect(ctx, s, t, after, stage, calm);
     return ctx.restore();
   }
+  const element = s.kind ? EFFECT_STYLE[s.kind] : null;
+  const tint = element?.color ?? C.red;
 
   if (flies(s.strike)) {
     const len = Math.max(38, size * 0.8);
@@ -677,6 +683,14 @@ export function paintSwing(ctx: Ctx2D, s: Swing, now: number, stage: Stage, calm
           if (after < 150) spark(ctx, r * 0.55 * (1 - after / 300), s.color, hash(s.seed, beat));
         }
       } else {
+        if (element)
+          for (const back of k < 1 ? [0.2, 0.1] : [0]) {
+            if (k < back) continue;
+            ctx.save();
+            ctx.translate(...spot(k - back));
+            spark(ctx, r * (k < 1 ? 0.2 : Math.max(0.05, 0.5 * (1 - after / 620))), tint, hash(s.seed, Math.floor(t / 55), back * 10));
+            ctx.restore();
+          }
         const [px, py] = spot(Math.max(0, k - 0.04));
         const [qx, qy] = spot(Math.min(1, k + 0.04));
         ctx.translate(x, y);
@@ -702,23 +716,23 @@ export function paintSwing(ctx: Ctx2D, s: Swing, now: number, stage: Stage, calm
     case "corte": {
       const a0 = right > 0 ? -2.5 : -0.64;
       const a1 = right > 0 ? 0.75 : -3.9;
-      stroke(ctx, ellipse(-right * r * 0.35, 0, r * 1.15, r * 0.95, a0, a1), C.red, width, s.seed, k);
-      if (k > 0.35) stroke(ctx, ellipse(-right * r * 0.5, r * 0.06, r * 0.95, r * 0.75, a0, a1), C.pen, width * 0.45, s.seed + 1, (k - 0.35) / 0.65);
+      stroke(ctx, ellipse(-right * r * 0.35, 0, r * 1.15, r * 0.95, a0, a1), tint, width, s.seed, k);
+      if (k > 0.35) stroke(ctx, ellipse(-right * r * 0.5, r * 0.06, r * 0.95, r * 0.75, a0, a1), element?.accent ?? C.pen, width * 0.45, s.seed + 1, (k - 0.35) / 0.65);
       break;
     }
     case "garra":
       for (let i = -1; i <= 1; i++) {
         const [x, y] = [i * r * 0.44, Math.abs(i) * r * 0.12];
-        stroke(ctx, line(x + right * r * 0.42, y - r * 0.85, x + right * r * 0.12, y - r * 0.1, x - right * r * 0.36, y + r * 0.72), C.red, width * 0.85, s.seed + i, clamp(k * 1.7 - (i + 1) * 0.3));
+        stroke(ctx, line(x + right * r * 0.42, y - r * 0.85, x + right * r * 0.12, y - r * 0.1, x - right * r * 0.36, y + r * 0.72), tint, width * 0.85, s.seed + i, clamp(k * 1.7 - (i + 1) * 0.3));
       }
       break;
     case "estocada": {
       const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
-      stroke(ctx, line(-ux * r * 1.5, -uy * r * 1.5, ux * r * 0.25, uy * r * 0.25), C.red, width, s.seed, k);
+      stroke(ctx, line(-ux * r * 1.5, -uy * r * 1.5, ux * r * 0.25, uy * r * 0.25), tint, width, s.seed, k);
       if (k >= 1 && !missed) {
         ctx.translate(ux * r * 0.35, uy * r * 0.35);
         ctx.scale(out(clamp((after - 60) / 90)), out(clamp((after - 60) / 90)));
-        burst(ctx, r * 0.55, C.paper, s.seed, 5);
+        burst(ctx, r * 0.55, element?.accent ?? C.paper, s.seed, 5);
       }
       break;
     }
@@ -731,7 +745,7 @@ export function paintSwing(ctx: Ctx2D, s: Swing, now: number, stage: Stage, calm
     default: {
       ctx.scale(out(k), out(k));
       ctx.rotate(0.1 * right);
-      burst(ctx, r * 1.05, missed ? C.grid : "#f7922a", s.seed, 8);
+      burst(ctx, r * 1.05, missed ? C.grid : (element?.color ?? "#f7922a"), s.seed, 8);
     }
   }
   ctx.restore();
@@ -777,7 +791,7 @@ export function paintAreaSwing(ctx: Ctx2D, s: Swing, now: number, stage: AreaSta
           : line(stage.from[0], stage.from[1], farPt[0], farPt[1]);
     stroke(ctx, beam, st.color, width * 1.35, hash(s.seed, beat), drawP);
     ink(ctx, beam, { color: st.accent, width: width * 0.55, seed: hash(s.seed, beat, 2), amp: 0.8, progress: drawP });
-  } else if (s.area.shape === "circulo") {
+  } else if (isCentered(s.area)) {
     // Onda expansiva a partir do centro + explosão / coluna central.
     const maxScreen = Math.max(stage.tile * 0.8, ...stage.points.map(([x, y]) => Math.hypot(x - stage.to[0], (y - stage.to[1]) / Math.max(0.45, stage.squash))));
     const ringR = maxScreen * out(clamp(p * 1.25));

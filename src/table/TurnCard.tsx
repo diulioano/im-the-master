@@ -16,7 +16,10 @@ import { Btn, Cutout, InkIcon, Paper } from "../ui/kit";
 import { FollowRow, type Follow } from "./Attacks";
 import { ConditionTags } from "./Conditions";
 import { useDeathRoll } from "./Death";
-import { nextUp, rowsOf, speedOf } from "./hand";
+import { Economy } from "./Economy";
+import { EndFocus } from "./Focus";
+import { Spend } from "./Inspiration";
+import { insideOf, nextUp, rowsOf, speedOf } from "./hand";
 import { CloseX } from "./Notices";
 import { useTable } from "./ctx";
 
@@ -79,6 +82,8 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
       </Btn>
     </span>
   );
+  const marks = !t.down && <Economy token={t} />;
+  const star = sheet && <Spend sheetId={sheet.id} bare />;
   const pace = t.down ? (
     <span className="text-sm font-semibold text-red">no chão</span>
   ) : held ? (
@@ -103,6 +108,7 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
           <>
             {pace}
             <div className="min-w-0 flex-1 border-l-[1.4px] border-grid pl-2">{act}</div>
+            {star}
             {steps}
           </>
         ) : (
@@ -110,14 +116,24 @@ export function TurnCard({ token: t, dash, setDash, follow, dropFollow, slim, lo
             <div className="flex min-h-9 items-center gap-3">
               {!slim && <h2 className="max-w-[170px] shrink-0 truncate text-[1.5rem] leading-none text-pen">{mine && !gm ? "Sua vez" : t.name}</h2>}
               {pace}
-              <span className={slim ? "ml-auto" : ""}>{steps}</span>
+              <span className={slim ? "ml-auto flex gap-1.5" : "flex gap-1.5"}>
+                {!slim && star}
+                {steps}
+              </span>
             </div>
             {!slim && <div className="mt-1.5">{act}</div>}
+            {!slim && marks && <div className="-mb-1 -ml-1.5 mt-0.5">{marks}</div>}
           </div>
         )}
         {pass}
       </div>
       {slim && !low && <div className="mt-1.5 border-t-[1.4px] border-grid pt-1.5">{act}</div>}
+      {slim && !low && marks && (
+        <div className="-mb-1 mt-1 flex items-center justify-center gap-1">
+          {marks}
+          {star}
+        </div>
+      )}
     </Paper>
   );
 }
@@ -130,12 +146,18 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
   const casts = sheet?.full && (magicOf(sheet.data) !== null || (sheet.data.spells?.length ?? 0) > 0);
   // O ataque de magia sem nome não rola dano nem gasta espaço: aqui, quem conjura vai à lista das suas magias.
   const rows = useMemo(() => rowsOf(view, token).filter((k) => !casts || k.name !== "Magia"), [view.sheets, token.id, token.monster, casts]);
+  const zones = useMemo(() => view.zones.filter((z) => insideOf(view, z).some((t) => t.id === token.id)), [view.zones, view.map, view.tokens, token.id]);
   const to = targetOf(token.id);
   const told = open && token.conditions.includes(open) ? open : null;
   return (
     <>
     <div data-fade={slim || undefined} className={`flex items-center gap-1.5 ${slim ? `no-bar overflow-x-auto ${low ? "" : "-mx-2.5 pl-2.5"}` : "flex-wrap"}`} role="group" aria-label="Atacar">
-      <ConditionTags list={token.conditions} open={told} setOpen={setOpen} />
+      {zones.length > 0 && (
+        <span className="shrink-0 text-sm whitespace-nowrap">
+          dentro de <strong className="text-pen">{zones.map((z) => z.name).join(" e ")}</strong>
+        </span>
+      )}
+      <ConditionTags of={token} open={told} setOpen={setOpen} />
       {!rows.length && !casts && <span className="text-sm text-graphite">Sem ataque na ficha.</span>}
       {to && (
         <span className="flex shrink-0 items-center text-sm whitespace-nowrap">
@@ -156,7 +178,11 @@ function Strikes({ token, slim, low }: { token: TokenView; slim: boolean; low: b
         </Btn>
       )}
     </div>
-    {told && <p className="mt-1.5 text-sm leading-snug">{CONDITION_RULES[told].text}</p>}
+    {told && (
+      <p className="mt-1.5 text-sm leading-snug">
+        {CONDITION_RULES[told].text} {told === "concentrando" && <EndFocus token={token} />}
+      </p>
+    )}
     </>
   );
 }

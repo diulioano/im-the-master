@@ -10,6 +10,19 @@ import { useTable } from "./ctx";
 import { inDark } from "./hand";
 import { useRead } from "./Letters";
 
+/** A mesa fechou a porta: convite retirado, sessão vencida ou mesa apagada. */
+export const Ousted = ({ reason, onLeave }: { reason: string | undefined; onLeave: (() => void) | undefined }) => (
+  <main className="desk grid h-full place-items-center p-4">
+    <Paper seed={13} className="max-w-md p-7">
+      <h1 className="mb-2 text-3xl text-pen">Você saiu da mesa</h1>
+      <p className="mb-5">{reason}</p>
+      <Btn look="main" onClick={onLeave}>
+        Ir para as mesas
+      </Btn>
+    </Paper>
+  </main>
+);
+
 export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; label?: string }) => (
   <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-7 shrink-0 place-items-center text-pen hover:text-red">
     <X size={17} strokeWidth={2.6} />
@@ -17,7 +30,7 @@ export const CloseX = ({ onClick, label = "Dispensar" }: { onClick: () => void; 
 );
 
 /** `called`: o nome na beirada do monte. Com ele, o papel pode esperar embaixo; sem ele, fica sempre à vista. */
-function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: number; called?: string; onDone: () => void; children: ReactNode }) {
+export function Slip({ seed, ms, called, onDone, children }: { seed: number; ms?: number; called?: string; onDone: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!ms) return;
     const t = setTimeout(onDone, ms);

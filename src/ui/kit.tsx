@@ -90,8 +90,8 @@ export function Modal({ open, onClose, onAway, className = "", children, ...name
   );
 }
 
-type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; seed?: number; /** O que se perde ao sair agora. Com isto, sair pergunta antes. */ unsaved?: string | undefined };
-export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved }: DialogProps) {
+type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; /** Largura de página: para ler. */ page?: boolean; seed?: number; /** O que se perde ao sair agora. Com isto, sair pergunta antes. */ unsaved?: string | undefined };
+export function Dialog({ open, onClose, title, children, wide, page, seed = 5, unsaved }: DialogProps) {
   const titleId = useId();
   const [asking, setAsking] = useState(false);
   useEffect(() => setAsking(false), [open, unsaved]);
@@ -99,7 +99,7 @@ export function Dialog({ open, onClose, title, children, wide, seed = 5, unsaved
   // O corte da folha vale também para o que está nela: o rodapé preso passava da beirada.
   const clipPath = useMemo(() => cut(seed), [seed]);
   return (
-    <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : "max-w-[460px]"}`}>
+    <Modal open={open} onClose={onClose} onAway={unsaved ? leave : undefined} aria-labelledby={titleId} className={`m-auto ${wide ? "max-w-[980px]" : page ? "max-w-[660px]" : "max-w-[460px]"}`}>
       <Paper seed={seed} className="animate-drop-in">
         <Tape className="-top-3 left-1/2 -translate-x-1/2 -rotate-1" />
         <div className="flex max-h-[92dvh] flex-col" style={{ clipPath }}>
@@ -196,8 +196,11 @@ const ICONS: Record<string, { fill?: [Line, string][]; ink: Line[] }> = {
   flecha: { fill: [[p("M29 6 L43 5 L41 19 Z")[0]!, "#9fb0c8"]], ink: [...p("M29 6 L43 5 L41 19 Z"), ...p("M35 13 L6 42"), ...p("M6 32 L6 42 L16 42"), ...p("M12 26 L12 36 L22 36")] },
   arremesso: { fill: [[p("M20 28 L38 7 L43 5 L41 11 L26 34 Z")[0]!, "#9fb0c8"]], ink: [...p("M20 28 L38 7 L43 5 L41 11 L26 34 Z"), ...p("M16 25 L29 38"), ...p("M21 32 L13 40"), ...p("M5 20 L15 12"), ...p("M4 31 L10 26")] },
   magia: { fill: [[p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z")[0]!, "#7a4fd0"]], ink: p("M24 3 L30 18 L45 20 L33 30 L37 45 L24 36 L11 45 L15 30 L3 20 L18 18 Z") },
+  estrela: { fill: [[p("M24 4 L30 17 L44 19 L34 29 L37 43 L24 36 L11 43 L14 29 L4 19 L18 17 Z")[0]!, "#f79a1e"]], ink: p("M24 4 L30 17 L44 19 L34 29 L37 43 L24 36 L11 43 L14 29 L4 19 L18 17 Z") },
+  bolsa: { fill: [[p("M17 17 L31 17 C42 24 45 35 38 43 L10 43 C3 35 6 24 17 17 Z")[0]!, "#c98d4b"]], ink: [...p("M17 17 L31 17 C42 24 45 35 38 43 L10 43 C3 35 6 24 17 17 Z"), ...p("M17 17 L13 6 L20 9 L24 5 L28 9 L35 6 L31 17"), ...p("M18 30 L30 30"), ...p("M24 25 L24 35")] },
   sopro: { fill: [[p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z")[0]!, "#f08a24"]], ink: [...p("M25 3 C35 15 41 22 39 32 C37 42 29 45 23 45 C12 44 7 36 10 27 C12 21 17 21 17 13 C22 17 25 11 25 3 Z"), ...p("M24 28 C30 34 30 40 24 44")] },
   luz: { fill: [[p("M24 4 C36 16 38 22 32 30 Q24 35 16 30 C10 20 20 16 24 4 Z")[0]!, "#f7922a"]], ink: [...p("M24 4 C36 16 38 22 32 30 Q24 35 16 30 C10 20 20 16 24 4 Z"), ...p("M17 32 L31 32 L27 45 L21 45 Z"), ...p("M5 16 L9 18"), ...p("M43 16 L39 18")] },
+  area: { fill: [[ellipse(24, 24, 18), "#b9a0ea"]], ink: [ellipse(24, 24, 18), ...p("M24 18 L24 30"), ...p("M18 24 L30 24")] },
   dado: { fill: [[p("M24 4 L42 14 L42 34 L24 44 L6 34 L6 14 Z")[0]!, "#e23b3b"]], ink: [...p("M24 4 L42 14 L42 34 L24 44 L6 34 L6 14 Z"), ...p("M24 14 L35 32 L13 32 Z"), ...p("M24 4 L24 14"), ...p("M42 34 L35 32"), ...p("M6 34 L13 32")] },
   livro: { fill: [[p("M4 9 Q15 5 24 11 L24 42 Q15 36 4 40 Z")[0]!, "#cfdcf5"], [p("M44 9 Q33 5 24 11 L24 42 Q33 36 44 40 Z")[0]!, "#cfdcf5"]], ink: [...p("M4 9 Q15 5 24 11 Q33 5 44 9 L44 40 Q33 36 24 42 Q15 36 4 40 Z"), ...p("M24 11 L24 42"), ...p("M10 17 L18 18"), ...p("M10 25 L18 26"), ...p("M30 18 L38 17"), ...p("M30 26 L38 25")] },
   mapa: { fill: [[p("M4 11 L17 6 L31 11 L44 6 L44 37 L31 42 L17 37 L4 42 Z")[0]!, "#9ccf8f"]], ink: [...p("M4 11 L17 6 L31 11 L44 6 L44 37 L31 42 L17 37 L4 42 Z"), ...p("M17 6 L17 37"), ...p("M31 11 L31 42")] },

@@ -1,4 +1,5 @@
 /** Grade única do mapa. Cada camada é uma string com um caractere por tile. */
+import type { Bed, Weather } from "./weather";
 
 export const TERRAINS = {
   ".": { id: "vazio", name: "Vazio", height: 0 },
@@ -87,11 +88,17 @@ export const isFlowingSide = (t: string): t is Terrain => FLOWING.has(t);
 export const MAX_SIDE = 60;
 export const MIN_SIDE = 6;
 export const MAX_HEIGHT = 6;
+/** Peças por mapa. */
+export const TOKENS_MAX = 300;
 /** Terreno que o jogador vê onde a névoa ainda cobre. */
 export const FOG = "?";
 export const METERS_PER_TILE = 1.5;
 
-export type Room = { id: string; name: string; cells: number[] };
+/** `aloud`: o que o mestre lê para a mesa. `notes`: o que só ele sabe. Nada disto sai da visão do mestre. */
+export type Room = { id: string; name: string; cells: number[]; aloud?: string; notes?: string };
+/** O mesmo tanto que cabe numa fala do mestre no diário. */
+export const ALOUD_MAX = 600;
+export const ROOM_NOTES_MAX = 2000;
 export type GameMap = {
   id: string;
   name: string;
@@ -104,6 +111,8 @@ export type GameMap = {
   /** "1" = sem luz própria. Sem o campo, o mapa inteiro é claro. */
   dark?: string;
   rooms: Room[];
+  weather?: Weather;
+  sounds?: Bed[];
 };
 
 export const cellOf = (m: { w: number }, x: number, y: number): number => y * m.w + x;

@@ -1,5 +1,5 @@
 /** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
-import { Dices, Search, Smile, type LucideIcon } from "lucide-react";
+import { Dices, Search, Smile, type LucideIcon, Tv } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CharacterSummary } from "../../shared/character";
 import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
@@ -40,7 +40,7 @@ const STEPS: Record<Side, Step[]> = {
     {
       title: "Ande pelo mapa",
       art: icon("bota"),
-      text: "Clique na sua peça e o mapa marca até onde ela chega. Clique num lugar e ela vai, contornando as paredes e contando os metros. No celular, o primeiro toque mostra o caminho e o segundo confirma. Arrastar também vale.",
+      text: "Clique na sua peça e o mapa marca até onde ela chega. Clique num lugar e ela vai, contornando as paredes e contando os metros. No celular, o primeiro toque mostra o caminho e o segundo confirma. Arrastar também vale. A régua, na tira da câmera, mede sem mover ninguém.",
     },
     {
       title: "Role pela ficha",
@@ -65,7 +65,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("magia"),
       text: (
         <>
-          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quem conjura escolhe, lê e rola em <On>Magias</On>. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados.
+          Em <On>Recursos</On>, na ficha, cada bolinha é um uso: espaço de magia, fúria, ki. Clique para gastar, clique de novo para devolver. Quem conjura escolhe, lê e rola em <On>Magias</On>, e a mesa lembra da concentração quando vem dano. Teia, névoa e as outras que duram ficam no mapa: arraste pela etiqueta, clique nela para apagar. Poção, tocha e varinha ficam na <On>Mochila</On>, com botão para usar. Quando o mestre chama um descanso curto, você recebe o botão dos dados de vida. No longo, volta o resto e metade dos dados. Passou de nível? <On>Subir de nível</On>, na ficha, leva você pelas escolhas.
         </>
       ),
     },
@@ -83,7 +83,7 @@ const STEPS: Record<Side, Step[]> = {
       art: button(Search),
       text: (
         <>
-          Na lupa, escreva <On>furtiv</On> e role a perícia, ou <On>caído</On> e leia o que a condição faz. As ações do combate também estão lá, explicadas em duas frases.
+          Na lupa, escreva <On>furtiv</On> e role a perícia, ou <On>caído</On> e leia o que a condição faz. As ações do combate também estão lá, explicadas em duas frases. Escreva <On>bola de fogo</On> e leia a magia inteira: itens e regras também.
         </>
       ),
     },
@@ -139,7 +139,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("revelar"),
       text: (
         <>
-          Os jogadores só veem o que você abre. Sem nenhuma peça selecionada, o caderno mostra a planta: clique numa sala e ela aparece para todos. O olho, no alto, mostra a mesa como eles veem.
+          Os jogadores só veem o que você abre. Sem nenhuma peça selecionada, o caderno mostra a planta: clique numa sala e ela aparece para todos. Na lista, o nome da sala abre o roteiro: o que ler em voz alta e o que é só seu. O olho, no alto, mostra a mesa como eles veem.
         </>
       ),
     },
@@ -148,7 +148,7 @@ const STEPS: Record<Side, Step[]> = {
       art: look("ogro"),
       text: (
         <>
-          Em <On>Peças</On>, escolha o monstro e clique no mapa. Ele nasce escondido. Quando você revela o lugar, o site pergunta se já é hora de mostrar.
+          Em <On>Peças</On>, escolha o monstro e clique no mapa. Ele nasce escondido. Para um bando, diga quantos por clique. Quando você revela o lugar, o site pergunta se já é hora de mostrar.
         </>
       ),
     },
@@ -166,7 +166,7 @@ const STEPS: Record<Side, Step[]> = {
       art: button(Search),
       text: (
         <>
-          <Key>Ctrl K</Key> ou a lupa. Escreva <On>gob</On> e ponha goblins no mapa, <On>refeit</On> e revele o refeitório, <On>agarrar</On> e leia a regra. No celular, ela está no nome da mesa.
+          <Key>Ctrl K</Key> ou a lupa. Escreva <On>gob</On> e ponha goblins no mapa, <On>refeit</On> e revele o refeitório, <On>agarrar</On> e leia a regra. Magias, itens e a ficha inteira de cada monstro abrem dali. No celular, ela está no nome da mesa.
         </>
       ),
     },
@@ -189,6 +189,42 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Deixe a névoa no mapa",
+      art: icon("area"),
+      text: (
+        <>
+          <On>Área</On> marca o que fica no lugar: gás, óleo em chamas, chão que cedeu. Dê um nome e, se quiser, quantas rodadas dura. A etiqueta arrasta, e um clique nela diz quem está dentro. Magia que dura já chega ao mapa sozinha.
+        </>
+      ),
+    },
+    {
+      title: "Dê o clima",
+      art: look("pinheiro"),
+      text: (
+        <>
+          No nome do mapa, <On>Clima e som</On> faz nevar, chover ou subir brasa, e põe vento, mar ou fogueira no fundo. Cada pessoa liga o som no próprio aparelho.
+        </>
+      ),
+    },
+    {
+      title: "Mostre a carta",
+      art: icon("livro"),
+      text: (
+        <>
+          Em <On>Folhas</On>, no diário, escreva a carta do vilão ou o cartaz da taverna. <On>Mostrar na mesa</On> abre a folha na tela de todos, e ela fica guardada para quem quiser reler.
+        </>
+      ),
+    },
+    {
+      title: "Ponha o mapa na TV",
+      art: button(Tv),
+      text: (
+        <>
+          Jogando todos na mesma sala? No nome da mesa, <On>Abrir a tela</On> abre uma janela só com o que o grupo vê. De lá ninguém joga: é você que cobre, mostra folhas e revela, daqui.
+        </>
+      ),
+    },
+    {
       title: "Deixe o grupo descansar",
       art: look("tenda"),
       text: (
@@ -202,7 +238,7 @@ const STEPS: Record<Side, Step[]> = {
       art: icon("mover"),
       text: (
         <>
-          Pintura, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. Peça tirada, combate encerrado e relógio apagado também voltam. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
+          Pintura, peça posta, sala revelada, dano, cura e descanso se desfazem com <Key>Ctrl Z</Key> ou no botão <On>Desfazer</On>. Peça tirada, combate encerrado e relógio apagado também voltam. A seta ao lado de <On>Próximo</On> volta uma vez. O cadeado, ao lado do nome do mapa, segura as peças dos jogadores enquanto você narra.
         </>
       ),
     },
@@ -216,11 +252,14 @@ const KEYS: { keys: string; does: string; only?: "mestre" | "jogador" }[] = [
   { keys: "N", does: "Passar a vez", only: "mestre" },
   { keys: "Shift N", does: "Voltar uma vez", only: "mestre" },
   { keys: "G", does: "Ir até a sua peça" },
-  { keys: "M T A R L P", does: "Mover, terreno, altura, revelar, luz, peças", only: "mestre" },
+  { keys: "M T A R L Z P", does: "Mover, terreno, altura, revelar, luz, área, peças", only: "mestre" },
+  { keys: "B", does: "Trocar pincel, retângulo, contorno e balde", only: "mestre" },
+  { keys: "I", does: "Copiar do mapa o terreno ou a altura", only: "mestre" },
   { keys: "V segurado", does: "Ver como os jogadores", only: "mestre" },
   { keys: "C", does: "Ver de cima ou em pé" },
   { keys: "Q E", does: "Girar o mapa" },
   { keys: "F + −", does: "Enquadrar, aproximar, afastar" },
+  { keys: "X segurado", does: "Medir até o ponteiro" },
   { keys: "D", does: "Escrever uma rolagem" },
   { keys: "J", does: "Abrir o diário" },
   { keys: "O", does: "Mostrar um lugar para todos" },

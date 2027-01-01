@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, Tv, UserPlus } from "lucide-react";
+import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
-import type { TokenView } from "../../shared/view";
+import type { MapView, TokenView } from "../../shared/view";
+import { BEDS, BEDS_MAX, BED_IDS, WEATHERS, WEATHER_IDS, type Bed, type Weather } from "../../shared/weather";
 import type { Board } from "../board/board";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
 import { NOTICE, setNotice, useNotice } from "../ui/notice";
+import { saveFile } from "../ui/save";
+import { AMBIENCE_USUAL, setAmbience, useAmbience } from "../ui/ambience";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
@@ -55,9 +59,11 @@ type Props = {
   onRecap?: (() => void) | undefined;
   /** No celular do mestre a busca não cabe no alto: mora aqui. */
   onFind?: (() => void) | undefined;
+  /** Abre a tela da mesa, para a TV. */
+  onStage?: (() => void) | undefined;
 };
 
-export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Props) {
+export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind, onStage }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
@@ -76,6 +82,10 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
     setHad(null);
     if (!brought.active) lookAt(brought.id);
   }, [had, view.maps, lookAt]);
+  const keep = () => {
+    const file = mapFileOf(view);
+    if (file) saveFile(mapFileName(file), toMapFile(file));
+  };
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
   const word = "reach flex min-w-0 items-center gap-1 text-left hover:text-red";
@@ -173,12 +183,14 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                   </label>
                   {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                <Ambience className="-mt-2" />
                 {NOTICE && (
                   <label className="-mt-2 flex items-center gap-2">
                     <input type="checkbox" className="size-4 accent-pen" checked={notice} onChange={(e) => void setNotice(e.target.checked).then((ok) => ok || say("O navegador bloqueou os avisos. Libere no cadeado, ao lado do endereço."))} />
                     {NOTICE === "vibra" ? "Vibrar quando me chamarem" : "Avisar também fora desta aba"}
                   </label>
                 )}
+                {gm && onStage && <StageRemote onOpen={() => (close(), onStage())} />}
                 <button type="button" className="link w-fit" onClick={() => (close(), help())}>
                   Como usar a mesa
                 </button>
@@ -217,6 +229,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                     ))}
                   </ul>
                   <p className="mt-2 font-body text-sm font-normal text-graphite">Clique no nome para preparar o mapa sem ninguém ver.</p>
+                  {map && <Mood map={map} />}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <Btn small onClick={() => (close(), setMaking(true))}>
                       Folha nova
@@ -224,6 +237,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                     {map && (
                       <button type="button" className="link text-sm" onClick={() => (close(), setSizing(true))}>
                         Nome e tamanho
+                      </button>
+                    )}
+                    {map && (
+                      <button type="button" className="link text-sm" title="Guardar o desenho, as salas, a luz e as peças num arquivo, para outra mesa ou outro mestre" onClick={() => (close(), keep())}>
+                        Baixar
                       </button>
                     )}
                     {map && (
@@ -282,6 +300,108 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
   );
 }
 
+/** O fundo sonoro tem chave própria: quem quer os dados pode não querer vento na chamada de voz. */
+function Ambience({ className = "" }: { className?: string }) {
+  const level = useAmbience();
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 ${className}`}>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" className="size-4 accent-pen" checked={level > 0} onChange={(e) => setAmbience(e.target.checked ? AMBIENCE_USUAL : 0)} />
+        Som de fundo do mapa
+      </label>
+      {level > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume do som de fundo" min={0.1} max={1} step={0.1} value={level} onChange={(e) => setAmbience(Number(e.target.value))} />}
+    </div>
+  );
+}
+
+/** O controle da TV. Só aparece inteiro com uma tela ligada: antes disso não há o que comandar. */
+function StageRemote({ onOpen }: { onOpen: () => void }) {
+  const { view, run, staged } = useTable();
+  const { cover = false, flat = false } = view.stage ?? {};
+  return (
+    <section className="border-t border-grid pt-3" aria-labelledby="tela-da-mesa">
+      <h2 id="tela-da-mesa" className="font-hand text-base font-semibold text-pen">
+        Tela da mesa {staged && <span className="marked px-1 text-sm">ligada</span>}
+      </h2>
+      <p className="mt-0.5 text-sm text-graphite">Para a TV ou o tablet que todos olham juntos: o mapa como o grupo vê, sem caderno nem ferramentas.</p>
+      {staged && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="size-4 accent-pen" checked={cover} onChange={(e) => void run({ t: "tela.por", cover: e.target.checked })} />
+            Cobrir com a capa
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="size-4 accent-pen" checked={flat} onChange={(e) => void run({ t: "tela.por", flat: e.target.checked })} />
+            Mapa visto de cima
+          </label>
+        </div>
+      )}
+      <Btn small className="mt-2" onClick={onOpen}>
+        <Tv size={16} strokeWidth={2.6} /> {staged ? "Abrir mais uma" : "Abrir a tela"}
+      </Btn>
+    </section>
+  );
+}
+
+/** O que está por cima do mapa na TV, que o mestre pode nem estar vendo de onde senta. */
+export function OnStage() {
+  const { view, gm, run, staged } = useTable();
+  const { cover, paper: paperId } = view.stage ?? {};
+  const paper = view.papers.find((p) => p.id === paperId);
+  if (!gm || !staged || !(cover || paper)) return null;
+  return (
+    <p role="status" className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 bg-marker px-3 py-1 font-hand font-semibold text-pen">
+      {paper && (
+        <span>
+          Na tela da mesa: “{paper.title}”.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => void run({ t: "tela.por", paperId: null })}>
+            Tirar
+          </button>
+        </span>
+      )}
+      {cover && (
+        <span>
+          A tela da mesa está coberta.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => void run({ t: "tela.por", cover: false })}>
+            Descobrir
+          </button>
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** O clima e o som do mapa aberto. Muda na hora, para o mestre escolher vendo. */
+function Mood({ map }: { map: MapView }) {
+  const { run } = useTable();
+  const weather = map.air?.weather ?? null;
+  const sounds = map.sounds ?? [];
+  const set = (part: { weather?: Weather | null; sounds?: Bed[] }) => void run({ t: "mapa.clima", mapId: map.id, weather, sounds, ...part });
+  return (
+    <details className="mt-3 border-t border-grid pt-2.5 font-body font-normal">
+      <summary className="link w-fit text-sm">Clima e som</summary>
+      <p className="label mt-2 mb-1 text-sm">O que cai</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Clima do mapa">
+        {WEATHER_IDS.map((w) => (
+          <Btn key={w} small aria-pressed={weather === w} onClick={() => set({ weather: weather === w ? null : w })}>
+            {WEATHERS[w]}
+          </Btn>
+        ))}
+      </div>
+      <p className="label mt-2.5 mb-1 text-sm">O que se ouve</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Som de fundo do mapa">
+        {BED_IDS.map((b) => (
+          <Btn key={b} small aria-pressed={sounds.includes(b)} onClick={() => set({ sounds: sounds.includes(b) ? sounds.filter((s) => s !== b) : [...sounds, b].slice(-BEDS_MAX) })}>
+            {BEDS[b]}
+          </Btn>
+        ))}
+      </div>
+      <p className="mt-2 mb-1 text-sm text-graphite">Cada um liga o som no próprio aparelho:</p>
+      <Ambience className="text-sm" />
+    </details>
+  );
+}
+
 const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "c", "Z", "n", "s", "b", "a", "o", "D", "N", "u", "e", "j", "w"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
@@ -291,6 +411,8 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   const [h, setH] = useState(String(current?.h ?? 16));
   /** Um chão para a folha lisa, ou o nome de um mapa pronto. */
   const [start, setStart] = useState<Terrain | SampleId>("g");
+  /** O mapa que veio de um arquivo, já lido: falta só a pessoa confirmar. */
+  const [file, setFile] = useState<MapFile | null>(null);
   const ready = SAMPLE_IDS.find((s) => s === start);
   const info = ready && sampleInfo(ready);
   const [error, setError] = useState<string | null>(null);
@@ -298,11 +420,21 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
     const n = Math.round(Number(v));
     return n >= MIN_SIDE && n <= MAX_SIDE ? n : null;
   };
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    const r = f.size > 1024 * 1024 ? ({ ok: false, error: "Esse arquivo é grande demais para ser um mapa daqui." } as const) : readMapFile(await f.text());
+    if (r.ok) setFile(r.map);
+    else setError(r.error);
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (ready) {
+    if (file || ready) {
       const had = view.maps.map((m) => m.id);
-      if (await run({ t: "mapa.pronto", sample: ready })) (onBrought?.(had), onClose());
+      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) {
+        onBrought?.(had);
+        onClose();
+      }
       return;
     }
     const [a, b] = [size(w), size(h)];
@@ -313,7 +445,14 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   return (
     <Dialog open={open} onClose={onClose} title={current ? "Nome e tamanho" : "Folha nova"}>
       <form onSubmit={(e) => void save(e)} noValidate className="flex flex-col gap-4">
-        {!info && (
+        {file && (
+          <p>
+            <strong className="font-title text-2xl font-normal text-pen">{file.name}</strong>
+            <span className="mt-1 block">{aboutMap(file)}.</span>
+            <span className="mt-2 block text-sm text-graphite">Chega coberto, e os jogadores continuam no mapa em que estão.</span>
+          </p>
+        )}
+        {!info && !file && (
           <>
             <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
             <div className="flex gap-4">
@@ -322,7 +461,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             </div>
           </>
         )}
-        {!current && (
+        {!current && !file && (
           <label>
             <span className="label mb-1 block">Começar com</span>
             <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId), setError(null))}>
@@ -343,7 +482,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             </select>
           </label>
         )}
-        {info && (
+        {info && !file && (
           <p className="text-sm text-graphite">
             {info.about} São {info.rooms} salas em {info.w} por {info.h} quadrados, com objetos no lugar e monstros escondidos. Os jogadores continuam no mapa em que estão.
           </p>
@@ -354,9 +493,17 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             {error}
           </p>
         )}
-        <Btn type="submit" look="main" className="self-start">
-          {current ? "Salvar" : ready ? "Trazer este mapa" : "Criar mapa"}
-        </Btn>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Btn type="submit" look="main">
+            {current ? "Salvar" : ready || file ? "Trazer este mapa" : "Criar mapa"}
+          </Btn>
+          {!current && (
+            <label className="link cursor-pointer focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-pen">
+              <input type="file" className="sr-only" accept=".json,application/json" onChange={(e) => (void read(e.target.files?.[0]), (e.target.value = ""))} />
+              {file ? "Trazer outro arquivo" : "Trazer de um arquivo"}
+            </label>
+          )}
+        </div>
       </form>
     </Dialog>
   );
@@ -400,14 +547,17 @@ export function TableActions({ onFind, peek, setPeek, pointing, setPointing, sli
 }
 
 /** A câmera numa tira só, no canto do mapa. */
-export function Camera({ board, flat, setFlat, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
+export function Camera({ board, flat, setFlat, measuring, setMeasuring, slim, seek }: { board: () => Board | null; flat: boolean; setFlat: (f: boolean) => void; measuring: boolean; setMeasuring: (on: boolean) => void; slim: boolean; /** De quem é o botão que leva a câmera até a peça. */ seek: TokenView | undefined }) {
   const item = (label: string, title: string, icon: ReactNode, onClick: () => void) => (
     <button key={label} type="button" className="strip-btn" aria-label={label} title={title} onClick={onClick}>
       {icon}
     </button>
   );
   return (
-    <div className="strip pointer-events-auto flex shrink-0 flex-col overflow-hidden" role="toolbar" aria-label="Câmera" aria-orientation="vertical">
+    <div className="strip pointer-events-auto flex shrink-0 flex-col overflow-hidden" role="toolbar" aria-label="Câmera e régua" aria-orientation="vertical">
+      <button type="button" className="strip-btn" aria-label="Medir" aria-pressed={measuring} title="Medir de um ponto a outro. Segure X para medir de onde o ponteiro está." onClick={() => setMeasuring(!measuring)}>
+        <Ruler size={19} strokeWidth={2.3} />
+      </button>
       {item(flat ? "Ver em pé" : "Ver de cima", `${flat ? "Ver em pé" : "Ver de cima"} (C)`, flat ? <Box size={19} strokeWidth={2.3} /> : <Grid3x3 size={19} strokeWidth={2.3} />, () => setFlat(!flat))}
       {!slim && item("Girar para a esquerda", "Girar (Q)", <RotateCcw size={18} strokeWidth={2.5} />, () => board()?.rotate(-1))}
       {item("Girar para a direita", "Girar (E)", <RotateCw size={18} strokeWidth={2.5} />, () => board()?.rotate(1))}

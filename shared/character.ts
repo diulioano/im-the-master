@@ -22,10 +22,33 @@ import {
   type Strike,
 } from "./srd";
 import { bumpsOf, counterOf, expertiseOf } from "./classes";
-import { withMod } from "./dice";
+import { addUp, isDice } from "./dice";
+import { ITEMS_MAX, ItemSchema } from "./items";
 
 /** Cores de lápis para o recorte do personagem. */
 export const PENCILS = ["#e23b3b", "#f08a24", "#f2c230", "#43a047", "#17a398", "#2f6fde", "#7a4fd0", "#d9468f"] as const;
+
+export const GOLD_MAX = 999_999;
+export const DAMAGE_TYPES = ["cortante", "perfurante", "concussão", "fogo", "frio", "elétrico", "trovejante", "ácido", "veneno", "necrótico", "radiante", "psíquico", "energia"] as const;
+export type DamageType = (typeof DAMAGE_TYPES)[number];
+const dice = z.string().trim().refine(isDice, "Escreva os dados assim: 1d6.");
+/** Arma com nome ou magia própria, ou um ataque que o livro não tem. O que não for dito vem da arma do livro. */
+export const ArmSchema = z.object({
+  /** A arma do SRD de que esta é feita: dá o alcance, o dado, o tipo e o atributo. */
+  base: z.enum(WEAPON_IDS),
+  name: z.string().trim().min(1).max(30).optional(),
+  /** Soma no acerto e no dano. */
+  bonus: z.number().int().min(1).max(3).optional(),
+  /** Soma só no acerto: estilo de luta, falta de proficiência. */
+  hit: z.number().int().min(-10).max(10).optional(),
+  extra: z.object({ dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  die: dice.optional(),
+  type: z.enum(DAMAGE_TYPES).optional(),
+  ability: z.enum(ABILITIES).optional(),
+});
+export type Arm = z.infer<typeof ArmSchema>;
+export const ARMS_MAX = 6;
+export const armName = (a: Arm): string => a.name ?? `${weaponOf(a.base).name}${a.bonus ? ` +${a.bonus}` : ""}`;
 
 /** Acima de 20 só com item mágico; o SRD para em 30. */
 const score = z.number().int().min(1).max(30);
@@ -47,16 +70,22 @@ export const CharacterSchema = z.object({
   /** Só o nome: o site conhece as regras de uma subclasse por classe, a do SRD. Sem o campo, é ela. */
   subclass: z.string().trim().min(1).max(40).optional(),
   background: z.string().trim().min(1).max(40).optional(),
+  /** Talentos pegos no lugar de um aumento de atributo. Só o nome: a conta deles é da pessoa. */
+  feats: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   /** Acertados à mão, no lugar da conta do site: PV rolados, item mágico. */
   fixed: z.object({ maxHp: z.number().int().min(1).max(999).optional(), ac: z.number().int().min(1).max(40).optional() }).optional(),
   armor: z.enum(ARMOR_IDS),
   shield: z.boolean(),
   weapons: z.array(z.enum(WEAPON_IDS)).max(6),
+  /** As que não estão no livro, ou estão com algo a mais. */
+  arms: z.array(ArmSchema).max(ARMS_MAX).optional(),
+  /** A mochila. Depois que a ficha existe, só os comandos `item.*` mexem aqui: ver `ficha.salvar`. */
+  items: z.array(ItemSchema).max(ITEMS_MAX).optional(),
   /** Magias escolhidas, pelo id da base (shared/spells.gen.json). As da subclasse do SRD não entram aqui. */
   spells: z.array(z.string().regex(/^[a-z0-9-]+$/).max(60)).max(100).optional(),
   hp: z.number().int().min(0).max(999),
   tempHp: z.number().int().min(0).max(999),
-  gold: z.number().int().min(0).max(999_999),
+  gold: z.number().int().min(0).max(GOLD_MAX),
   notes: z.string().max(4000),
 });
 export type Character = z.infer<typeof CharacterSchema>;
@@ -80,7 +109,7 @@ export function finalAbilities(c: Pick<Character, "base" | "race" | "freeBonus" 
   return out;
 }
 
-export type AttackLine = { id: WeaponId; name: string; hit: number; damage: string; type: string; strike: Strike; /** Metros; 0 = só à distância. */ reach: number; range?: readonly [number, number]; note?: string };
+export type AttackLine = { id: WeaponId; name: string; hit: number; damage: string; type: string; /** Dano que não é de lâmina nem de pancada: dá a cor do golpe. */ magic?: DamageType; strike: Strike; /** Metros; 0 = só à distância. */ reach: number; range?: readonly [number, number]; note?: string };
 export type Derived = {
   abilities: Abilities;
   mods: Abilities;
@@ -96,6 +125,7 @@ export type Derived = {
   spell?: { ability: Ability; dc: number; attack: number };
 };
 
+const PHYSICAL: ReadonlySet<string> = new Set(["cortante", "perfurante", "concussão"] satisfies DamageType[]);
 /** Tudo que o site calcula sozinho a partir das escolhas da ficha. */
 export function derive(c: Character): Derived {
   const race = raceOf(c.race);
@@ -143,13 +173,29 @@ export function derive(c: Character): Derived {
     }),
   ) as Derived["saves"];
 
-  const attacks = c.weapons.map((id): AttackLine => {
+  const attacks = [...(c.arms ?? []), ...c.weapons.map((base): Arm => ({ base }))].map((arm): AttackLine => {
+    const { base: id, bonus = 0, extra } = arm;
     const w = weaponOf(id);
     const monk = c.cls === "monge" && (id === "desarmado" || id === "bordao" || id === "espadacurta");
     const finesse = w.ability === "acuidade" || monk;
-    const mod = finesse ? Math.max(mods.for, mods.des) : mods[w.ability as "for" | "des"];
-    const die = id === "desarmado" && c.cls === "monge" ? `1d${counterOf("monge", "arteMarcial", c.level)}` : w.die;
-    return { id, name: w.name, hit: mod + proficiency, damage: withMod(die, mod), type: w.damage, strike: strikeOf(w), reach: w.ranged ? 0 : 1.5, ...(w.range ? { range: w.range } : {}), ...(w.note ? { note: w.note } : {}) };
+    const mod = arm.ability ? mods[arm.ability] : finesse ? Math.max(mods.for, mods.des) : mods[w.ability as "for" | "des"];
+    const die = arm.die ?? (id === "desarmado" && c.cls === "monge" ? `1d${counterOf("monge", "arteMarcial", c.level)}` : w.die);
+    const type = arm.type ?? w.damage;
+    const magic = [extra?.type, arm.type].find((t) => t && !PHYSICAL.has(t));
+    // "Versátil 1d10" deixa de valer quando o dado é outro.
+    const note = w.note && !(arm.die && w.versatileDie) ? { note: w.note } : {};
+    return {
+      id,
+      name: armName(arm),
+      hit: mod + proficiency + bonus + (arm.hit ?? 0),
+      damage: addUp([die, ...(extra ? [extra.dice] : [])], mod + bonus)!,
+      type: extra && extra.type !== type ? `${type} e ${extra.type}` : type,
+      ...(magic ? { magic } : {}),
+      strike: strikeOf(PHYSICAL.has(type) ? { ...w, damage: type } : w),
+      reach: w.ranged ? 0 : 1.5,
+      ...(w.range ? { range: w.range } : {}),
+      ...note,
+    };
   });
 
   const casting = cls.casting && c.level >= cls.casting.from ? cls.casting : undefined;
@@ -204,11 +250,13 @@ export function baseFor(c: Pick<Character, "base" | "race" | "freeBonus" | "cls"
 }
 
 const sum = (base: Abilities): number => ABILITIES.reduce((n, a) => n + base[a], 0);
-type Scores = Pick<Character, "base" | "cls" | "level">;
+type Scores = Pick<Character, "base" | "cls" | "level"> & { feats?: readonly string[] | undefined };
 /** Pontos de atributo que vieram com os níveis e ainda não foram somados. `from`: a ficha antes de mexer. */
 export function pointsLeft(c: Scores, from?: Scores): number {
   const came = bumpsOf(c) - (from ? bumpsOf(from) : 0);
-  const spent = sum(c.base) - (from ? sum(from.base) : STANDARD_ARRAY.reduce((n, v) => n + v, 0));
+  // Cada talento ficou no lugar de um aumento.
+  const feats = (c.feats?.length ?? 0) - (from?.feats?.length ?? 0);
+  const spent = sum(c.base) - (from ? sum(from.base) : STANDARD_ARRAY.reduce((n, v) => n + v, 0)) + feats * 2;
   return Math.max(0, came * 2 - spent);
 }
 /** Soma os pontos no que a classe mais usa, sem passar de 20. */

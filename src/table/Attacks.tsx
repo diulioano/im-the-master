@@ -1,6 +1,6 @@
 /** Atacar: a lista de armas, a faixa que pede o alvo e o bilhete que leva o dano à peça. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { areaName, bandOf, metersApart, type Point } from "../../shared/aim";
+import { areaName, bandOf, isCentered, metersApart, snapArea, type Point } from "../../shared/aim";
 import { parseFormula, signed } from "../../shared/dice";
 import { EFFECT_KINDS, EFFECT_STYLE, guessEffectKind, type EffectKind } from "../../shared/effects";
 import { formatMeters } from "../../shared/map";
@@ -29,16 +29,17 @@ export function Attacks({ rows, tokenId, disabled }: { rows: AttackRow[]; tokenI
     <>
       {!disabled && tokenId && <Target tokenId={tokenId} rows={rows} />}
       <ul>
-        {rows.map((k) => (
-          <li key={k.name} className="flex items-center gap-2 border-b border-grid py-1.5">
+        {rows.map((k, i) => (
+          <li key={`${i}${k.name}`} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-grid py-1.5">
             <InkIcon name={k.strike} size={26} />
-            <span className="min-w-0 flex-1 leading-tight">
+            {/* Espada com três dados no dano tem botão largo: aí os botões descem, e o nome não quebra em quatro. */}
+            <span className="min-w-[7.25rem] flex-1 leading-tight">
               <span className="font-semibold">{k.name}</span>
               <span className="block text-sm text-graphite">
                 {[k.detail, reachText(k), k.save && `${ABILITY_NAME[k.save.ability]} CD ${k.save.dc}`].filter(Boolean).join(", ").replace(/(\d) m\b/g, "$1\u00a0m")}
               </span>
             </span>
-            <span className="flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
+            <span className="ml-auto flex gap-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && !disabled && preview(k)} onPointerLeave={() => preview(null)}>
               {k.hit !== undefined && (
                 <Btn small disabled={disabled} title="Rolar o ataque" onClick={() => attack(k, "golpe")}>
                   {signed(k.hit)}
@@ -97,7 +98,7 @@ const FarSwitch = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => 
 
 /* ---------- magia ---------- */
 
-const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
+export const SIZES = [1.5, 3, 4.5, 6, 9, 12, 18, 30];
 
 /** Para a magia que não está na ficha: quem conjura diz os dados e o que ela pega. */
 export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: number }) {
@@ -109,6 +110,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
   const [size, setSize] = useState(6);
   const [save, setSave] = useState<Ability | "">("des");
   const [kind, setKind] = useState<EffectKind | "">("");
+  const [stays, setStays] = useState(false);
   const [bad, setBad] = useState(false);
   const autoKind = guessEffectKind(name);
   const submit = (e: FormEvent) => {
@@ -125,6 +127,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
         form: shape === "alvo" ? "projetil" : "area",
         ...(shape === "alvo" ? { cast: true } : { area: { shape, size } }),
         ...(save && shape !== "alvo" ? { save: { ability: save, dc } } : {}),
+        ...(stays && shape !== "alvo" ? { stays: { name: name.trim() || "Magia" } } : {}),
         verb: "lançou",
       },
       "dano",
@@ -150,6 +153,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
             <select className="field field-sm" value={shape} onChange={(e) => setShape(e.target.value as "alvo")}>
               <option value="alvo">Um alvo</option>
               <option value="circulo">Círculo</option>
+              <option value="quadrado">Quadrado</option>
               <option value="cone">Cone</option>
               <option value="linha">Linha</option>
             </select>
@@ -168,7 +172,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
           {shape !== "alvo" && (
             <>
               <label>
-                <span className="label text-sm">{shape === "circulo" ? "Raio" : "Tamanho"}</span>
+                <span className="label text-sm">{shape === "circulo" ? "Raio" : shape === "quadrado" ? "Lado" : "Tamanho"}</span>
                 <select className="field field-sm" value={size} onChange={(e) => setSize(Number(e.target.value))}>
                   {SIZES.map((s) => (
                     <option key={s} value={s}>
@@ -188,6 +192,10 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
                   ))}
                 </select>
               </label>
+              <label className="flex items-center gap-2 self-end pb-1 text-sm">
+                <input type="checkbox" className="size-4 accent-pen" checked={stays} onChange={(e) => setStays(e.target.checked)} />
+                Fica no mapa
+              </label>
             </>
           )}
           <Btn small look="main" type="submit" className="self-end">
@@ -201,13 +209,13 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
 
 /* ---------- a mira ---------- */
 
-/** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. */
-export type Aiming = { ask: AttackAsk; part: AttackPart; from: TokenView; back: boolean };
+/** `back`: a mira saiu do caderno que cobria o mapa; desistir volta para ele. `stays`: a área fica no mapa depois. */
+export type Aiming = { ask: AttackAsk; part: AttackPart; from: TokenView; back: boolean; stays: boolean };
 
-type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onPoint: (id: string | null) => void; onCancel: () => void };
+type BannerProps = { aiming: Aiming; slim: boolean; /** Celular deitado: tudo numa linha só. */ low: boolean; onPick: (t: TokenView | null) => void; onArea: (p: Point) => void; onStays: (on: boolean) => void; onPoint: (id: string | null) => void; onCancel: () => void };
 
 /** O caminho sem mouse: os mais próximos viram botões, e Enter rola sem alvo. */
-export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel }: BannerProps) {
+export function AimBanner({ aiming, slim, low, onPick, onArea, onStays, onPoint, onCancel }: BannerProps) {
   const { view, farHurts, setFarHurts } = useTable();
   const { ask, part, from: start } = aiming;
   const from = view.tokens.find((t) => t.id === start.id) ?? start;
@@ -236,8 +244,7 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
     .slice(0, 6);
   const pick = (t: TokenView) => {
     if (!ask.area) return onPick(t);
-    const mid = (v: number) => (ask.area!.shape === "circulo" ? Math.round(v + t.size / 2) : v + t.size / 2);
-    onArea({ x: mid(t.x), y: mid(t.y) });
+    onArea(snapArea(ask.area, t.x + t.size / 2, t.y + t.size / 2));
   };
   /** Só pergunta da desvantagem quem tem alguém longe para atingir. */
   const long = part === "golpe" && near.some(({ meters }) => bandOf(ask, meters) === "longe");
@@ -247,7 +254,7 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
       {!ask.area
         ? byFinger() ? ": toque no alvo." : ": clique no alvo."
         : byFinger()
-          ? `: toque ${ask.area.shape === "circulo" ? "no centro" : "para onde ela vai"}. O primeiro toque mostra, o segundo confirma.`
+          ? `: toque ${isCentered(ask.area) ? "no centro" : "para onde ela vai"}. O primeiro toque mostra, o segundo confirma.`
           : `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.`}
     </>
   );
@@ -305,6 +312,12 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
         <div className={`mt-1 flex ${slim ? "" : "justify-center"}`}>
           <FarSwitch on={farHurts} set={setFarHurts} />
         </div>
+      )}
+      {ask.stays && ask.area && (
+        <label className={`mt-1 flex items-center gap-2 text-sm ${slim ? "" : "justify-center"}`}>
+          <input type="checkbox" className="size-4 accent-pen" checked={aiming.stays} onChange={(e) => onStays(e.target.checked)} />
+          Fica no mapa{ask.stays.rounds ? ` por ${ask.stays.rounds === 1 ? "1 rodada" : `${ask.stays.rounds} rodadas`}` : ""}
+        </label>
       )}
       {!low && list}
     </Paper>

@@ -4,17 +4,26 @@
  * demonstração usam exatamente este arquivo.
  */
 import { z } from "zod";
-import { CharacterSchema, derive, type Character } from "./character";
+import { centerOf, isCentered, type Body } from "./aim";
+import { CharacterSchema, GOLD_MAX, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
+import { FOE_AC_MAX, FOE_ATTACKS_MAX, FOE_HP_MAX, FoeAttackSchema, SQUAD_MAX, acOf, asInBook, spotsFor } from "./foes";
+import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
+import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
+import { TOP_LEVEL, bumpAt, grow, hitDieOf } from "./levelup";
 import { inPitch, isLamp, isLit } from "./light";
-import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, TOKENS_MAX, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { MapFileSchema, unpackMap } from "./map-file";
+import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
-import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
+import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
+import { ZONES_MAX, recount, shifted, since, type Spot, type Zone } from "./zones";
 
 export const SCHEMA_VERSION = 1;
 
@@ -37,13 +46,18 @@ export type Token = {
   monster?: MonsterId;
   hp?: number;
   maxHp?: number;
+  /** O que o mestre mudou nesta criatura. Sem o campo, vale o livro: ver foes.ts. */
+  ac?: number;
+  attacks?: MonsterAttack[];
   /** Só porta. Sem o campo, fechada. */
   open?: true;
   /** Tocha na mão, ou lampião apagado. Sem o campo, `isLit` decide pelo recorte. */
   lit?: boolean;
+  /** A magia que ela segura. Só existe junto da condição "concentrando". */
+  focus?: Focus;
 };
 /** `death` (testes contra a morte) e `spent` ficam fora de `data`, que o jogador salva inteira. */
-export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent };
+export type Sheet = { id: string; ownerId: string; data: Character; death?: Death; spent?: Spent; /** Tem Inspiração guardada. Só cabe uma. */ inspired?: true };
 export type TurnEntry = { tokenId: string; init: number };
 /** De onde a peça da vez saiu e quanto já andou. */
 export type Walk = { x: number; y: number; meters: number };
@@ -57,18 +71,23 @@ export type Clock = { id: string; name: string; size: 4 | 6 | 8; filled: number;
 /** De quem é a vida: personagem guarda na ficha, o resto na própria peça. */
 export type LifeKey = { sheetId: string } | { tokenId: string };
 /** `id` é o da linha no diário. `by: null` = só o mestre desfaz. `open`: a mesa toda leu a linha. */
-export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean; /** O que mudou junto nos gastos. */ spent?: Spent };
+export type Change = Step & { id: string; key: LifeKey; by: string | null; what: string; open: boolean; /** O que mudou junto nos gastos. */ spent?: Spent; /** A poção que virou esta cura, e de qual mochila saiu. */ drunk?: { sheetId: string; item: NewItem } };
 
 /**
  * O que o mestre tirou da mesa e ainda dá para devolver. `what` é a frase que ele lê.
  * Só o mestre tira, e só ele fica sabendo: nada daqui vai para o diário nem para quem joga.
  */
 export type Gone = { id: string; what: string } & (
-  | { kind: "pecas"; tokens: Token[]; /** O combate antes e depois de elas saírem. */ before: Turn | null; after: Turn | null }
+  | { kind: "pecas"; tokens: Token[]; /** O combate antes e depois de elas saírem. */ before: Turn | null; after: Turn | null; /** As áreas que andavam com elas. */ zones?: Zone[] }
   | { kind: "combate"; turn: Turn }
   | { kind: "sala"; mapId: string; w: number; h: number; at: number; room: Room }
   | { kind: "relogio"; at: number; clock: Clock }
+  | { kind: "areas"; zones: Zone[] }
+  | { kind: "folha"; paper: Handout }
 );
+
+/** A tela da mesa: coberta, com o mapa visto de cima, ou com uma folha avulsa por cima dele. */
+export type Stage = { cover?: true; flat?: true; paper?: string };
 
 export type RoomState = {
   schema: number;
@@ -78,6 +97,8 @@ export type RoomState = {
   activeMapId: string | null;
   tokens: Record<string, Token>;
   sheets: Record<string, Sheet>;
+  /** As folhas avulsas do mestre, mostradas ou não. */
+  papers: Record<string, Handout>;
   turn: Turn | null;
   session: Session | null;
   /** Últimas mudanças de vida, da mais antiga para a mais nova. */
@@ -91,9 +112,13 @@ export type RoomState = {
   recap: Recap | null;
   /** Do mais antigo para o mais novo. */
   gone: Gone[];
+  /** As áreas que ficam nos mapas. */
+  zones: Zone[];
+  /** A TV da mesa, que o mestre comanda de longe. */
+  stage: Stage;
 };
 
-export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete";
+export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete" | "tesouro" | "folha";
 /** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
 export type Fx = {
   part: "golpe" | "dano" | "cura" | "efeito";
@@ -136,6 +161,8 @@ export type LogEntry = {
   /** Esta linha desfez aquela. */
   undid?: string;
   note?: { from: string; to: string; /** Nome de quem recebe, congelado. */ name: string };
+  /** A folha que o mestre mostrou: o texto dela fica num lugar só. */
+  paper?: string;
 };
 
 const id = z.string().min(1).max(64);
@@ -144,10 +171,21 @@ const cells = z.array(cell).min(1).max(MAX_SIDE * MAX_SIDE);
 const side = z.number().int().min(MIN_SIDE).max(MAX_SIDE);
 const coord = z.number().int().min(0).max(MAX_SIDE - 1);
 const half = z.number().min(-1).max(MAX_SIDE + 1).multipleOf(0.5);
+/** A linha em diagonal começa na beira do quadrado, e a beira não cai em meio passo. */
+const edge = z.number().min(-1).max(MAX_SIDE + 1);
+const area = z.object({ shape: z.enum(AREA_SHAPES), size: z.number().min(1.5).max(36), x: half, y: half });
 const terrain = z.enum(TERRAIN_KEYS);
+/** Como cai o d20. `inspired`: gasta a Inspiração da ficha; a vantagem dela já vem na conta de `advantage`. */
+const luck = { advantage: z.enum(["vantagem", "desvantagem"]).optional(), inspired: z.boolean().optional() };
 const skill = z.enum(SKILL_IDS as [SkillId, ...SkillId[]]);
 const ability = z.enum(ABILITIES);
 const mapName = z.string().trim().min(1, "Dê um nome ao mapa.").max(60);
+/** Nome da magia de concentração que este comando começa. */
+const focus = z.string().trim().min(1).max(60);
+const zoneName = z.string().trim().min(1, "Dê um nome à área.").max(60);
+const rounds = z.number().int().min(1).max(100);
+/** A área continua no mapa. `around`: em volta de quem lançou, com este raio, e não onde a pessoa apontou. */
+const stays = z.object({ name: zoneName, rounds: rounds.optional(), around: z.number().min(1.5).max(36).optional(), follows: z.boolean().optional() });
 
 export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("mesa.editar"), name: z.string().trim().min(1, "A mesa precisa de um nome.").max(60).optional(), campaign: z.string().trim().max(120).optional(), openSheets: z.boolean().optional(), locked: z.boolean().optional() }),
@@ -155,13 +193,18 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sessao.encerrar") }),
   z.object({ t: z.literal("mapa.criar"), name: mapName, w: side, h: side, fill: terrain }),
   z.object({ t: z.literal("mapa.pronto"), sample: z.enum(SAMPLE_IDS) }),
+  /** Um mapa que veio de um arquivo: ver map-file.ts. */
+  z.object({ t: z.literal("mapa.trazer"), map: MapFileSchema }),
   z.object({ t: z.literal("mapa.editar"), mapId: id, name: mapName.optional(), w: side.optional(), h: side.optional() }),
+  /** O que cai sobre o mapa e o que se ouve nele. Cada aparelho decide se mostra e se toca. */
+  z.object({ t: z.literal("mapa.clima"), mapId: id, weather: z.enum(WEATHER_IDS).nullable(), sounds: z.array(z.enum(BED_IDS)).max(BEDS_MAX) }),
   z.object({ t: z.literal("mapa.abrir"), mapId: id }),
   z.object({ t: z.literal("mapa.apagar"), mapId: id }),
   z.object({ t: z.literal("mapa.pintar"), mapId: id, cells, terrain: terrain.optional(), height: z.number().int().min(0).max(MAX_HEIGHT).optional() }),
   z.object({ t: z.literal("nevoa"), mapId: id, cells, revealed: z.boolean() }),
   z.object({ t: z.literal("luz"), mapId: id, cells, dark: z.boolean() }),
   z.object({ t: z.literal("sala.salvar"), mapId: id, roomId: id.optional(), name: z.string().trim().min(1, "Dê um nome à sala.").max(40), cells }),
+  z.object({ t: z.literal("sala.anotar"), mapId: id, roomId: id, name: z.string().trim().min(1, "Dê um nome à sala.").max(40).optional(), aloud: z.string().trim().max(ALOUD_MAX).optional(), notes: z.string().trim().max(ROOM_NOTES_MAX).optional() }),
   z.object({ t: z.literal("sala.apagar"), mapId: id, roomId: id }),
   z.object({
     t: z.literal("peca.por"),
@@ -175,6 +218,16 @@ export const CommandSchema = z.discriminatedUnion("t", [
       z.object({ kind: z.literal("objeto"), prop: z.enum(PROP_IDS) }),
     ]),
     hidden: z.boolean().optional(),
+    /** Só monstro e gente: quantos de uma vez, em volta do quadrado. */
+    count: z.number().int().min(1).max(SQUAD_MAX).optional(),
+  }),
+  /** Muda uma criatura só, sem mexer no livro. `null` volta ao que o livro diz. */
+  z.object({
+    t: z.literal("peca.ajustar"),
+    tokenId: id,
+    maxHp: z.number().int().min(1).max(FOE_HP_MAX).optional(),
+    ac: z.number().int().min(1).max(FOE_AC_MAX).nullable().optional(),
+    attacks: z.array(FoeAttackSchema).max(FOE_ATTACKS_MAX).nullable().optional(),
   }),
   /** `via`: os quadrados pisados, até o destino. Sem ele, vale a linha reta. */
   z.object({ t: z.literal("peca.mover"), tokenId: id, x: coord, y: coord, via: z.array(cell).max(200).optional() }),
@@ -198,22 +251,50 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("porta"), tokenId: id, open: z.boolean() }),
   /** Tocha na mão de uma criatura, ou tocha e fogueira do mapa. */
   z.object({ t: z.literal("tocha"), tokenId: id, lit: z.boolean() }),
+  /** A magia que a criatura passa a segurar; `null` encerra. */
+  z.object({ t: z.literal("concentrar"), tokenId: id, spell: focus.nullable() }),
+  /** A resistência de Constituição que aquele dano cobrou. `of`: a linha do dano. `skip`: o mestre dispensa, e a magia continua. */
+  z.object({ t: z.literal("concentrar.rolar"), tokenId: id, of: id, ...luck, skip: z.boolean().optional() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
+  /** Um nível acima. `to`: o nível em que a pessoa viu a ficha chegar, para dois cliques não subirem dois. */
+  z.object({
+    t: z.literal("ficha.subir"),
+    sheetId: id,
+    to: z.number().int().min(2).max(TOP_LEVEL),
+    /** O dado de vida sai da mesa, e vai para o diário. */
+    hp: z.enum(["media", "dado"]),
+    raise: z.array(ability).max(2).optional(),
+    feat: z.string().trim().min(1).max(40).optional(),
+    skills: z.array(skill).max(18).optional(),
+    expertise: z.array(skill).max(8).optional(),
+    subclass: z.string().trim().min(1).max(40).optional(),
+  }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
   /** Marca o que foi gasto; negativo devolve. Relativo: dois cliques seguidos valem dois. */
   z.object({ t: z.literal("gasto"), sheetId: id, pool: z.string().min(1).max(20), by: z.number().int().min(-999).max(999) }),
+  /** O mestre dá ou recolhe a Inspiração. */
+  z.object({ t: z.literal("inspirar"), sheetId: id, on: z.boolean() }),
   /** Gasta um dado de vida e recupera o que ele der. */
   z.object({ t: z.literal("vida.rolar"), sheetId: id }),
+  /** Mexer na própria mochila. O mestre mexe em qualquer uma. */
+  z.object({ t: z.literal("item.por"), sheetId: id, items: z.array(NewItemSchema).min(1).max(20) }),
+  z.object({ t: z.literal("item.mudar"), sheetId: id, itemId: id, to: ItemEditSchema }),
+  z.object({ t: z.literal("item.tirar"), sheetId: id, itemId: id }),
+  /** Gasta um. Poção de cura rola e cura; `forId`: dá na boca de outro. */
+  z.object({ t: z.literal("item.usar"), sheetId: id, itemId: id, forId: id.optional() }),
+  z.object({ t: z.literal("item.passar"), sheetId: id, itemId: id, qty: z.number().int().min(1).max(QTY_MAX), toId: id }),
+  /** Tesouro do mestre, o mesmo para cada ficha. `quiet`: só quem recebe fica sabendo. */
+  z.object({ t: z.literal("item.entregar"), sheetIds: z.array(id).min(1).max(20), items: z.array(NewItemSchema).max(20), gold: z.number().int().min(0).max(GOLD_MAX).optional(), quiet: z.boolean().optional() }),
   z.object({ t: z.literal("descanso"), rest: z.enum(["curto", "longo"]), sheetIds: z.array(id).min(1).max(60) }),
-  z.object({ t: z.literal("morte.rolar"), sheetId: id, advantage: z.enum(["vantagem", "desvantagem"]).optional() }),
+  z.object({ t: z.literal("morte.rolar"), sheetId: id, ...luck }),
   /** O mestre acerta a contagem: três sucessos estabilizam, três falhas matam. */
   z.object({ t: z.literal("morte.marcar"), sheetId: id, ok: z.number().int().min(0).max(3), fail: z.number().int().min(0).max(3) }),
   z.object({
     t: z.literal("rolar"),
     formula: z.string().min(2).max(40),
     label: z.string().trim().max(60).optional(),
-    advantage: z.enum(["vantagem", "desvantagem"]).optional(),
+    ...luck,
     crit: z.boolean().optional(),
     tokenId: id.optional(),
     /** Sem alvo ou com alvo fora de alcance também vale: a rolagem sai do mesmo jeito. */
@@ -222,11 +303,13 @@ export const CommandSchema = z.discriminatedUnion("t", [
         part: z.enum(["golpe", "dano", "cura", "efeito"]),
         strike: z.enum(STRIKES),
         targetId: id.optional(),
-        area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+        area: area.optional(),
         save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
         kind: z.enum(EFFECT_KINDS).optional(),
         form: z.enum(EFFECT_FORMS).optional(),
         cast: z.boolean().optional(),
+        focus: focus.optional(),
+        stays: stays.optional(),
       })
       .optional(),
   }),
@@ -238,10 +321,28 @@ export const CommandSchema = z.discriminatedUnion("t", [
     form: z.enum(EFFECT_FORMS),
     tokenId: id.optional(),
     targetId: id.optional(),
-    area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+    area: area.optional(),
     save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
     verb: z.enum(["lançou", "usou"]).optional(),
+    focus: focus.optional(),
+    stays: stays.optional(),
   }),
+  /** Uma área que fica no mapa sem ninguém lançar. `from`: de onde o cone e a linha saem. */
+  z.object({
+    t: z.literal("area.por"),
+    mapId: id,
+    name: zoneName,
+    kind: z.enum(EFFECT_KINDS),
+    area,
+    from: z.object({ x: edge, y: edge, size: z.number().int().min(0).max(4) }).optional(),
+    rounds: rounds.optional(),
+    hidden: z.boolean().optional(),
+  }),
+  /** `x` e `y`: para onde vai o meio dela, ou a ponta de onde o cone e a linha saem. */
+  z.object({ t: z.literal("area.mover"), zoneId: id, x: edge, y: edge }),
+  /** `rounds: null` tira o prazo. `free`: fica até alguém apagar, sem prazo e sem ninguém segurando. */
+  z.object({ t: z.literal("area.editar"), zoneId: id, name: zoneName.optional(), rounds: rounds.nullable().optional(), hidden: z.boolean().optional(), free: z.literal(true).optional() }),
+  z.object({ t: z.literal("area.tirar"), zoneIds: z.array(id).min(1).max(ZONES_MAX) }),
   z.object({ t: z.literal("iniciativa.rolar"), tokenIds: z.array(id).min(1).max(60) }),
   /** Reforço: entra na ordem sem mexer na rodada nem em quem está jogando. */
   z.object({ t: z.literal("iniciativa.entrar"), tokenIds: z.array(id).min(1).max(60) }),
@@ -258,7 +359,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
     secret: z.boolean().optional(),
     of: id.optional(),
   }),
-  z.object({ t: z.literal("teste.rolar"), sheetId: id, advantage: z.enum(["vantagem", "desvantagem"]).optional() }),
+  z.object({ t: z.literal("teste.rolar"), sheetId: id, ...luck }),
   z.object({ t: z.literal("teste.encerrar") }),
   /** Quero falar. Só o mestre abaixa a mão de outra pessoa. */
   z.object({ t: z.literal("mao"), up: z.boolean(), userId: id.optional() }),
@@ -266,7 +367,11 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("relogio.editar"), clockId: id, filled: z.number().int().min(0).max(8).optional(), hidden: z.boolean().optional() }),
   z.object({ t: z.literal("relogio.apagar"), clockId: id }),
   z.object({ t: z.literal("resumo.salvar"), text: z.string().trim().max(RECAP_MAX) }),
-  z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(600) }),
+  z.object({ t: z.literal("folha.salvar"), paperId: id.optional(), draft: DraftSchema }),
+  z.object({ t: z.literal("folha.mostrar"), paperId: id, on: z.boolean() }),
+  z.object({ t: z.literal("folha.apagar"), paperId: id }),
+  z.object({ t: z.literal("tela.por"), cover: z.boolean().optional(), flat: z.boolean().optional(), paperId: id.nullable().optional() }),
+  z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(ALOUD_MAX) }),
   z.object({ t: z.literal("bilhete"), to: id, text: z.string().trim().min(1).max(600) }),
 ]);
 export type Command = z.infer<typeof CommandSchema>;
@@ -284,6 +389,7 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     activeMapId: null,
     tokens: {},
     sheets: {},
+    papers: {},
     turn: null,
     session: null,
     recent: [],
@@ -292,6 +398,8 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     clocks: [],
     recap: null,
     gone: [],
+    zones: [],
+    stage: {},
   };
 }
 
@@ -323,10 +431,20 @@ export const disguised = (t: Token): boolean => t.kind !== "objeto" && isProp(t.
 /** O que acontece com um baú de verdade não vai para o diário. Com o falso, os jogadores também não podem ler. */
 const publicly = (state: RoomState, t: Token): boolean => tokenVisible(state, t) && !disguised(t);
 
-export function numberedName(state: RoomState, mapId: string, base: string): string {
-  const used = new Set(Object.values(state.tokens).filter((t) => t.mapId === mapId).map((t) => t.name));
-  if (!used.has(base)) return base;
-  for (let i = 2; ; i++) if (!used.has(`${base} ${i}`)) return `${base} ${i}`;
+/**
+ * Os nomes de quem chega em bando: "Goblin 1", "Goblin 2"… Quem já estava lá só como "Goblin" vira o 1,
+ * mas não se os jogadores já o conhecem: o nome mudar na frente deles diria que vem mais.
+ */
+function squadNames(state: RoomState, mapId: string, base: string, n: number): { names: string[]; first?: Token } {
+  const here = Object.values(state.tokens).filter((t) => t.mapId === mapId && t.name.startsWith(base) && /^( \d+)?$/.test(t.name.slice(base.length)));
+  const used = new Set(here.map((t) => t.name));
+  if (n === 1 && !here.length) return { names: [base] };
+  const plain = here.find((t) => t.name === base && t.kind !== "objeto");
+  const first = plain && !used.has(`${base} 1`) && !tokenVisible(state, plain) ? plain : undefined;
+  if (used.has(base)) used.add(`${base} 1`);
+  const names: string[] = [];
+  for (let i = 1; names.length < n; i++) if (!used.has(`${base} ${i}`)) names.push(`${base} ${i}`);
+  return { names, ...(first ? { first } : {}) };
 }
 
 /* ---------- comandos ---------- */
@@ -337,7 +455,15 @@ const without = <T>(rec: Record<string, T>, keys: Iterable<string>): Record<stri
   for (const k of keys) delete out[k];
   return out;
 };
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar"]);
+const NO_INSPIRATION = "Essa Inspiração já foi gasta.";
+/** No fim da linha do diário, para a mesa saber de onde veio a vantagem. */
+const INSPIRED = " (com Inspiração)";
+const uninspired = (sheets: RoomState["sheets"], id: string): RoomState["sheets"] => {
+  const { inspired: _, ...sheet } = sheets[id]!;
+  return { ...sheets, [id]: sheet };
+};
+
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.subir", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 const GONE_KEPT = 12;
@@ -348,8 +474,9 @@ const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
 const MAPS_MAX = 40;
 const MAPS_FULL = `Limite de ${MAPS_MAX} mapas por mesa.`;
-const TOKENS_MAX = 300;
 const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
+const NOT_IN_PACK = "Isso não está mais na mochila.";
+const ZONE_GONE = "Essa área já saiu do mapa.";
 
 export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx): Outcome {
   const me = state.members[userId];
@@ -364,12 +491,29 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     audience: "todos",
     ...e,
   });
-  const done = (next: Partial<RoomState>, log: LogEntry[] = []): Outcome => ({ ok: true, state: { ...state, ...next }, log });
+  const done = (next: Partial<RoomState>, log: LogEntry[] = []): Outcome => {
+    const after = { ...state, ...next };
+    // A contagem das áreas começa e para com o combate, seja qual for o comando que mexeu nele.
+    if (after.turn !== state.turn) after.zones = recount(after.zones, after.activeMapId, state.turn, after.turn);
+    return { ok: true, state: after, log };
+  };
   const putMap = (m: GameMap) => ({ maps: { ...state.maps, [m.id]: m } });
   const mySheet = Object.values(state.sheets).find((s) => s.ownerId === userId);
   const owns = (t: Token | undefined): boolean => t?.charId !== undefined && state.sheets[t.charId]?.ownerId === userId;
   const remember = (fresh: Change[]) => ({ recent: [...state.recent, ...fresh].slice(-RECENT_KEPT) });
+  /** A ficha e o item, se esta pessoa pode mexer ali. */
+  const carried = (sheetId: string, itemId: string): [Sheet, Item] | [] => {
+    const sheet = state.sheets[sheetId];
+    const item = sheet && (gm || sheet.ownerId === userId) ? sheet.data.items?.find((i) => i.id === itemId) : undefined;
+    return sheet && item ? [sheet, item] : [];
+  };
   const keep = (what: string, was: GoneThing) => ({ gone: [...state.gone, { id: ctx.newId(), what, ...was }].slice(-GONE_KEPT) });
+
+  /** Folha recolhida ou apagada não fica aberta na tela da mesa. */
+  const offStage = (paperId: string): Partial<Pick<RoomState, "stage">> => {
+    const { paper, ...stage } = state.stage;
+    return paper === paperId ? { stage } : {};
+  };
 
   /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
   const wound = (all: Bodies, key: LifeKey, name: string, delta: number, o: { open: boolean; tokenId?: string | undefined; of?: string | undefined; crit?: boolean | undefined }) => {
@@ -386,8 +530,37 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       ...(o.of ? { of: o.of } : {}),
     });
     const undo: Change = { id: line.id, key, by: userId, what: `${Math.abs(delta)} de ${delta < 0 ? "dano" : "cura"} em ${name}`, open: o.open, before, after, delta, ...(o.crit ? { crit: true } : {}) };
-    return { all: withLife(all, key, after), line, undo };
+    const next = withLife(all, key, after);
+    // Quem caiu já perdeu a magia: não há teste para rolar.
+    const t = o.tokenId && delta < 0 && after.hp > 0 ? next.tokens[o.tokenId] : undefined;
+    return { all: t ? { ...next, tokens: { ...next.tokens, [t.id]: shaken(t, line.id, -delta) } } : next, line, undo };
   };
+  /** Uma magia por vez: quem começa outra larga a que segurava. */
+  const hold = (t: Token, spell: string) => {
+    const old = focusOf(t);
+    if (old?.spell === spell) return null;
+    return { tokens: { ...state.tokens, [t.id]: withFocus(t, { spell, due: [] }) }, dropped: old?.spell ? [focusLine(t, `parou de se concentrar em ${old.spell}.`)] : [] };
+  };
+  /** A área que o lançamento deixa no mapa. Lançar de novo o que a pessoa já segura só muda o lugar. */
+  const pin = (t: Token, cast: { area?: Fx["area"] | undefined; kind?: EffectKind | undefined; focus?: string | undefined; stays?: z.infer<typeof stays> | undefined }, again: boolean): Partial<RoomState> => {
+    const { stays: how, area: aimed } = cast;
+    if (!how || (!aimed && !how.around)) return {};
+    const body: Body = { x: t.x, y: t.y, size: t.size };
+    const spot: Spot = how.around ? { shape: "circulo", size: how.around, ...centerOf(body), from: body } : { ...aimed!, ...(isCentered(aimed!) ? {} : { from: body }) };
+    const old = state.zones.find((q) => q.caster === t.id && q.mapId === t.mapId && (cast.focus ? q.focus === cast.focus : q.name === how.name && q.x === spot.x && q.y === spot.y));
+    const rest = state.zones.filter((q) => q !== old);
+    if (rest.filter((q) => q.mapId === t.mapId).length >= ZONES_MAX) return {};
+    const clock = old && (again || !cast.focus) ? { ...(old.rounds !== undefined ? { rounds: old.rounds } : {}), ...(old.since ? { since: old.since } : {}) } : timed(t.mapId, how.rounds);
+    // O que sai de quem está escondido nasce escondido: a névoa no mapa entregaria que tem alguém ali.
+    const hidden = old ? old.hidden : !t.charId && !publicly(state, t);
+    const zone: Zone = { ...spot, id: old?.id ?? ctx.newId(), mapId: t.mapId, name: how.name, kind: cast.kind ?? "energia", caster: t.id, ...(cast.focus ? { focus: cast.focus } : {}), ...(how.around && how.follows ? { on: t.id } : {}), ...(hidden ? { hidden: true as const } : {}), ...clock };
+    return { zones: [...rest, zone] };
+  };
+  const timed = (mapId: string, n: number | undefined): Pick<Zone, "rounds" | "since"> => (n === undefined ? {} : { rounds: n, ...(mapId === state.activeMapId ? since(state.turn) : {}) });
+  /** A área que esta pessoa pode mexer: o mestre, qualquer uma; quem joga, a que lançou. */
+  const zoneOf = (zoneId: string): Zone | undefined => state.zones.find((q) => q.id === zoneId && (gm || owns(state.tokens[q.caster ?? ""])));
+  /** Que o monstro se concentra, a condição já mostra; em quê, só o mestre sabe. */
+  const focusLine = (t: Token, text: string): LogEntry => entry({ kind: "mesa", who: t.name, text, tokenId: t.id, audience: t.charId && publicly(state, t) ? "todos" : "mestre" });
 
   switch (cmd.t) {
     case "mesa.editar": {
@@ -419,8 +592,13 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     }
     case "mapa.pronto": {
       if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
-      const { maps, tokens, activeMapId } = withSampleMap(state, ctx.newId, cmd.sample);
-      return done({ maps, tokens, activeMapId });
+      const { maps, tokens, activeMapId, papers } = withSampleMap(state, ctx.newId, cmd.sample);
+      return done({ maps, tokens, activeMapId, papers });
+    }
+    case "mapa.trazer": {
+      if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
+      const { map, tokens, zones } = unpackMap(cmd.map, ctx.newId);
+      return done({ ...putMap(map), tokens: { ...state.tokens, ...Object.fromEntries(tokens.map((t) => [t.id, t])) }, zones: [...state.zones, ...zones], ...(state.activeMapId ? {} : { activeMapId: map.id }) });
     }
     case "mapa.editar": {
       const map = state.maps[cmd.mapId];
@@ -430,7 +608,15 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens))
         if (t.mapId === map.id && !inside(next, t.x, t.y)) tokens[t.id] = { ...t, x: Math.min(t.x, next.w - 1), y: Math.min(t.y, next.h - 1) };
-      return done({ ...putMap(next), tokens });
+      const cut = next.w < map.w || next.h < map.h;
+      return done({ ...putMap(next), tokens, ...(cut ? { zones: state.zones.map((q) => (q.mapId === map.id ? { ...q, ...shifted(next, q, 0, 0) } : q)) } : {}) });
+    }
+    case "mapa.clima": {
+      const map = state.maps[cmd.mapId];
+      if (!map) return fail("Mapa não encontrado.");
+      const { weather: _, sounds: __, ...rest } = map;
+      const sounds = [...new Set(cmd.sounds)];
+      return done(putMap({ ...rest, ...(cmd.weather ? { weather: cmd.weather } : {}), ...(sounds.length ? { sounds } : {}) }));
     }
     case "mapa.abrir": {
       if (!state.maps[cmd.mapId]) return fail("Mapa não encontrado.");
@@ -442,7 +628,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const maps = without(state.maps, [cmd.mapId]);
       const tokens = without(state.tokens, Object.values(state.tokens).filter((t) => t.mapId === cmd.mapId).map((t) => t.id));
       const active = state.activeMapId === cmd.mapId;
-      return done({ maps, tokens, ...(active ? { activeMapId: Object.keys(maps)[0] ?? null, turn: null } : {}) });
+      return done({ maps, tokens, zones: state.zones.filter((q) => q.mapId !== cmd.mapId), ...(active ? { activeMapId: Object.keys(maps)[0] ?? null, turn: null } : {}) });
     }
     case "mapa.pintar": {
       const map = state.maps[cmd.mapId];
@@ -473,7 +659,16 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const room = { id: cmd.roomId ?? ctx.newId(), name: cmd.name, cells: [...new Set(cmd.cells)].filter((c) => c < map.w * map.h) };
       if (!room.cells.length) return fail("Marque pelo menos um quadrado.");
       const exists = map.rooms.some((r) => r.id === room.id);
-      return done(putMap({ ...map, rooms: exists ? map.rooms.map((r) => (r.id === room.id ? room : r)) : [...map.rooms, room] }));
+      // Redesenhar a sala não perde o que está anotado nela.
+      return done(putMap({ ...map, rooms: exists ? map.rooms.map((r) => (r.id === room.id ? { ...r, ...room } : r)) : [...map.rooms, room] }));
+    }
+    case "sala.anotar": {
+      const map = state.maps[cmd.mapId];
+      const was = map?.rooms.find((r) => r.id === cmd.roomId);
+      if (!map || !was) return fail("Sala não encontrada.");
+      const { aloud = was.aloud, notes = was.notes } = cmd;
+      const room = { id: was.id, name: cmd.name ?? was.name, cells: was.cells, ...(aloud ? { aloud } : {}), ...(notes ? { notes } : {}) };
+      return done(putMap({ ...map, rooms: map.rooms.map((r) => (r === was ? room : r)) }));
     }
     case "sala.apagar": {
       const map = state.maps[cmd.mapId];
@@ -487,29 +682,36 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     case "peca.por": {
       const map = state.maps[cmd.mapId];
       if (!map || !inside(map, cmd.x, cmd.y)) return fail("Fora do mapa.");
-      if (Object.values(state.tokens).filter((t) => t.mapId === map.id).length >= TOKENS_MAX) return fail(TOKENS_FULL);
+      const crowd = Object.values(state.tokens).filter((t) => t.mapId === map.id);
+      const many = cmd.what.kind === "monstro" || cmd.what.kind === "npc" ? (cmd.count ?? 1) : 1;
+      if (crowd.length + many > TOKENS_MAX) return fail(TOKENS_FULL);
       // Mostrar uma emboscada sem querer não tem volta; esquecer de mostrar custa um clique.
       const hidden = cmd.hidden ?? (cmd.what.kind === "monstro" || cmd.what.kind === "npc");
       const base = { id: ctx.newId(), mapId: map.id, x: cmd.x, y: cmd.y, hidden, conditions: [], size: 1 as const };
       const w = cmd.what;
+      if (w.kind === "monstro" || w.kind === "npc") {
+        const kin = w.kind === "monstro" ? { kind: w.kind, look: w.monster, monster: w.monster } : { kind: w.kind, look: w.npc };
+        const { name, size, hp } = w.kind === "monstro" ? monsterOf(w.monster) : { name: NPCS[w.npc], size: 1 as const, hp: 4 };
+        // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
+        const spots = many > 1 ? spotsFor(map, crowd, cmd.x, cmd.y, size, many) : [{ x: Math.max(0, Math.min(cmd.x, map.w - size)), y: Math.max(0, Math.min(cmd.y, map.h - size)) }];
+        if (spots.length < many) return fail(spots.length ? `Aqui só ${spots.length === 1 ? "cabe 1" : `cabem ${spots.length}`}. Escolha um lugar mais aberto.` : "Aqui não cabe o bando. Clique num lugar aberto.");
+        const { names, first } = squadNames(state, map.id, name, many);
+        const fresh = spots.map((at, i): Token => ({ ...base, ...at, ...kin, id: i ? ctx.newId() : base.id, size, name: names[i]!, hp, maxHp: hp }));
+        return done({ tokens: { ...state.tokens, ...(first ? { [first.id]: { ...first, name: `${first.name} 1` } } : {}), ...Object.fromEntries(fresh.map((t) => [t.id, t])) } });
+      }
       let token: Token;
       if (w.kind === "personagem") {
         const sheet = state.sheets[w.charId];
         if (!sheet) return fail("Ficha não encontrada.");
         // Um personagem está num lugar só: pôr de novo tira o recorte de onde estava.
         const old = Object.values(state.tokens).find((t) => t.charId === sheet.id);
-        token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
-      } else if (w.kind === "monstro") {
-        const m = monsterOf(w.monster);
-        // Clicou perto da beirada: a peça grande encosta nela em vez de sobrar para fora.
-        const fit = { x: Math.max(0, Math.min(cmd.x, map.w - m.size)), y: Math.max(0, Math.min(cmd.y, map.h - m.size)) };
-        token = { ...base, ...fit, size: m.size, kind: "monstro", look: w.monster, monster: w.monster, name: numberedName(state, map.id, m.name), hp: m.hp, maxHp: m.hp };
-      } else if (w.kind === "npc") {
-        token = { ...base, kind: "npc", look: w.npc, name: numberedName(state, map.id, NPCS[w.npc]), hp: 4, maxHp: 4 };
+        token = { ...base, ...(old ? { id: old.id, conditions: old.conditions, ...(old.lit ? { lit: true } : {}), ...(old.focus ? { focus: old.focus } : {}) } : {}), hidden: false, kind: "personagem", look: "personagem", name: sheet.data.name, charId: sheet.id };
       } else {
         token = { ...base, kind: "objeto", look: w.prop, name: PROPS[w.prop] };
       }
-      return done({ tokens: { ...state.tokens, [token.id]: token } });
+      // A aura que andava com o personagem vai junto para o outro mapa.
+      const follows = state.zones.some((q) => q.on === token.id && q.mapId !== map.id);
+      return done({ tokens: { ...state.tokens, [token.id]: token }, ...(follows ? { zones: state.zones.map((q) => (q.on === token.id ? { ...q, mapId: map.id } : q)) } : {}) });
     }
 
     case "peca.mover": {
@@ -568,6 +770,20 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         ...(cmd.hidden !== undefined && !pc ? { hidden: cmd.hidden } : {}),
         ...(cmd.conditions ? { conditions: [...new Set(cmd.conditions)] } : {}),
       };
+      // Tirou a condição: a magia e os testes que ela devia saem junto.
+      return done({ tokens: { ...state.tokens, [t.id]: next.focus && !focusOf(next) ? withFocus(next, null) : next } });
+    }
+    case "peca.ajustar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t) return fail("Peça não encontrada.");
+      if (t.kind !== "monstro" && t.kind !== "npc") return fail("Só monstro e gente do mestre se ajustam aqui.");
+      const { ac: oldAc, attacks: oldAttacks, ...rest } = t;
+      const ac = cmd.ac === undefined ? oldAc : cmd.ac === null || (t.monster && cmd.ac === monsterOf(t.monster).ac) ? undefined : cmd.ac;
+      const attacks = cmd.attacks === undefined ? oldAttacks : cmd.attacks === null || asInBook(cmd.attacks, t.monster) ? undefined : cmd.attacks;
+      const maxHp = cmd.maxHp ?? t.maxHp;
+      // Quem está inteiro continua inteiro; quem já apanhou guarda os PV que tem, até onde cabem.
+      const hp = t.hp === undefined || maxHp === undefined ? t.hp : t.hp === t.maxHp ? maxHp : Math.min(t.hp, maxHp);
+      const next: Token = { ...rest, ...(hp !== undefined ? { hp } : {}), ...(maxHp !== undefined ? { maxHp } : {}), ...(ac !== undefined ? { ac } : {}), ...(attacks ? { attacks } : {}) };
       return done({ tokens: { ...state.tokens, [t.id]: next } });
     }
     case "peca.tirar": {
@@ -576,7 +792,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!tokens.length) return done({});
       const turn = dropFromTurn(state.turn, gone);
       const what = tokens.length === 1 ? `${tokens[0]!.name} saiu do mapa.` : `${tokens.length} peças saíram do mapa.`;
-      return done({ tokens: without(state.tokens, gone), turn, ...keep(what, { kind: "pecas", tokens, before: state.turn, after: turn }) });
+      const { zones, lost } = dropAuras(state, gone);
+      return done({ tokens: without(state.tokens, gone), turn, zones, ...keep(what, { kind: "pecas", tokens, before: state.turn, after: turn, ...(lost.length ? { zones: lost } : {}) }) });
     }
     case "devolver": {
       const was = state.gone.find((g) => g.id === cmd.id);
@@ -617,6 +834,10 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         const fixed = new Map(again?.later.map((q) => [q.id, q]));
         recent = recent.filter((q) => q.id !== gone).map((q) => fixed.get(q.id) ?? q);
         all = withLife(all, c.key, again?.now ?? shift(c, life.now, life.max, life.mortal));
+        all = { ...all, tokens: relieved(all.tokens, gone) };
+        const giver = c.drunk && all.sheets[c.drunk.sheetId];
+        // Mochila que encheu nesse meio-tempo: a vida volta, a poção não cabe.
+        if (giver) all = { ...all, sheets: packed(all.sheets, giver.id, stash(giver.data.items ?? [], [c.drunk!.item], ctx.newId) ?? giver.data.items!) };
         if (c.spent && "sheetId" in c.key) all = withSpent(all, c.key.sheetId, Object.fromEntries(Object.entries(c.spent).map(([pool, n]) => [pool, -n])));
         const t = "tokenId" in c.key ? state.tokens[c.key.tokenId] : undefined;
         log.push(entry({ kind: "mesa", who: me.name, text: `desfez ${c.what}.`, undid: gone, audience: c.open && (!t || publicly(state, t)) ? "todos" : "mestre" }));
@@ -647,6 +868,47 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ tokens: after.tokens }, [entry({ kind: "mesa", who: t.name, text: cmd.lit ? "acendeu uma tocha." : "apagou a tocha.", tokenId: t.id, audience: open ? "todos" : "mestre" })]);
     }
 
+    case "concentrar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t || t.kind === "objeto" || (!gm && !owns(t))) return fail("Essa peça não é sua.");
+      const old = focusOf(t);
+      if (cmd.spell === null) return done(old ? { tokens: { ...state.tokens, [t.id]: withFocus(t, null) } } : {}, old ? [focusLine(t, `parou de se concentrar${old.spell ? ` em ${old.spell}` : ""}.`)] : []);
+      const next = hold(t, cmd.spell);
+      if (!next) return done({});
+      // Marcada à mão, sem nome: dizer qual é não começa outra, e o que o dano cobrou continua valendo.
+      const tokens = old && !old.spell ? { ...state.tokens, [t.id]: withFocus(t, { ...old, spell: cmd.spell }) } : next.tokens;
+      return done({ tokens }, [...next.dropped, focusLine(t, `se concentra em ${cmd.spell}.`)]);
+    }
+    case "concentrar.rolar": {
+      const t = state.tokens[cmd.tokenId];
+      if (!t || (!gm && !owns(t))) return fail("Essa peça não é sua.");
+      const held = focusOf(t);
+      const due = held?.due.find((d) => d.id === cmd.of);
+      if (!held || !due) return fail("Esse teste já foi rolado, ou a concentração acabou.");
+      const paid: Focus = { ...held, due: held.due.filter((d) => d !== due) };
+      if (cmd.skip) return gm ? done({ tokens: { ...state.tokens, [t.id]: withFocus(t, paid) } }) : fail("Só o mestre dispensa o teste.");
+      const sheet = t.charId ? state.sheets[t.charId] : undefined;
+      if (cmd.inspired && !sheet?.inspired) return fail(NO_INSPIRATION);
+      const mod = sheet ? sheetMod(sheet, { kind: "resistencia", ability: "con" }) : tokenSave(t, "con");
+      const roll = rollFormula(withMod("1d20", mod), ctx.rng, cmd.advantage ?? "normal")!;
+      const ok = roll.total >= due.dc;
+      const name = (spell: string) => `Concentração${spell && ` em ${spell}`}, CD ${due.dc}: ${ok ? "manteve" : "perdeu"}${cmd.inspired ? INSPIRED : ""}`;
+      const open = publicly(state, t);
+      const secret = open && !sheet && held.spell !== "";
+      return done({ tokens: { ...state.tokens, [t.id]: withFocus(t, ok ? paid : null) }, ...(cmd.inspired ? { sheets: uninspired(state.sheets, sheet!.id) } : {}) }, [
+        entry({
+          kind: "rolagem",
+          who: t.name,
+          text: name(secret ? "" : held.spell),
+          roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) },
+          tokenId: t.id,
+          audience: open ? "todos" : "mestre",
+          ...(sheet ? { color: sheet.data.color } : {}),
+          ...(secret ? { gm: { text: name(held.spell) } } : {}),
+        }),
+      ]);
+    }
+
     case "ficha.salvar": {
       const old = cmd.sheetId ? state.sheets[cmd.sheetId] : undefined;
       if (cmd.sheetId && (!old || old.ownerId !== userId)) return fail("Essa ficha não é sua.");
@@ -656,13 +918,35 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // PV de ficha existente só muda por dano e cura: o formulário pode ter sido aberto antes do golpe.
       // Quem está no chão não levanta por subir de nível.
       const hp = !old ? cmd.data.hp : old.data.hp && old.data.hp + Math.max(0, maxHp - derive(old.data).maxHp);
-      const data = { ...cmd.data, hp: Math.min(hp, maxHp) };
-      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}), ...(old?.spent ? { spent: old.spent } : {}) };
+      // O mestre pode ter entregado algo com o montador aberto: a mochila de quem já tem ficha não vem daqui.
+      const { items: brought, ...rest } = cmd.data;
+      const items = old ? old.data.items : brought?.map((i) => ({ ...i, id: ctx.newId() }));
+      const data: Character = { ...rest, ...(items?.length ? { items } : {}), hp: Math.min(hp, maxHp) };
+      const sheet: Sheet = { id: old?.id ?? ctx.newId(), ownerId: userId, data, ...(old?.death && data.hp === 0 ? { death: old.death } : {}), ...(old?.spent ? { spent: old.spent } : {}), ...(old?.inspired ? { inspired: old.inspired } : {}) };
       const tokens = { ...state.tokens };
       for (const t of Object.values(tokens)) if (t.charId === sheet.id && t.name !== data.name) tokens[t.id] = { ...t, name: data.name };
       // Trocar de nível ou de classe muda o que há para gastar: `withSpent` ajusta.
       const { sheets } = withSpent({ tokens, sheets: { ...state.sheets, [sheet.id]: sheet } }, sheet.id, {});
       return done({ sheets, tokens }, old ? [] : [entry({ kind: "mesa", who: data.name, text: "entrou na história.", color: data.color })]);
+    }
+    case "ficha.subir": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet || sheet.ownerId !== userId) return fail("Essa ficha não é sua.");
+      const { data: old } = sheet;
+      if (cmd.to !== old.level + 1) return fail(`${old.name} já está no nível ${old.level}.`);
+      if ((cmd.raise?.length || cmd.feat) && !bumpAt(old, cmd.to)) return fail("Este nível não traz aumento de atributo.");
+      const roll = cmd.hp === "dado" ? rollFormula(`1d${hitDieOf(old)}`, ctx.rng)! : undefined;
+      const next = grow(old, cmd, roll?.total);
+      const gain = derive(next).maxHp - derive(old).maxHp;
+      // Quem está no chão não levanta por subir de nível.
+      const data: Character = { ...next, hp: old.hp && Math.min(999, old.hp + Math.max(0, gain)) };
+      const { sheets } = withSpent({ tokens: state.tokens, sheets: { ...state.sheets, [sheet.id]: { ...sheet, data } } }, sheet.id, {});
+      const tokenId = tokenOf(state, sheet)?.id;
+      const by = { who: old.name, color: old.color, ...(tokenId ? { tokenId } : {}) };
+      return done({ sheets }, [
+        ...(roll ? [entry({ ...by, kind: "rolagem", text: `PV do nível ${cmd.to}`, roll })] : []),
+        entry({ ...by, kind: "mesa", text: `subiu para o nível ${cmd.to}: ${gain === 1 ? "1 PV" : `${gain} PV`} a mais.` }),
+      ]);
     }
     case "ficha.pv": {
       const sheet = state.sheets[cmd.sheetId];
@@ -670,13 +954,20 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const death = lifeOf(state, { sheetId: sheet.id })!.now.death;
       if (!gm && cmd.delta > 0 && death && deathState(death) === "morto") return fail("Cura não traz de volta quem morreu. Fale com o mestre.");
       const hit = wound(state, { sheetId: sheet.id }, sheet.data.name, cmd.delta, { open: true, tokenId: tokenOf(state, sheet)?.id });
-      return done({ sheets: hit.all.sheets, ...remember([hit.undo]) }, [hit.line]);
+      return done({ tokens: hit.all.tokens, sheets: hit.all.sheets, ...remember([hit.undo]) }, [hit.line]);
     }
     case "gasto": {
       const sheet = state.sheets[cmd.sheetId];
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
       if (!poolsOf(sheet.data).some((p) => p.id === cmd.pool)) return fail("Essa ficha não tem isso para gastar.");
       return done({ sheets: withSpent(state, sheet.id, { [cmd.pool]: cmd.by }).sheets });
+    }
+    case "inspirar": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet) return fail("Ficha não encontrada.");
+      if ((sheet.inspired ?? false) === cmd.on) return done({});
+      const tokenId = tokenOf(state, sheet)?.id;
+      return done({ sheets: cmd.on ? { ...state.sheets, [sheet.id]: { ...sheet, inspired: true } } : uninspired(state.sheets, sheet.id) }, [entry({ kind: "mesa", who: sheet.data.name, text: cmd.on ? "ganhou Inspiração." : "ficou sem a Inspiração.", color: sheet.data.color, ...(tokenId ? { tokenId } : {}) })]);
     }
     case "vida.rolar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -697,6 +988,90 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const heal = wound(all, key, data.name, gain, { open: true, tokenId, of: line.id });
       // Como no teste contra a morte, quem rolou não desfaz a própria sorte.
       return done({ sheets: heal.all.sheets, ...remember([{ ...heal.undo, by: null, what: `um dado de vida de ${data.name}`, spent: { [HIT_DICE]: 1 } }]) }, [line, heal.line]);
+    }
+
+    case "item.por": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
+      const items = stash(sheet.data.items ?? [], cmd.items, ctx.newId);
+      return items ? done({ sheets: packed(state.sheets, sheet.id, items) }) : fail(PACK_FULL);
+    }
+    case "item.mudar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      const { charges, note, ...to } = cmd.to;
+      const { charges: hadCharges, note: hadNote, ...was } = item;
+      const [load, text] = [charges === undefined ? hadCharges : charges, note === undefined ? hadNote : note];
+      const next: Item = { ...was, ...(to.name ? { name: to.name } : {}), ...(to.qty ? { qty: to.qty } : {}), ...(load ? { charges: load } : {}), ...(text ? { note: text } : {}) };
+      return done({ sheets: packed(state.sheets, sheet.id, sheet.data.items!.map((q) => (q === item ? next : q))) });
+    }
+    case "item.tirar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      return done({ sheets: packed(state.sheets, sheet.id, take(sheet.data.items!, item.id, item.qty)) });
+    }
+    case "item.usar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      if (!item.once && !item.heal) return fail("Isso não se gasta.");
+      const { data } = sheet;
+      const from = tokenOf(state, sheet);
+      const sheets = packed(state.sheets, sheet.id, take(data.items!, item.id, 1));
+      const base = { who: data.name, color: data.color, ...(from ? { tokenId: from.id } : {}) };
+      if (!item.heal) return done({ sheets }, [entry({ ...base, kind: "mesa", text: `usou ${item.name}.` })]);
+
+      const mate = cmd.forId && cmd.forId !== sheet.id ? state.sheets[cmd.forId] : sheet;
+      if (!mate) return fail("Ficha não encontrada.");
+      const { id: _, ...unit } = { ...item, qty: 1 };
+      const key = { sheetId: mate.id };
+      const life = lifeOf(state, key)!;
+      const self = mate === sheet;
+      if (life.now.death && deathState(life.now.death) === "morto") return fail("Cura não traz de volta quem morreu. Fale com o mestre.");
+      if (self && life.now.death) return fail("Quem está no chão não bebe sozinho. Um colega pode dar a poção.");
+      if (life.now.hp >= life.max) return fail(`${self ? "Já está" : `${mate.data.name} já está`} com todos os PV.`);
+      const roll = rollFormula(item.heal, ctx.rng)!;
+      const at = tokenOf(state, mate);
+      // Em mapas diferentes não há o que encenar.
+      const fx: Fx | undefined = from && at && from.mapId === at.mapId ? { part: "cura", strike: "magia", kind: "cura", form: self ? "aura" : "toque", by: from.id, at: at.id } : undefined;
+      const line = entry({ ...base, kind: "rolagem", text: self ? `bebeu ${item.name}` : `deu ${item.name} a ${mate.data.name}`, roll, ...(fx ? { fx } : {}) });
+      const gain = Math.min(life.max - life.now.hp, Math.max(1, roll.total));
+      const heal = wound({ tokens: state.tokens, sheets }, key, mate.data.name, gain, { open: true, tokenId: at?.id, of: line.id });
+      // Quem rolou não desfaz a própria sorte. O mestre desfaz, e a poção volta para a mochila.
+      return done({ tokens: heal.all.tokens, sheets: heal.all.sheets, ...remember([{ ...heal.undo, by: null, what: `${item.name} em ${mate.data.name}`, drunk: { sheetId: sheet.id, item: unit } }]) }, [line, heal.line]);
+    }
+    case "item.passar": {
+      const [sheet, item] = carried(cmd.sheetId, cmd.itemId);
+      const mate = state.sheets[cmd.toId];
+      if (!sheet || !item) return fail(NOT_IN_PACK);
+      if (!mate || mate === sheet) return fail("Ficha não encontrada.");
+      const n = Math.min(cmd.qty, item.qty);
+      const { id: _, ...unit } = { ...item, qty: n };
+      const items = stash(mate.data.items ?? [], [unit], ctx.newId);
+      if (!items) return fail(`A mochila de ${mate.data.name} está cheia.`);
+      const sheets = packed(packed(state.sheets, sheet.id, take(sheet.data.items!, item.id, n)), mate.id, items);
+      const from = tokenOf(state, sheet);
+      return done({ sheets }, [entry({ kind: "tesouro", who: sheet.data.name, text: `deu ${withQty(unit)} a ${mate.data.name}.`, color: sheet.data.color, ...(from ? { tokenId: from.id } : {}) })]);
+    }
+    case "item.entregar": {
+      const gold = cmd.gold ?? 0;
+      if (!cmd.items.length && !gold) return fail("Escolha o que entregar.");
+      let { sheets } = state;
+      const log: LogEntry[] = [];
+      for (const sheetId of new Set(cmd.sheetIds)) {
+        const sheet = state.sheets[sheetId];
+        if (!sheet) return fail("Ficha não encontrada.");
+        const { data } = sheet;
+        const items = stash(data.items ?? [], cmd.items, ctx.newId);
+        if (!items) return fail(`A mochila de ${data.name} está cheia.`);
+        sheets = packed(sheets, sheetId, items, Math.min(GOLD_MAX, data.gold + gold));
+        const got = haul(cmd.items, gold);
+        const owner = state.members[sheet.ownerId];
+        const tokenId = tokenOf(state, sheet)?.id;
+        // Em segredo vira bilhete: a mesa não vê, e quem recebe lê no papel dobrado.
+        if (cmd.quiet && owner && owner.userId !== userId) log.push(entry({ kind: "bilhete", who: me.name, text: `${data.name} ganhou, sem ninguém ver: ${got}.`, audience: "bilhete", note: { from: userId, to: owner.userId, name: owner.name } }));
+        else log.push(entry({ kind: "tesouro", who: data.name, text: `ganhou ${got}.`, color: data.color, audience: cmd.quiet ? "mestre" : "todos", ...(tokenId ? { tokenId } : {}) }));
+      }
+      return done({ sheets }, log);
     }
     case "descanso": {
       if (state.turn) return fail("Encerre o combate antes de descansar.");
@@ -729,6 +1104,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const before = lifeOf(state, key)!.now;
       if (!before.death) return fail("Só quem está com 0 PV rola contra a morte.");
       if (!dying(before)) return fail(deathState(before.death) === "morto" ? "Quem morreu não rola mais." : "Já está estável: não precisa rolar.");
+      if (cmd.inspired && !sheet.inspired) return fail(NO_INSPIRATION);
       const roll = rollFormula("1d20", ctx.rng, cmd.advantage ?? "normal")!;
       const after = deathSave(before, roll.total);
       const { data } = sheet;
@@ -736,11 +1112,12 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const on = { who: data.name, color: data.color, ...(tokenId ? { tokenId } : {}) };
       const good = roll.total >= 10;
       const count = !after.death ? "" : good ? `, sucesso ${after.death.ok} de 3` : `, falha ${after.death.fail} de 3`;
-      const line = entry({ ...on, kind: "rolagem", text: `Teste contra a morte${count}`, roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) } });
+      const line = entry({ ...on, kind: "rolagem", text: `Teste contra a morte${count}${cmd.inspired ? INSPIRED : ""}`, roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) } });
       const end = !after.death ? entry({ ...on, kind: "cura", text: "voltou a si com 1 PV.", delta: 1 }) : dying(after) ? null : fate(entry, on, after.death);
       // Quem rolou não desfaz a própria sorte.
       const undo: Change = { id: line.id, key, by: null, what: `um teste contra a morte de ${data.name}`, open: true, before, after, save: roll.total };
-      return done({ sheets: withLife(state, key, after).sheets, ...remember([undo]) }, end ? [line, end] : [line]);
+      const { sheets } = withLife(state, key, after);
+      return done({ sheets: cmd.inspired ? uninspired(sheets, sheet.id) : sheets, ...remember([undo]) }, end ? [line, end] : [line]);
     }
     case "morte.marcar": {
       const sheet = state.sheets[cmd.sheetId];
@@ -761,8 +1138,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // O mestre só recolhe ficha de quem já saiu da mesa.
       const orphan = sheet && !state.members[sheet.ownerId];
       if (!sheet || (sheet.ownerId !== userId && !(gm && orphan))) return fail("Essa ficha não é sua.");
-      const gone = Object.values(state.tokens).filter((t) => t.charId === sheet.id).map((t) => t.id);
-      return done({ sheets: without(state.sheets, [sheet.id]), tokens: without(state.tokens, gone), turn: dropFromTurn(state.turn, new Set(gone)) });
+      const gone = new Set(Object.values(state.tokens).filter((t) => t.charId === sheet.id).map((t) => t.id));
+      return done({ sheets: without(state.sheets, [sheet.id]), tokens: without(state.tokens, gone), turn: dropFromTurn(state.turn, gone), zones: dropAuras(state, gone).zones });
     }
 
     case "rolar": {
@@ -772,6 +1149,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // O jogador ataca sempre com a própria peça: o servidor acha qual é.
       const mine = attack && !gm && mySheet ? Object.values(state.tokens).find((t) => t.charId === mySheet.id && t.mapId === state.activeMapId) : undefined;
       const token = gm && cmd.tokenId ? state.tokens[cmd.tokenId] : mine;
+      const roller = gm ? (token?.charId ? state.sheets[token.charId] : undefined) : mySheet;
+      if (cmd.inspired && !roller?.inspired) return fail(NO_INSPIRATION);
       const label = cmd.label || "Rolagem";
       const who = token?.name ?? (gm ? me.name : (mySheet?.data.name ?? me.name));
       const secret = token !== undefined && !publicly(state, token);
@@ -786,7 +1165,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Bola de fogo com centro na névoa: onde ela caiu é assunto do mestre.
       const { area } = attack ?? {};
       const map = token && state.maps[token.mapId];
-      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const lit = !area || !isCentered(area) || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
         token && attack
           ? {
@@ -803,10 +1182,11 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
               },
             }
           : {};
-      const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "");
+      const textFor = (all: boolean): string => label + save + (other && (all || seen) ? ` em ${other.name}` : "") + (cmd.inspired ? INSPIRED : "");
       const partial = !secret && ((other !== undefined && !seen) || !lit);
       const hint = other && attack?.part === "golpe" ? armorHint(state, other, roll) : attack?.save ? `CD ${attack.save.dc}` : undefined;
-      return done({}, [
+      const held = token && attack?.focus ? hold(token, attack.focus) : null;
+      return done({ ...(held ? { tokens: held.tokens } : {}), ...(token && attack ? pin(token, attack, held === null) : {}), ...(cmd.inspired ? { sheets: uninspired(state.sheets, roller!.id) } : {}) }, [
         entry({
           kind: "rolagem",
           who,
@@ -821,6 +1201,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           ...(hint ? { hint } : {}),
           ...(attack?.save ? { save: attack.save } : {}),
         }),
+        ...(held?.dropped ?? []),
       ]);
     }
 
@@ -835,7 +1216,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const seen = other !== undefined && tokenVisible(state, other);
       const { area } = cmd;
       const map = token && state.maps[token.mapId];
-      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const lit = !area || !isCentered(area) || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const save = cmd.save ? `, resistência de ${ABILITY_NAME[cmd.save.ability]}` : "";
       const verb = cmd.verb ?? "usou";
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
@@ -855,7 +1236,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const textFor = (all: boolean): string => `${verb} ${cmd.name}${save}${other && (all || seen) ? ` em ${other.name}` : ""}.`;
       const partial = !secret && ((other !== undefined && !seen) || !lit);
       const hint = cmd.save ? `CD ${cmd.save.dc}` : undefined;
-      return done({}, [
+      const held = token && cmd.focus ? hold(token, cmd.focus) : null;
+      return done({ ...(held ? { tokens: held.tokens } : {}), ...(token ? pin(token, cmd, held === null) : {}) }, [
         entry({
           kind: "mesa",
           who,
@@ -868,6 +1250,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
           ...(hint ? { hint } : {}),
           ...(cmd.save ? { save: cmd.save } : {}),
         }),
+        ...(held?.dropped ?? []),
       ]);
     }
 
@@ -890,7 +1273,9 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Empate: quem já estava na ordem joga antes de quem chegou.
       const order = [...(joining?.order ?? []), ...fresh].sort((a, b) => b.init - a.init);
       const now = joining?.order[joining.at];
-      return done({ turn: { order, at: now ? order.indexOf(now) : 0, round: joining?.round ?? 1, ...(joining?.walk ? { walk: joining.walk } : {}) } }, log);
+      // Rolar tudo de novo recomeça da rodada 1; as áreas guardam o que já tinham gasto.
+      const zones = joining ? state.zones : recount(state.zones, state.activeMapId, state.turn, null);
+      return done({ zones, turn: { order, at: now ? order.indexOf(now) : 0, round: joining?.round ?? 1, ...(joining?.walk ? { walk: joining.walk } : {}) } }, log);
     }
     case "iniciativa.proximo": {
       const now = playing(state.turn);
@@ -947,14 +1332,15 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!sheet || (sheet.ownerId !== userId && !gm)) return fail("Essa ficha não é sua.");
       if (!trial || !seat) return fail("O mestre já recolheu esse teste.");
       if (seat.total !== undefined) return fail("Esse teste já foi rolado.");
+      if (cmd.inspired && !sheet.inspired) return fail(NO_INSPIRATION);
       const roll = rollFormula(withMod("1d20", sheetMod(sheet, trial.what)), ctx.rng, cmd.advantage ?? "normal")!;
       const rolled: TrialSeat = { id: seat.id, total: roll.total, ...(roll.crit ? { crit: roll.crit } : {}) };
       const ok = passes(rolled, trial.dc);
-      return done({ trial: { ...trial, seats: trial.seats.map((s) => (s === seat ? rolled : s)) } }, [
+      return done({ trial: { ...trial, seats: trial.seats.map((s) => (s === seat ? rolled : s)) }, ...(cmd.inspired ? { sheets: uninspired(state.sheets, sheet.id) } : {}) }, [
         entry({
           kind: "rolagem",
           who: sheet.data.name,
-          text: trialName(trial.what),
+          text: trialName(trial.what) + (cmd.inspired ? INSPIRED : ""),
           roll: { ...roll, ...(cmd.advantage ? { advantage: cmd.advantage } : {}) },
           color: sheet.data.color,
           ...(trial.secret ? { audience: "mestre" as const } : {}),
@@ -992,10 +1378,69 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ clocks: state.clocks.filter((c) => c !== clock), ...keep(`O relógio “${clock.name}” foi apagado.`, { kind: "relogio", at, clock }) });
     }
 
+    case "area.por": {
+      const map = state.maps[cmd.mapId];
+      if (!map) return fail("Mapa não encontrado.");
+      if (state.zones.filter((q) => q.mapId === map.id).length >= ZONES_MAX) return fail(`Limite de ${ZONES_MAX} áreas por mapa. Apague uma antes.`);
+      const spot: Spot = { ...cmd.area, ...(cmd.from && !isCentered(cmd.area) ? { from: cmd.from } : {}) };
+      return done({ zones: [...state.zones, { ...spot, ...shifted(map, spot, 0, 0), id: ctx.newId(), mapId: map.id, name: cmd.name, kind: cmd.kind, ...(cmd.hidden ? { hidden: true as const } : {}), ...timed(map.id, cmd.rounds) }] });
+    }
+    case "area.mover": {
+      const zone = zoneOf(cmd.zoneId);
+      const map = zone && state.maps[zone.mapId];
+      if (!zone || !map) return fail(ZONE_GONE);
+      if (zone.on) return fail("Essa área anda junto com a peça.");
+      const at = isCentered(zone) ? zone : (zone.from ?? zone);
+      const to = shifted(map, zone, Math.round(cmd.x - at.x), Math.round(cmd.y - at.y));
+      return done({ zones: state.zones.map((q) => (q === zone ? { ...q, ...to } : q)) });
+    }
+    case "area.editar": {
+      const zone = zoneOf(cmd.zoneId);
+      if (!zone) return fail(ZONE_GONE);
+      if (cmd.hidden !== undefined && !gm) return fail("Só o mestre pode fazer isso.");
+      const { hidden, rounds: left, since: from, focus: held, ...rest } = zone;
+      const clock = cmd.free || cmd.rounds === null ? {} : cmd.rounds !== undefined ? timed(zone.mapId, cmd.rounds) : { ...(left !== undefined ? { rounds: left } : {}), ...(from ? { since: from } : {}) };
+      const next: Zone = { ...rest, ...(cmd.name ? { name: cmd.name } : {}), ...((cmd.hidden ?? hidden) ? { hidden: true as const } : {}), ...(held && !cmd.free ? { focus: held } : {}), ...clock };
+      return done({ zones: state.zones.map((q) => (q === zone ? next : q)) });
+    }
+    case "area.tirar": {
+      const out = state.zones.filter((q) => cmd.zoneIds.includes(q.id) && zoneOf(q.id));
+      if (!out.length) return done({});
+      const zones = state.zones.filter((q) => !out.includes(q));
+      const what = out.length === 1 ? `${out[0]!.name} saiu do mapa.` : `${out.length} áreas saíram do mapa.`;
+      // Quem joga apaga a própria magia; o papel de devolver é do mestre, para o que ele mesmo tirou.
+      return done({ zones, ...(gm ? keep(what, { kind: "areas", zones: recount(out, state.activeMapId, state.turn, null) }) : {}) });
+    }
+
     case "resumo.salvar":
       if (!state.recap) return fail("O resumo aparece quando a sessão termina.");
       return done({ recap: { ...state.recap, text: cmd.text } });
 
+    case "folha.salvar": {
+      const was = cmd.paperId ? state.papers[cmd.paperId] : undefined;
+      if (cmd.paperId && !was) return fail("Essa folha já não existe.");
+      if (!was && Object.keys(state.papers).length >= PAPERS_MAX) return fail(`Limite de ${PAPERS_MAX} folhas por mesa. Apague uma que já serviu.`);
+      const paper: Handout = { id: was?.id ?? ctx.newId(), at: was?.at ?? ctx.now, ...cmd.draft, ...(was?.shown ? { shown: was.shown } : {}) };
+      return done({ papers: { ...state.papers, [paper.id]: paper } });
+    }
+    case "folha.mostrar": {
+      const was = state.papers[cmd.paperId];
+      if (!was) return fail("Essa folha já não existe.");
+      const { shown, ...rest } = was;
+      if (!cmd.on) return shown ? done({ papers: { ...state.papers, [was.id]: rest }, ...offStage(was.id) }) : done({});
+      return done({ papers: { ...state.papers, [was.id]: { ...rest, shown: ctx.now } } }, [entry({ kind: "folha", who: me.name, text: `mostrou “${was.title}”.`, paper: was.id })]);
+    }
+    case "folha.apagar": {
+      const was = state.papers[cmd.paperId];
+      if (!was) return done({});
+      const { [was.id]: _, ...papers } = state.papers;
+      return done({ papers, ...offStage(was.id), ...keep(`“${was.title}” foi apagada.`, { kind: "folha", paper: was }) });
+    }
+    case "tela.por": {
+      const { cover = !!state.stage.cover, flat = !!state.stage.flat, paperId = state.stage.paper } = cmd;
+      if (cmd.paperId && !state.papers[cmd.paperId]?.shown) return fail("Mostre a folha na mesa antes.");
+      return done({ stage: { ...(cover ? { cover } : {}), ...(flat ? { flat } : {}), ...(paperId ? { paper: paperId } : {}) } });
+    }
     case "narrar":
       return done({}, [entry({ kind: "narracao", who: me.name, text: cmd.text })]);
     case "bilhete": {
@@ -1005,6 +1450,13 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({}, [entry({ kind: "bilhete", who: me.name, text: cmd.text, audience: "bilhete", note: { from: userId, to: to.userId, name: to.name } })]);
     }
   }
+}
+
+/** A ficha com outra mochila. Vazia, o campo some: ficha antiga e ficha sem nada ficam iguais. */
+function packed(sheets: RoomState["sheets"], sheetId: string, items: Item[], gold?: number): RoomState["sheets"] {
+  const sheet = sheets[sheetId]!;
+  const { items: _, ...data } = sheet.data;
+  return { ...sheets, [sheetId]: { ...sheet, data: { ...data, ...(items.length ? { items } : {}), ...(gold !== undefined ? { gold } : {}) } } };
 }
 
 /* ---------- vida ---------- */
@@ -1050,7 +1502,7 @@ const fate = (entry: NewEntry, on: Pick<LogEntry, "who"> & Partial<LogEntry>, d:
 /** O site só conta ao mestre: cobertura, magia Escudo e item mágico ele não conhece. */
 function armorHint(state: RoomState, t: Token, roll: RollResult): string | undefined {
   const sheet = t.charId ? state.sheets[t.charId] : undefined;
-  const ac = sheet ? derive(sheet.data).ac : t.monster ? monsterOf(t.monster).ac : undefined;
+  const ac = sheet ? derive(sheet.data).ac : acOf(t);
   if (ac === undefined) return undefined;
   const hits = roll.crit === "acerto" || (roll.crit !== "falha" && roll.total >= ac);
   return `CA ${ac}: ${hits ? "acerta" : "erra"}`;
@@ -1065,6 +1517,12 @@ function dropFromTurn(turn: Turn | null, gone: Set<string>): Turn | null {
   const { walk, ...rest } = turn;
   return { ...rest, order, at: before % order.length, ...(walk && !gone.has(playing(turn)!) ? { walk } : {}) };
 }
+/** As auras de quem saiu saem junto. `lost`: paradas na contagem, para poderem voltar. */
+function dropAuras(state: RoomState, gone: Set<string>): { zones: Zone[]; lost: Zone[] } {
+  const lost = state.zones.filter((q) => q.on && gone.has(q.on));
+  return { zones: lost.length ? state.zones.filter((q) => !lost.includes(q)) : state.zones, lost: recount(lost, state.activeMapId, state.turn, null) };
+}
+
 /* ---------- devolver ---------- */
 
 /** Uma união perde os casos dentro de `Omit`; assim cada um continua com os campos dele. */
@@ -1090,6 +1548,11 @@ function giveBack(state: RoomState, was: Gone): Partial<RoomState> | string {
     if (!map || map.w !== was.w || map.h !== was.h) return "O mapa dessa sala mudou. Marque de novo.";
     return { maps: { ...state.maps, [map.id]: { ...map, rooms: putAt(map.rooms, was.at, was.room) } } };
   }
+  if (was.kind === "folha") return Object.keys(state.papers).length >= PAPERS_MAX ? `Limite de ${PAPERS_MAX} folhas por mesa.` : { papers: { ...state.papers, [was.paper.id]: was.paper } };
+  if (was.kind === "areas") {
+    const zones = zonesBack(state, state.tokens, state.turn, was.zones);
+    return zones === state.zones ? "O mapa dessa área já não existe." : { zones };
+  }
   const back = was.tokens.flatMap((t): Token[] => {
     const map = state.maps[t.mapId];
     const sheet = t.charId ? state.sheets[t.charId] : undefined;
@@ -1101,12 +1564,25 @@ function giveBack(state: RoomState, was: Gone): Partial<RoomState> | string {
   const tokens = { ...state.tokens, ...Object.fromEntries(back.map((t) => [t.id, t])) };
   if (back.some((t) => Object.values(tokens).filter((q) => q.mapId === t.mapId).length > TOKENS_MAX)) return TOKENS_FULL;
   // Nada andou desde então: o combate volta como estava, com a vez de quem saiu.
-  if (JSON.stringify(state.turn) === JSON.stringify(was.after)) return { tokens, turn: fightWith(state, tokens, was.before) };
+  if (JSON.stringify(state.turn) === JSON.stringify(was.after)) {
+    const turn = fightWith(state, tokens, was.before);
+    return { tokens, turn, zones: zonesBack(state, tokens, turn, was.zones) };
+  }
   const { turn } = state;
-  if (!turn || !was.after) return { tokens };
+  const zones = zonesBack(state, tokens, turn, was.zones);
+  if (!turn || !was.after) return { tokens, zones };
   const late = was.before!.order.filter((e) => tokens[e.tokenId] && !turn.order.some((q) => q.tokenId === e.tokenId));
   const order = [...turn.order, ...late].sort((a, b) => b.init - a.init);
-  return { tokens, turn: { ...turn, order, at: order.indexOf(turn.order[turn.at]!) } };
+  return { tokens, zones, turn: { ...turn, order, at: order.indexOf(turn.order[turn.at]!) } };
+}
+/** As áreas que ainda têm onde ficar, contando a partir de agora o que faltava. */
+function zonesBack(state: RoomState, tokens: Record<string, Token>, turn: Turn | null, was: Zone[] = []): Zone[] {
+  const back = was.flatMap((q): Zone[] => {
+    const host = q.on ? tokens[q.on] : undefined;
+    const map = state.maps[host?.mapId ?? q.mapId];
+    return !map || (q.on && !host) ? [] : [{ ...q, mapId: map.id, ...shifted(map, q, 0, 0) }];
+  });
+  return back.length ? [...state.zones, ...recount(back, state.activeMapId, null, turn)] : state.zones;
 }
 
 /** A peça da vez. */

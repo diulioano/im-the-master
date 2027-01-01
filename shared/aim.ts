@@ -29,7 +29,7 @@ export function bandOf(r: Reach, meters: number): Band {
 /** Adaga na mão ou arremessada? Depende de onde está o alvo. */
 export const isShot = (r: Reach, meters: number): boolean => r.range !== undefined && meters > (r.reach ?? 0);
 
-const centerOf = (b: Body): Point => ({ x: b.x + b.size / 2, y: b.y + b.size / 2 });
+export const centerOf = (b: Body): Point => ({ x: b.x + b.size / 2, y: b.y + b.size / 2 });
 const heightAt = (m: Field, x: number, y: number): number => {
   const [cx, cy] = [Math.floor(x), Math.floor(y)];
   if (!inside(m, cx, cy)) return 0;
@@ -64,10 +64,19 @@ export function cellsWithin(m: { w: number; h: number }, from: Body, meters: num
   return out;
 }
 
+/** Nasce num ponto do mapa, em vez de sair de alguém. */
+export const isCentered = (a: Pick<Area, "shape">): boolean => a.shape === "circulo" || a.shape === "quadrado";
+/** Onde o ponto apontado encaixa: o círculo, no canto de um quadrado; o quadrado, de um jeito que os lados caiam na quadrícula. */
+export function snapArea(a: Area, x: number, y: number): Point {
+  const odd = a.shape === "quadrado" && Math.round(a.size / METERS_PER_TILE) % 2 === 1;
+  const snap = (v: number) => (!isCentered(a) ? Math.round(v * 2) / 2 : odd ? Math.floor(v) + 0.5 : Math.round(v));
+  return { x: snap(x), y: snap(y) };
+}
+
 /**
  * Quadrados que uma área atinge: conta o quadrado com pelo menos metade coberta
  * e sem parede entre ele e a origem. Cone e linha saem da borda da peça em
- * direção a `to`; círculo nasce em `to`.
+ * direção a `to`; círculo e quadrado nascem em `to`.
  */
 export function areaCells(m: Field, area: Area, from: Body, to: Point): number[] {
   const size = area.size / METERS_PER_TILE;
@@ -75,26 +84,28 @@ export function areaCells(m: Field, area: Area, from: Body, to: Point): number[]
   const len = Math.hypot(to.x - mid.x, to.y - mid.y);
   const dir = len < 0.01 ? { x: 0, y: 1 } : { x: (to.x - mid.x) / len, y: (to.y - mid.y) / len };
   const edge = from.size / 2 / Math.max(Math.abs(dir.x), Math.abs(dir.y));
-  const o = area.shape === "circulo" ? to : { x: mid.x + dir.x * edge, y: mid.y + dir.y * edge };
+  const centered = isCentered(area);
+  const o = centered ? to : { x: mid.x + dir.x * edge, y: mid.y + dir.y * edge };
   const hit = (x: number, y: number): boolean => {
     const [dx, dy] = [x - o.x, y - o.y];
     if (area.shape === "circulo") return Math.hypot(dx, dy) <= size;
+    if (area.shape === "quadrado") return Math.max(Math.abs(dx), Math.abs(dy)) <= size / 2;
     const along = dx * dir.x + dy * dir.y;
     const side = Math.abs(dy * dir.x - dx * dir.y);
     return along > 0 && along <= size && side <= (area.shape === "cone" ? along / 2 : LINE_WIDTH / 2);
   };
   // A origem fica num canto de quadrado: olha um pouco para dentro da área.
-  const eye = area.shape === "circulo" ? o : { x: o.x + dir.x * 0.05, y: o.y + dir.y * 0.05 };
-  const base = area.shape === "circulo" ? heightAt(m, o.x, o.y) : heightAt(m, mid.x, mid.y);
+  const eye = centered ? o : { x: o.x + dir.x * 0.05, y: o.y + dir.y * 0.05 };
+  const base = centered ? heightAt(m, o.x, o.y) : heightAt(m, mid.x, mid.y);
   const out: number[] = [];
   const r = size + 1;
   for (let y = Math.max(0, Math.floor(o.y - r)); y <= Math.min(m.h - 1, Math.ceil(o.y + r)); y++)
     for (let x = Math.max(0, Math.floor(o.x - r)); x <= Math.min(m.w - 1, Math.ceil(o.x + r)); x++) {
-      if (area.shape !== "circulo" && covers(from, x, y)) continue;
+      if (!centered && covers(from, x, y)) continue;
       let covered = 0;
       for (let i = 0; i < 16; i++) if (hit(x + 0.125 + (i % 4) * 0.25, y + 0.125 + Math.floor(i / 4) * 0.25)) covered++;
       // De uma peça grande o bico do cone nasce entre dois quadrados e não enche metade de nenhum; quem está colado também leva.
-      const beside = area.shape !== "circulo" && covers({ x: from.x - 1, y: from.y - 1, size: from.size + 2 }, x, y);
+      const beside = !centered && covers({ x: from.x - 1, y: from.y - 1, size: from.size + 2 }, x, y);
       if (covered < (beside ? 4 : 8) || heightAt(m, x + 0.5, y + 0.5) - base >= 2) continue;
       if (blocked(m, eye, { x: x + 0.5, y: y + 0.5 }, (cx, cy) => covers(from, cx, cy))) continue;
       out.push(cellOf(m, x, y));

@@ -94,7 +94,10 @@ describe("login por link", () => {
   it("leva o convite até depois do login, mas nunca para fora do site", async () => {
     await call("POST", "/api/auth/start", { body: { email: "a@b.co", next: "/convite/abc123" } });
     expect((await call("POST", "/api/auth/verify", { body: { token: tokenIn(sent[0]!) } })).data.next).toBe("/convite/abc123");
-    for (const next of ["https://mau.exemplo", "//mau.exemplo", "/convite/../x"]) expect((await call("POST", "/api/auth/start", { body: { email: "c@b.co", next } })).status).toBe(400);
+    // A TV entra na conta e volta para a tela da mesa, não para a mesa com tudo à vista.
+    await call("POST", "/api/auth/start", { body: { email: "tv@b.co", next: "/mesa/abc123/tela" } });
+    expect((await call("POST", "/api/auth/verify", { body: { token: tokenIn(sent[1]!) } })).data.next).toBe("/mesa/abc123/tela");
+    for (const next of ["https://mau.exemplo", "//mau.exemplo", "/convite/../x", "/convite/abc/tela", "/mesa/abc/tela/x"]) expect((await call("POST", "/api/auth/start", { body: { email: "c@b.co", next } })).status).toBe(400);
   });
   it("sem Resend: em produção recusa, no servidor local devolve o link", async () => {
     expect((await call("POST", "/api/auth/start", { body: { email: "a@b.co" }, noEmail: true })).status).toBe(503);

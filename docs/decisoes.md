@@ -56,7 +56,7 @@ Antes, tudo que não era mapa era um retângulo branco de mesmo peso. Agora cada
 
 ## Ataques, mira e animações
 
-As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área.
+As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área; o que o livro dá em cubo (Teia, Graxa, Constrição vegetal, Onda trovejante) pega um quadrado de lados iguais aos da quadrícula. Nas magias em que o cubo é o tamanho do objeto (Desintegrar, Criação, Teletransporte), a ficha pede o alvo.
 
 | Proposta inicial | Contestação | Ficou |
 |---|---|---|
@@ -76,6 +76,57 @@ O que o tabuleiro não pode contar:
 
 Como foi feito: o servidor manda no diário quem atacou ou usou uma magia/habilidade, com o tema e a forma (`fx` em `shared/room.ts`, pelo comando `rolar` ou por `efeito` quando não há dados), e cada tela encena. `shared/effects.ts` mapeia todas as 319 magias, características de classe, traços raciais, poderes contados e sopros de monstros em 19 temas desenhados à mão × 7 formas no tabuleiro (`src/board/fx.ts` e `src/board/textures.ts`), cada um com seu som sintetizado em `src/ui/sound.ts`. A pose do golpe muda a pintura, nunca a posição, o clique ou o balão; curas e bênçãos nunca sobrescrevem o alvo de combate guardado, e lançar continua separado de gastar espaço ou bolinha. Com movimento reduzido (do sistema ou do menu da mesa), sobram o número e o desenho parado.
 
+## Concentração
+
+É o que mais se esquece no 5e: a magia que continua valendo, e o teste que o dano cobra.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Usar o pedido de teste que já existe | Só há um por vez, e o dano cai no meio da resistência de outra magia | Cada peça guarda os testes que deve. A linha do dano é a chave: desfeito o dano, o teste sai junto |
+| A magia acaba sozinha quando a pessoa cai | O mestre pode desfazer o dano, e a magia não voltaria | O papel diz que acabou e traz "Encerrar". Fica à vista até alguém clicar |
+| Lançar outra por engano derruba a primeira | Só se descobre depois | A ficha avisa embaixo do botão, antes do clique: "Lançar encerra a concentração em Teia" |
+| Lançar de novo a mesma magia | Contaria como trocar, e sairia uma linha à toa no diário | É a mesma: nada muda, e o teste que faltava continua faltando |
+| Quem rola o teste do personagem | O mestre rola por hábito, e o jogador perde o dado dele | O botão amarelo é do dono. O mestre tem "Rolar daqui", discreto, e o X dele dispensa o teste |
+| Monstro que se concentra | O nome da magia entrega o plano do mestre | O jogador vê que ele se concentra e se manteve ou perdeu. O nome é só do mestre |
+| Selo vermelho, como as outras condições | Concentrar não é mal nenhum | Estrela roxa, fora da conta vermelha do varal |
+
+Regras do SRD 5.1 usadas: resistência de Constituição com CD 10 ou metade do dano, o que for maior, uma para cada golpe; outra magia de concentração, ficar incapacitado ou morrer encerram; largar não gasta ação. O 20 natural não salva, porque resistência não tem acerto automático. Dano que os PV temporários seguraram também cobra o teste.
+
+`shared/focus.ts` tem a conta; `src/table/Focus.tsx`, os papéis.
+
+## Áreas que ficam no mapa
+
+A animação mostra a magia acontecer; o que faltava era lembrar, três turnos depois, onde estava a teia.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um botão "Fixar no mapa" depois de lançar | Mais um clique, esquecido no meio do combate | Magia que dura já fica. A caixa "Fica no mapa", na mira, desliga para aquela vez |
+| O site apaga a área quando o prazo ou a concentração acaba | A mesa pode ter decidido outra coisa, e o que some sozinho ninguém vê sumir | A etiqueta diz "acabou" e um papel oferece "Apagar" ou "Deixar no mapa" |
+| Quando passa uma rodada | No fim da lista, a magia de quem joga por último duraria menos | Quando a vez volta a quem jogava no momento em que a área entrou. Fora do combate ninguém conta, e o que faltava continua faltando |
+| Lançar de novo para mudar de lugar | Duas esferas flamejantes no mapa, e a contagem do zero | Enquanto a pessoa segura a mesma magia, a área só muda de lugar |
+| Arrastar pelo desenho | A área cobre meio mapa, e mover a vista viraria mover a névoa | Só pela etiqueta, que fica sempre à vista na beira da tela |
+| Aura em volta de alguém (Guardiões espirituais, Campo antimagia) | Apontar o centro em si mesmo, e arrastar a cada passo | Nasce em volta de quem lança, conta da borda da criatura e anda com ela. Cabana e globo ficam parados, como no livro |
+| O site tira os PV de quem entra | Cada magia cobra de um jeito, na entrada ou no começo da vez | O bilhete da vez diz "dentro de Teia". O balão da área seleciona quem está nela, e o mestre aplica |
+| Névoa que atrapalha a visão | Cegueira em área tem exceções demais, e o mapa do jogador apagaria no meio da luta | É desenho. Quem vê o quê, ali dentro, é da mesa |
+
+O que o tabuleiro não pode contar:
+
+- O jogador recebe a área lançada por um personagem, a que anda com uma peça que ele vê e a que nasce em lugar revelado. A que está na névoa diria que ali tem algo.
+- Magia de quem está escondido, e não é personagem, nasce escondida.
+- Quantas rodadas faltam numa área que não veio de um personagem, e qual concentração a mantém, só o mestre sabe.
+
+São até 40 por mapa. `shared/zones.ts` tem o lugar, a contagem e a lista das 44 magias que ficam; `src/table/Zones.tsx`, o balão, o papel e a ferramenta; o desenho está em `src/board/board.ts` e entra na imagem do chão parado, sem custo por quadro.
+
+## Inspiração
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quando ela se gasta | Clicou sem querer e perdeu | O clique só prepara. Ela sai junto com o próximo d20, no mesmo comando, e até lá dá para guardar |
+| Dois cliques, ou duas abas | Duas rolagens com uma Inspiração só | O servidor confere e recusa a segunda |
+| Com desvantagem | A conta do livro é fácil de esquecer | Uma anula a outra: um d20 só, e a Inspiração se gasta |
+| Quem vê | Segredo aqui só atrapalha | A mesa toda: a estrela está no papel do varal e o diário diz em que rolagem ela saiu |
+| Jogador dar a sua a outro, que o livro permite | Mais um botão para um caso raro | O mestre recolhe de um e dá ao outro |
+
 ## A vez, o caminho e o bilhete
 
 Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha para achar o ataque e esperava o mestre clicar em "Próximo". Agora o que ela precisa está num papel só, perto da mão, e o mapa mostra o resto.
@@ -92,6 +143,11 @@ Na vez, a pessoa fazia três viagens: arrastava a peça no mapa, abria a ficha p
 | Quem caiu da conexão na própria vez | A mesa para | A vez dele aparece na mão do mestre, e o papel no varal diz "fora" |
 | Metros que o monstro andou | Contam o que o mestre faz com quem está escondido | Só o mestre e o dono da peça recebem |
 | Condição muda a conta sozinha | Ver "Condições sem regra automática", no começo | O bilhete mostra a condição e a regra. Os números não mudam |
+| "Se eu for até a pilastra, o dragão me alcança?" | A linha reta atravessa parede, e a resposta sai errada | A régua dá a linha reta e, do lado, quanto a criatura anda a pé até encostar |
+| Medir a partir de um monstro | O número de vezes diria ao jogador o deslocamento dele | Em quantas vezes chega, só para a própria peça ou para o mestre. O jogador lê os metros |
+| Régua à vista de todos | Mostra o plano de quem ainda está pensando | Só quem mede vê, e nada vai para o servidor |
+| Ação, bônus e reação | Contar sozinho erra com surto de ação, ataque extra e poder de classe | Três marcas que a pessoa risca se quiser. O site não deduz nem bloqueia |
+| Marcas dos outros na tela | Mais uma coisa para todo mundo acompanhar, e o mestre contaria a reação do monstro | Ficam só na tela de quem marcou e somem se a página recarregar |
 | Mapa inteiro no celular | A peça fica do tamanho de uma formiga | Na vez da pessoa a câmera chega perto dela, e volta quando a vez acaba |
 
 `shared/walk.ts` acha o caminho; `src/table/hand.ts` diz o que cada pessoa tem na mão. Quem está na mira ou respondendo ao dano usa o mesmo lugar do bilhete: um papel por vez.
@@ -116,6 +172,10 @@ A mesa joga à distância. Quem espera a vez abre outra aba, e o combate parava 
 | Perdoar erro de digitação | Com perdão sempre, "cor" traz "Medicina" | Só vale quando nada combinou de verdade |
 | Peça escolhida na busca | A gaveta de peças abriria por cima do lugar dela | Uma tira diz onde clicar, e o mapa fica livre |
 | Mais um botão no celular do mestre | Já não cabia nenhum | A lupa fica no menu do nome da mesa |
+| Abrir o livro inteiro junto com a mesa | 1,4 MB de texto para quem talvez nunca procure | Magias, itens e regras descem na terceira letra digitada; a ficha de monstro, só quando o mestre abre uma |
+| Mostrar o livro misturado com a mesa | "Goblin" traria a ficha antes do goblin que está no mapa | Uma pilha à parte, "No livro", depois do que é da mesa. Só passa na frente quem tem o nome exato: "teia" é a magia, não a condição que fala em teia |
+| Abrir a seção de regra inteira | "Agarrar" fica no meio de duas páginas sobre ataque | Cada título abre só o seu pedaço, com um atalho para a seção toda |
+| Esconder do jogador a ficha do monstro | O SRD é público, e quem quiser acha fora daqui | Não aparece na busca nem por atalho para quem joga. Não é segredo, é não estragar a surpresa sem querer |
 
 As regras em `shared/rules.ts` são nossas, resumidas do SRD 5.1, com menos de 230 letras cada: cabem na ficha sem rolar.
 
@@ -231,6 +291,83 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Clima e som de fundo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Onde a neve cai | Nevar dentro da mina estraga a cena | Cada terreno é de dentro ou de fora, e o que o mestre pintou escuro conta como coberto. Se tudo lá fora está escuro, é noite, e continua caindo |
+| O jogador vê a neve sobre a névoa? | Ela desenharia o que é céu aberto no mapa coberto | O servidor só manda os quadrados já revelados |
+| Redesenhar o mapa a cada floco | Celular esquenta e a bateria vai embora | Uma folha transparente por cima, só com os flocos, a 30 quadros por segundo e parada em aba escondida |
+| Animações desligadas | Flocos parados no ar não dizem nada | Nada cai. O som não depende disso |
+| Som ligado de surpresa | Numa chamada de voz, o vento entra no microfone de todo mundo | Desligado até a pessoa ligar, separado dos sons de dado e golpe, com volume próprio |
+| Arquivos de áudio | Peso e licença | Tudo feito no navegador com ruído filtrado: nenhum arquivo. Os estalos e pingos caem ao acaso, para não se ouvir a repetição |
+| Volume | O fundo cobrir o aviso de que é a sua vez | Medido: cada fundo fica bem abaixo dos sons de golpe e de vez |
+| Mapas que já existem | Começar a nevar na campanha de alguém | Continuam sem clima. Só os mapas prontos novos já vêm com o deles: neve na mina, chuva no naufrágio, pólen no palácio |
+| Efeito nas regras | Chuva forte atrapalha Percepção, na regra | Só enfeite. O mestre pede o teste com desvantagem, se quiser |
+
+## Subir de nível
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quando o dado de PV rola | Rolar, não gostar, fechar e rolar de novo | Ao confirmar, no servidor e no diário. Antes disso a tela só mostra de quanto a quanto vai |
+| Média ou dado | Cada mesa usa um jeito | A média vem marcada, e o texto manda perguntar ao mestre |
+| PV já acertados à mão | O passo a passo apagaria o que a pessoa rolou antes | Soma ao que a ficha tem. Se tudo foi na média, a ficha não guarda número nenhum e a conta segue sozinha |
+| Constituição que sobe | O bônus vale para todos os níveis, e é fácil esquecer | Os PV mostrados já contam os níveis de trás |
+| Dois cliques, ou duas abas | Subir dois níveis | O pedido diz a que nível quer chegar |
+| Onde somar os dois pontos | Quem é novo não sabe; quem sabe não quer o site escolhendo | Vem somado no atributo principal da classe, à vista, e muda com um toque |
+| Talento | O SRD só traz Agarrador | Guarda o nome na ficha, e ele conta no lugar dos dois pontos. O que ele dá, a pessoa anota |
+| Magias | Escolher antes de ter o nível confunde a conta de quantas cabem | Depois de subir, no mesmo grimório de sempre |
+| Quem está no chão | Subir de nível não é cura | Continua com 0 PV |
+| Mestre subir a ficha de alguém | As escolhas são de quem joga | Só o dono. O mestre avisa na conversa |
+
+## Termômetro do encontro
+
+A ideia pedia a dificuldade "segundo as regras do SRD". O SRD 5.1 traz o XP de cada ND, mas não os limites por nível nem o peso do bando: eles estão nas Regras Básicas gratuitas de 2014, de onde vêm os quatro nomes (fácil, médio, difícil e mortal). O site usa só esses números, sem texto do livro. O SRD 5.2 tem outra tabela, com três faixas e sem peso do bando, para as regras de 2024; misturar as duas daria um palpite pior.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| De quais monstros é a conta | Somar o mapa inteiro diria "mortal" em toda masmorra | De quem está na luta: os que os jogadores veem, os do combate, os da sala aberta ou os que o mestre selecionou |
+| Monstro caído | Contar quem já morreu | Não conta: durante a luta o termômetro mostra o que falta |
+| Quem é o grupo | Ficha antiga na gaveta pesar na conta | Quem está no mapa. Preparando outro mapa, as fichas de quem está na mesa. Morto não conta |
+| Criatura ajustada | O ND deixaria de valer, e o site não sabe calcular outro | Conta o ND do livro e avisa que há ajuste |
+| Aliado do grupo | O site não sabe de que lado o monstro está | Conta como inimigo. Selecionando as peças certas, a conta é só delas |
+| O jogador vê? | Saber que é mortal antes de abrir a porta | Só o mestre |
+
+## Desenhar mais rápido
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Retângulo cheio ou só a borda | Um só não faz uma sala: falta a parede ou falta o chão | Os dois. Contorno com parede, balde com piso no meio, e a sala está pronta em um arrasto e um clique |
+| Até onde vai o balde | No terreno, o degrau de um salão seria achatado junto | Para onde o terreno **ou** a altura muda: enche o que o olho vê como uma mancha só |
+| O mesmo balde na névoa | Encher "o que está coberto" revelaria o mapa inteiro | Em Revelar, Luz e Marcar sala nova ele pensa em sala: vai até as paredes e as portas, com elas junto |
+| Conta-gotas copia a altura? | Um telhado de grama na altura 3 voltaria como chão | Copia quando ela foge do costume daquele terreno, e o painel diz qual é. Escolher outro terreno na gaveta zera |
+| Alt+clique em tela de toque | Não existe Alt | Um botão, que vale para um clique só |
+| Arrasto longo sem régua | Contar quadrado no olho | O canto mostra "9 × 3" enquanto se arrasta |
+
+## Roteiro das salas
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um campo só de notas | O mestre teria que selecionar o pedaço que pode ler, com a CD da armadilha na linha de baixo | Dois campos: "Para ler em voz alta" e "Só para você". O botão só conhece o primeiro |
+| Mandar a fala sozinho ao revelar | Às vezes o mestre lê com a própria voz, ou muda de ideia | O papel sobe com o texto inteiro, e quem manda ao diário é ele. Já mandado, o papel não volta |
+| Onde guardar | Uma lista à parte perderia o passo da sala | Dentro da sala, no mapa: apagar a marcação e desfazer devolve tudo, e redesenhar não perde o texto |
+| Vazar pela visão do jogador | Sala revelada passa a existir para ele? | Não: quem joga nunca recebe a lista de salas, só os quadrados. Um teste revela a sala e procura o texto |
+
+## Mochila e tesouro
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Guardar a mochila junto do resto da ficha | O jogador salva a ficha inteira: com o montador aberto, apagaria o que o mestre entregou nesse meio-tempo | Mora na ficha, e viaja no arquivo dela, mas só os comandos `item.*` mexem. Salvar a ficha ignora o que vier ali |
+| Trocar as anotações pela mochila | Quem já anotou os itens em texto perderia tudo | As anotações ficam. A lista é ao lado, e começa vazia |
+| Guardar o texto do item na ficha | Cada varinha levaria um parágrafo para o servidor, e a correção da tradução não chegaria | Guarda o nome. A ficha acha o texto pelo nome, e item inventado vive da anotação |
+| Abrir `itens-magicos.json` e `equipamentos.json` na mesa | 520 kB, com campos que ninguém lê | `shared/items.gen.json`, com 350 kB em disco, desce só quando alguém abre um item ou a janela de escolher |
+| Poção só rola, e a pessoa soma os PV | Dois passos para a coisa mais comum do combate | Um clique rola, cura e desconta. O mestre desfaz, e a poção volta |
+| Quem caiu beber a própria poção | A regra não deixa, e é o erro mais fácil de cometer | O site recusa e diz que um colega pode dar. Passar e dar de beber não conferem distância: isso é da mesa |
+| Cargas voltarem sozinhas ao amanhecer | Cada item tem a sua conta, e o site não sabe quando amanhece | Dois botões. O texto do item diz quanto volta |
+| Somar o peso | Pouca mesa usa, e o aviso seria barulho | O peso aparece em cada item, sem conta |
+| Tesouro entregue em segredo | Uma linha no diário contaria para todos | Vira bilhete para quem recebeu. Com "Fichas abertas", a mochila inteira é da mesa |
+| Arma na mochila já atacar | O site não sabe se ela está na mão | Arma do livro tem "Pôr nos ataques". A mágica se monta em Ataques |
+
 ## O diário
 
 | Dúvida | Risco | Ficou |
@@ -239,6 +376,32 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 | A hora em toda linha | Metade do que se lia era "20:21" | Aparece quando o minuto muda. O começo e o fim da sessão levam o dia, porque o diário atravessa semanas |
 | "16 = 16" | Conta que não é conta | Um dado sem bônus mostra só o resultado |
 | Linha nova enquanto a pessoa lê mais acima | Puxar para baixo tira a leitura; calar esconde a novidade | Fica onde está, e um papel leva ao que chegou. Conta só o que o filtro mostra |
+
+## Tela da mesa
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Como a TV recebe a visão do grupo | Ela entra com a conta do mestre: se pedisse a visão de jogador depois de ligar, a primeira mensagem já traria o mapa inteiro | O pedido vai no endereço da conexão. O servidor já abre como tela, e a visão do mestre nunca chega àquele aparelho |
+| Quem pode abrir | Só o mestre obrigaria a deixar a conta dele na TV da sala | Qualquer pessoa da mesa. A tela não é de ninguém: a ficha, a vida e os bilhetes de quem entrou não aparecem, e todas mostram a mesma coisa |
+| Jogar pela TV | Ela está com a conta de alguém, e qualquer um passa na frente | A tela só mostra. O servidor recusa qualquer comando que venha dela |
+| Como o mestre comanda | Um controle remoto cheio de botões vira mais uma coisa para cuidar | Ela se arruma sozinha: segue o mapa aberto, enquadra o que já foi visto e chega perto de quem joga quando o mapa é grande. Ao mestre sobram a capa, ver de cima e a folha |
+| Onde fica o que ele mandou | Num aviso passageiro, a TV que recarrega perde | No estado da mesa. O controle só aparece com uma tela ligada |
+| Folha avulsa na TV | Ninguém está com o mouse para fechar, e ela taparia o combate | Abre quando o mestre mostra, e um aviso fica na tela dele até tirar. Recolher ou apagar também tira |
+| TV esquecida ligada | O nome de quem abriu aparece como presente | A tela não conta como gente na lista |
+| Quem está em volta da TV sem aparelho | O varal o mostraria apagado, como "fora agora" | Na tela ninguém está fora |
+| Alguém arrasta o mapa com o dedo | O mapa fica torto até o mestre levantar | Vinte segundos depois a câmera volta ao lugar |
+| Testes pedidos | O pedido na TV diria a todos quem está rolando no escuro | Não aparecem. Cada um recebe no próprio aparelho, e o resultado aberto cai na TV como qualquer dado |
+
+## Folhas avulsas
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Abrir na tela de quem joga | Cobrir a mira ou a ficha que a pessoa está montando | Abre sozinha. Com mira ou outra janela aberta, vira um papel no monte, à espera |
+| Onde mora o texto | Copiado em cada linha do diário, o erro de digitação ficaria lá para sempre | Numa linha só do banco, por folha. O diário guarda que foi mostrada e aponta para ela |
+| Mostrou a errada | O que foi visto não se desvê, mas pode sair da mão | "Recolher" fecha a folha em todas as telas e tira o "Ler" do diário |
+| Folha só para uma pessoa | Duas formas de segredo, com regras parecidas | Para uma pessoa já existe o bilhete. A folha é de todos |
+| Imagem enviada pelo mestre | Arquivo para guardar, moderar e pagar | Os recortes do site: monstro, gente ou objeto. Quatro papéis mudam a cara da folha |
+| Vazar antes da hora | O título já conta a surpresa | Quem joga só recebe as que foram mostradas, e escrever uma não manda nada para ele |
 
 ## Fichas: classes, importador e folheto
 
@@ -260,6 +423,18 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 | Limitar as perícias à conta da regra | Talento e mestre dão perícia a mais | Conta e avisa, mas deixa |
 | Abrir o folheto sozinho na primeira vez | Tapa a mesa de quem já sabe | Fica no `?`, no nome da mesa, na entrada e onde falta ficha |
 
+Armas mágicas e ataques próprios:
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Aceitar qualquer arma em `weapons` | Ficha já salva ou baixada deixaria de abrir | `weapons` continua igual. As próprias ficam em `arms`, um campo opcional |
+| Ataque em branco, com acerto e dano digitados | Sobe de nível e o número fica velho; o site não sabe se é arco ou espada | Toda arma parte de uma do livro, que dá alcance, desenho e atributo. Só muda o que a pessoa disser |
+| Três armas: a comum, a mágica e a encantada | A lista de ataques fica maior que a tela | Dar algo a uma arma do livro a tira da lista comum |
+| Dano extra em botão separado | Duas rolagens por golpe, e o crítico dobraria só uma | Uma fórmula só (`1d8+1d6+4`); o crítico dobra todos os dados |
+| Resistência a um dos dois tipos de dano | O site não sabe quanto do total é fogo | O tipo aparece na linha; quem aplica é o mestre, como nos monstros |
+| Adivinhar arma mágica ao importar | +2 só no acerto costuma ser estilo de luta | Vira mágica só se acerto e dano sobem o mesmo tanto, de 1 a 3, e a lista de conferência avisa |
+| Espada de fogo solta bola de fogo | Parece magia | O golpe é o da arma, na cor do elemento |
+
 Duas correções sobre a base: os aumentos de atributo do ladino e uma característica do domínio da Vida que ela não marca como de subclasse. Estão comentadas no script.
 
 O PDF do D&D Beyond não declara formulário: os valores estão nas anotações de cada página, e por isso a leitura é por página. Na ficha oficial há quem escreva o modificador no lugar do valor; o par "16 e +3" se explica em qualquer ordem.
@@ -278,6 +453,18 @@ A gaveta de peças separa os monstros por tipo e tem três botões para mostrar 
 
 Teia, gavinha, tapete e toque da lâmia acertam sem ferir: rolam para acertar, dizem o que fazem com o alvo e não oferecem dano. O guinchador, a névoa do vampiro, a rã e o cavalo-marinho não têm ataque na ficha do SRD.
 
+### Bando e ajuste de uma criatura
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| "Goblin, Goblin 2" ou "Goblin 1, Goblin 2" | Sem o 1, "o Goblin" pode ser qualquer um | Um sozinho fica sem número; quando chega o segundo, o primeiro vira o 1 |
+| Renomear quem já está na mesa | O nome mudar na frente dos jogadores diria que há reforço escondido | Só muda quem eles ainda não viram. O que já conhecem continua "Goblin", e o próximo é o 2 |
+| Onde cai o bando | Metade do outro lado da parede, um em cima do baú, outro na lava | Espalha andando a partir do clique: parede, porta fechada, muro, perigo e peça no caminho seguram. O mapa pinta os quadrados antes, com a mesma conta do servidor |
+| Não cabe todo mundo | Pôr três de seis e ninguém notar | Não põe nenhum e diz quantos cabem |
+| Chefe e variante | Copiar o monstro inteiro para a peça congelaria a ficha do livro | A peça guarda só o que mudou (PV, CA, ataques). Salvar sem mudar nada não guarda cópia |
+| PV máximo muda no meio da luta | Curar ou matar sem querer | Quem estava inteiro continua inteiro; quem apanhou guarda os PV que tem |
+| O jogador percebe? | CA e ataque novos na tela dele | Nada disso sai do mestre |
+
 ## Navio, mar e mapas prontos
 
 Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemoinho, algas, recife de coral, areia molhada, cascalho, pedra com limo e moedas de ouro) e 28 objetos, com os desenhos em `src/ink/sea.ts`. Casco é parede; redemoinho é perigo. Mastro e coqueiro fecham o caminho, e o lampião ilumina como a tocha.
@@ -289,6 +476,18 @@ Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemo
 | Mapa pronto só na criação da mesa | Quem já tem mesa nunca veria o navio | Comando `mapa.pronto`, em "Folha nova". Entra sem ir para a mesa: só o mestre vê |
 | Trazer o mapa e já abrir para todos | Interrompe a cena em que o grupo está | Os jogadores continuam onde estão até o mestre pôr na mesa |
 | Mar inteiro em movimento | Cada quadrado vivo repintava os vizinhos vivos da frente, e o naufrágio travava a tela do mestre a cada passo da animação | Quem também se mexe fica para a própria vez, em `paintAnimated` |
+
+### Mapa em arquivo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| O que vai no arquivo | Levar a partida inteira: fichas dos outros, quem já viu o quê, monstro pela metade | Só o que o mestre preparou. Dano, condições, névoa aberta, personagens e magia no ar ficam |
+| Monstro que já foi mostrado | Aparecer de cara na próxima mesa | Volta escondido. O disfarçado continua à vista, que é o disfarce dele |
+| Arquivo feito à mão ou por outro programa | Camada de outro tamanho, monstro que não existe, peça fora do papel | O navegador confere antes de mandar e diz o que há de errado; o servidor confere de novo com o mesmo molde |
+| Tamanho da peça | Um goblin 4×4 | Vem do bestiário, não do arquivo |
+| Trazer duas vezes | Peças e salas com a mesma identidade se misturariam | Tudo ganha identidade nova |
+| Folhas avulsas | Elas são da mesa, não do mapa | Não vão |
+| Trazer na hora ou perguntar antes | Abrir o arquivo errado e sujar a lista | A folha mostra o que há nele, e só então "Trazer este mapa" |
 
 ## Palácio, corte e símbolos de terreno
 

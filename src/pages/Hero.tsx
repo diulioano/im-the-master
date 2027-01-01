@@ -1,16 +1,14 @@
 /** O fundo da entrada: a mesa de verdade, com o mapa sendo descoberto sala por sala. */
 import { useEffect, useRef } from "react";
-import { Board } from "../board/board";
+import { Board, QUIET } from "../board/board";
 import { CAST, LocalRoom, LocalTable } from "../net/local";
-
-const nothing = () => undefined;
 
 export function Hero({ side }: { side: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const room = new LocalRoom();
     const table = new LocalTable(room, CAST[1]!.id);
-    const board = new Board(ref.current!, { select: nothing, move: nothing, stroke: nothing, place: nothing, room: nothing, frame: nothing, aim: nothing, aimArea: nothing, signal: nothing, cue: nothing });
+    const board = new Board(ref.current!, QUIET);
     const wide = () => window.innerWidth >= 900;
     const frame = () => board.setInset(wide() ? { left: 24, right: side + 40, top: 30, bottom: 30 } : { left: 10, right: 10, top: 190, bottom: 420 });
     frame();

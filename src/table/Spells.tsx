@@ -7,40 +7,21 @@ import { EFFECT_STYLE, spellEffect } from "../../shared/effects";
 import { allowance, castPools, choosable, chosenCount, grantedTo, maxCircle, rollsOf, roomLeft, spellsOf, suggestSpells, type Spell } from "../../shared/spells";
 import { ABILITY_NAME, classOf, type Ability } from "../../shared/srd";
 import { plain } from "../../shared/import";
+import { spellArea, stayOf } from "../../shared/zones";
 import { Btn, Dialog, Field } from "../ui/kit";
+import { BookText, shelfOf } from "./Book";
 import { SpellForm } from "./Attacks";
 import { useTable, type AttackAsk } from "./ctx";
+import { EndFocus } from "./Focus";
 import type { FullSheet } from "./Sheet";
 
-/** O grimório é grande: só desce quando alguém abre a ficha de quem conjura. */
-let loading: Promise<Spell[]> | null = null;
-let ready: Spell[] | null = null;
-const load = () =>
-  (loading ??= import("../../shared/spells.gen.json").then(
-    (m) => (ready = m.default as unknown as Spell[]),
-    (e: unknown) => ((loading = null), Promise.reject(e)),
-  ));
+/** Só quem conjura abre. */
+export const spellShelf = shelfOf<Spell>(() => import("../../shared/spells.gen.json"));
+const useSpells = spellShelf.use;
 
-function useSpells(): { all: Spell[] | null; failed: boolean; retry: () => void } {
-  const [all, setAll] = useState(ready);
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    load().then(
-      (list) => live && setAll(list),
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [tries]);
-  return { all, failed, retry: () => (setFailed(false), setTries((n) => n + 1)) };
-}
-
-const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
+export const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
 /** "3 truques e 1 magia"; vazio quando não falta nada. */
-const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
+export const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
 
 type Props = { sheet: FullSheet; canRoll: boolean; mine: boolean; tokenId: string | undefined };
 export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
@@ -118,7 +99,7 @@ export function Spells({ sheet, canRoll, mine, tokenId }: Props) {
 }
 
 /** O que a magia diz: o mesmo texto na ficha e na hora de escolher. */
-function About({ spell: s }: { spell: Spell }) {
+export function About({ spell: s }: { spell: Spell }) {
   return (
     <>
       <dl className="text-sm text-graphite">
@@ -137,11 +118,7 @@ function About({ spell: s }: { spell: Spell }) {
           </div>
         ))}
       </dl>
-      {s.text.map((p, i) => (
-        <p key={i} className="mt-1 leading-snug whitespace-pre-line">
-          {p.replace(/\*\*\*|\*\*|###? /g, "")}
-        </p>
-      ))}
+      <BookText text={s.text} />
     </>
   );
 }
@@ -149,7 +126,9 @@ function About({ spell: s }: { spell: Spell }) {
 const tags = (s: Spell) => [s.concentration && "concentração", s.ritual && "ritual"].filter(Boolean).join(", ");
 
 function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: FullSheet; canRoll: boolean; tokenId: string | undefined }) {
-  const { run, attack, preview } = useTable();
+  const { view, run, attack, preview } = useTable();
+  const caster = view.tokens.find((t) => t.id === tokenId);
+  const held = caster?.focus?.spell;
   const c = sheet.data;
   const d = derive(c);
   const pools = castPools(c, sheet.spent, s);
@@ -159,7 +138,9 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
   const slot = open.find((p) => p.pool.id === want) ?? open[0];
   const rolls = rollsOf(s, c, slot?.circle ?? Math.max(s.level, pools[0]?.circle ?? 0));
   const save: Ability | undefined = s.save;
-  const fx = spellEffect(s);
+  const area = spellArea(s);
+  const stay = stayOf(s);
+  const fx = spellEffect({ ...s, area });
   const style = EFFECT_STYLE[fx.kind];
   const ask: AttackAsk = {
     ...(tokenId ? { tokenId } : {}),
@@ -172,8 +153,10 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
     ...(fx.instant ? { instant: true } : {}),
     ...(!s.attack && rolls.damage ? { cast: true } : {}),
     ...(s.attack && d.spell ? { hit: d.spell.attack } : {}),
-    ...(!fx.instant && s.area ? { area: s.area } : {}),
+    ...(!fx.instant && area ? { area } : {}),
     ...(save && d.spell ? { save: { ability: save, dc: d.spell.dc } } : {}),
+    ...(s.concentration ? { focus: s.name.slice(0, 60) } : {}),
+    ...(stay ? { stays: { name: s.name.slice(0, 60), ...stay } } : {}),
     verb: "lançou",
   };
   const dot = <i aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-pen" style={{ background: style.color }} />;
@@ -183,22 +166,23 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
       <details>
         <summary className="roll cursor-pointer px-1 leading-snug pointer-coarse:py-1.5">
           <span className="font-semibold">{s.name}</span>
+          {held && held === ask.focus && <span className="marked ml-1.5 px-1 text-sm font-semibold text-pen">concentrando</span>}
           <span className="text-sm text-graphite">
-            {[grantedTo(s, c) && "sempre preparada", tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}
+            {[grantedTo(s, c) && "sempre preparada", held && held === ask.focus ? s.ritual && "ritual" : tags(s), save && d.spell && `${ABILITY_NAME[save]} CD ${d.spell.dc}`].filter(Boolean).map((t) => ` · ${t}`)}
           </span>
         </summary>
         <div className="px-1 pt-1 pb-1.5">
           <About spell={s} />
         </div>
       </details>
-      <div className="flex flex-wrap items-center gap-1.5 px-1" onPointerEnter={(e) => e.pointerType === "mouse" && canRoll && s.area && preview(ask)} onPointerLeave={() => s.area && preview(null)}>
+      <div className="flex flex-wrap items-center gap-1.5 px-1" onPointerEnter={(e) => e.pointerType === "mouse" && canRoll && area && preview(ask)} onPointerLeave={() => area && preview(null)}>
         {ask.hit !== undefined && (
           <Btn small disabled={!canRoll} title={`Rolar o ataque de ${s.name} (${style.label})`} onClick={() => attack(ask, "golpe")}>
             {dot} {signed(ask.hit)}
           </Btn>
         )}
         {rolls.damage && (
-          <Btn small disabled={!canRoll} title={s.area ? `Apontar no mapa e rolar o dano (${style.label})` : `Rolar o dano de ${s.name} (${style.label})`} onClick={() => attack(ask, "dano")}>
+          <Btn small disabled={!canRoll} title={area ? `Apontar no mapa e rolar o dano (${style.label})` : `Rolar o dano de ${s.name} (${style.label})`} onClick={() => attack(ask, "dano")}>
             {ask.hit === undefined && dot} dano {rolls.damage}
           </Btn>
         )}
@@ -228,6 +212,17 @@ function Entry({ spell: s, sheet, canRoll, tokenId }: { spell: Spell; sheet: Ful
               {slot ? `Gastar ${slot.circle}º` : "Sem espaço"}
             </Btn>
           </span>
+        )}
+        {held && canRoll && ask.focus && (
+          <p className="w-full text-sm text-graphite">
+            {held === ask.focus ? (
+              <EndFocus token={caster!} />
+            ) : (
+              <>
+                Lançar encerra a concentração em <strong>{held}</strong>.
+              </>
+            )}
+          </p>
         )}
       </div>
     </li>

@@ -2,16 +2,21 @@
  * O que a busca acha, e o que acontece ao escolher. Só lê a visão de quem procura: o que
  * ela não traz não aparece. Nada daqui apaga nem encerra: um Enter errado tem que ter volta.
  */
+import { topicsOf, type Page, type Rule } from "../../shared/book";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
+import { acOf } from "../../shared/foes";
 import { formatMeters, roomRevealed } from "../../shared/map";
+import { PAPER_LOOKS } from "../../shared/papers";
+import type { BookItem } from "../../shared/items";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isPalaceProp, isSeaProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import type { Spell } from "../../shared/spells";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
 import type { What, Verb } from "./Ruler";
 import type { AttackRow } from "./ctx";
-import { rank } from "./search";
+import { plain, ranked } from "./search";
 import { rowsOf, sheetRows } from "./hand";
 
 export type Act =
@@ -25,9 +30,13 @@ export type Act =
   | { do: "atacar"; row: AttackRow }
   | { do: "condicao"; condition: ConditionId }
   | { do: "ferramenta"; verb: Verb }
+  | { do: "item"; sheetId: string; itemId: string }
+  | { do: "ler"; page: Page }
+  | { do: "narrar"; text: string }
+  | { do: "folha"; paperId: string }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
-export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar";
+export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar" | "folha";
 export type Art = { look: string } | { of: CharacterSummary } | { icon: string };
 export type Found = {
   id: string;
@@ -43,6 +52,8 @@ export type Found = {
   act?: Act;
   /** O que o botão diz. Sem `act`, é só para ler. */
   verb?: string;
+  /** A página do livro que fala disto, quando o Enter já faz outra coisa. */
+  page?: Page;
 };
 
 const deed = (what: Deed, name: string, icon: string, verb: string, text: string, words = ""): Found => ({ id: `mesa:${what}`, name, words, kind: "na mesa", text, art: { icon }, act: { do: "mesa", what }, verb });
@@ -73,6 +84,8 @@ function own(view: View): Found[] {
   const die = (name: string, mod: number, kind: string, text: string, words: string, icon = "dado"): Found => ({ id: `rolar:${name}`, name, words: `rolar ${words}`, kind, value: signed(mod), text, art: { icon }, act: { do: "rolar", formula: withMod("1d20", mod), label: name, ...(token ? { tokenId: token.id } : {}) }, verb: `Rolar ${signed(mod)}` });
   return [
     ...attacks(token ? rowsOf(view, token) : sheetRows(d), "ataque"),
+    // Só o que se gasta: o resto da mochila lê-se na ficha.
+    ...(s.data.items ?? []).filter((i) => i.once || i.heal).map((i): Found => ({ id: `item:${i.id}`, name: i.name, words: "mochila item usar beber", kind: "mochila", ...(i.qty > 1 ? { value: `× ${i.qty}` } : {}), text: i.heal ? `Rola ${i.heal} de cura e gasta uma.` : "Gasta uma e anota no diário.", art: { icon: "bolsa" }, act: { do: "item", sheetId: s.id, itemId: i.id }, verb: i.heal ? "Beber" : "Usar" })),
     ...SKILL_IDS.map((k) => {
       const { mod, proficient, expert } = d.skills[k];
       return die(SKILLS[k].name, mod, "perícia", `${SKILL_RULES[k].text} Usa ${ABILITY_NAME[SKILLS[k].ability]}${expert ? ", com proficiência em dobro" : proficient ? ", com proficiência" : ""}.`, `pericia teste ${SKILL_RULES[k].words}`);
@@ -91,8 +104,8 @@ function people(view: View, gm: boolean): Found[] {
     .map((t): Found => {
       const m = t.monster ? monsterOf(t.monster) : null;
       const life = t.hp !== undefined && t.maxHp ? `${t.hp} de ${t.maxHp} PV` : "";
-      const about = [m && `CA ${m.ac}`, life, t.hidden ? "escondido dos jogadores" : ""].filter(Boolean).join(", ");
-      return { id: `peca:${t.id}`, name: t.name, words: `peca mapa ${m?.name ?? ""}`, kind: "no mapa", ...(life ? { value: life } : {}), ...(about ? { text: `${about}.` } : {}), art: t.doll ? { of: t.doll } : { look: t.look }, act: { do: "peca", tokenId: t.id }, verb: `Ir até ${t.name}` };
+      const about = [acOf(t) !== undefined && `CA ${acOf(t)}`, life, t.hidden ? "escondido dos jogadores" : ""].filter(Boolean).join(", ");
+      return { id: `peca:${t.id}`, name: t.name, words: `peca mapa ${m?.name ?? ""}`, kind: "no mapa", ...(life ? { value: life } : {}), ...(about ? { text: `${about}.` } : {}), art: t.doll ? { of: t.doll } : { look: t.look }, act: { do: "peca", tokenId: t.id }, verb: `Ir até ${t.name}`, ...(gm && t.monster ? { page: { of: "monstro", id: t.monster } } : {}) };
     });
   if (!gm) return pieces;
   const placed = new Set(view.tokens.map((t) => t.charId));
@@ -109,14 +122,15 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
   const one = picked.length === 1 ? picked[0]! : null;
   return [
     ...(one ? attacks(rowsOf(view, one), `ataque de ${one.name}`) : []),
-    ...(map?.rooms ?? []).map((r): Found => {
+    ...(map?.rooms ?? []).flatMap((r): Found[] => {
       const open = roomRevealed(map!, r);
-      return { id: `sala:${r.id}`, name: r.name, words: "sala revelar cobrir", kind: "sala", value: open ? "à vista" : "coberta", text: open ? "Os jogadores estão vendo." : "Os jogadores ainda não viram.", art: { icon: "revelar" }, act: { do: "sala", roomId: r.id }, verb: open ? "Cobrir" : "Revelar" };
+      const told: Found[] = r.aloud ? [{ id: `narrar:${r.id}`, name: `Ler: ${r.name}`, words: "sala narrar voz alta roteiro descricao", kind: "em voz alta", text: r.aloud, art: { icon: "livro" }, act: { do: "narrar", text: r.aloud }, verb: "Mandar ao diário" }] : [];
+      return [{ id: `sala:${r.id}`, name: r.name, words: "sala revelar cobrir", kind: "sala", value: open ? "à vista" : "coberta", text: `${open ? "Os jogadores estão vendo." : "Os jogadores ainda não viram."}${r.notes ? ` ${r.notes}` : ""}`, art: { icon: "revelar" }, act: { do: "sala", roomId: r.id }, verb: open ? "Cobrir" : "Revelar" }, ...told];
     }),
     ...view.maps.map((m): Found => ({ id: `mapa:${m.id}`, name: m.name, words: "mapa trocar", kind: "mapa", ...(m.active ? { value: "na mesa" } : {}), text: m.active ? "É o mapa que todos estão vendo." : "Abre só para você, para preparar. Os jogadores continuam onde estão.", art: { icon: "mapa" }, act: { do: "mapa", mapId: m.id }, verb: "Abrir o mapa" })),
     ...(map
       ? [
-          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { words: `por peca monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, value: `ND ${monsterOf(id).cr}` })),
+          ...MONSTER_IDS.map((id) => put({ kind: "monstro", monster: id }, monsterOf(id).name, "monstro", id, { words: `por peca monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, value: `ND ${monsterOf(id).cr}`, page: { of: "monstro", id } })),
           ...NPC_IDS.map((id) => {
             const race = NPC_RACE[id];
             return put({ kind: "npc", npc: id }, NPCS[id], "gente", id, {
@@ -129,6 +143,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
           tool("altura", "Altura", "Sobe e desce o terreno.", "pintar nivel buraco"),
           tool("revelar", "Revelar", "Abre e cobre salas, ou um pedaço com o pincel.", "nevoa cobrir marcar sala"),
           tool("luz", "Luz", "Escurece uma sala, ou um pedaço com o pincel.", "escurecer clarear escuro noite"),
+          tool("area", "Área", "Marca no mapa a névoa, a teia, o óleo em chamas, e deixa lá.", "magia efeito fixar circulo cone linha quadrado zona"),
           tool("pecas", "Peças", "Abre a gaveta com monstros, gente e objetos.", "gaveta monstro npc"),
         ]
       : []),
@@ -140,6 +155,8 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
     deed("teste", "Pedir um teste", "dado", "Escolher", "Cada jogador recebe um botão, e os números chegam juntos.", "pericia rolar"),
     deed("curto", "Descanso curto", "luz", "Chamar", "Uma hora. Cada um gasta dados de vida se quiser.", "descansar short rest"),
     deed("longo", "Descanso longo", "luz", "Chamar", "Oito horas. Enche os PV e devolve as magias.", "descansar dormir long rest"),
+    ...(view.sheets.length ? [deed("tesouro", "Entregar tesouro", "bolsa", "Escolher", "Item do livro, coisa inventada ou ouro, direto na mochila de quem achou.", "dar item pocao ouro recompensa loot mochila")] : []),
+    deed("folha", "Escrever uma folha avulsa", "livro", "Escrever", "Carta, cartaz ou enigma, para mostrar na tela de todos quando quiser.", "pergaminho papel handout carta cartaz enigma inscricao"),
     deed("travar", view.table.locked ? "Soltar o movimento" : "Travar o movimento", "mover", view.table.locked ? "Soltar" : "Travar", "Travado, só você move as peças.", "cadeado jogadores"),
   ];
 }
@@ -153,11 +170,35 @@ export function catalogOf(view: View, o: { gm: boolean; picked: readonly TokenVi
     ...people(view, o.gm),
     ...(o.gm ? backstage(view, o.picked, o.ready) : []),
     ...rules(o.gm, o.picked),
-    ...(view.map ? [deed("apontar", "Mostrar um lugar", "revelar", "Apontar", "Todos veem uma marca no mapa, no ponto que você escolher.", "olha aqui sinal ping")] : []),
+    ...(view.map
+      ? [
+          deed("apontar", "Mostrar um lugar", "revelar", "Apontar", "Todos veem uma marca no mapa, no ponto que você escolher.", "olha aqui sinal ping"),
+          deed("medir", "Régua", "mapa", "Medir", "Arraste de um ponto ao outro: os metros em linha reta e, com uma criatura na ponta, quanto ela andaria.", "medir distancia metros alcance"),
+        ]
+      : []),
+    ...view.papers.map((p): Found => ({ id: `folha:${p.id}`, name: p.title, words: `folha papel handout ${PAPER_LOOKS[p.look]}`, kind: "folha", ...(o.gm ? { value: p.shown ? "na mesa" : "guardada" } : {}), text: p.text.length > 320 ? `${p.text.slice(0, 320).trimEnd()}…` : p.text, art: p.art ? { look: p.art } : { icon: "livro" }, act: { do: "folha", paperId: p.id }, verb: "Ler" })),
     deed("diario", "Diário", "livro", "Abrir", "Tudo o que foi dito e rolado.", "log historico conversa chat"),
+    ...(player && view.sheets.some((s) => s.full && s.ownerId === view.you.userId) ? [deed("guardar", "Pôr na mochila", "bolsa", "Escolher", "Equipamento, item mágico ou coisa inventada.", "item comprar guardar equipamento inventario")] : []),
     ...(player ? [deed("bilhete", "Bilhete para o mestre", "livro", "Escrever", "Só o mestre lê.", "mensagem segredo falar")] : []),
     ...(view.map ? [deed("camera", o.flat ? "Ver em pé" : "Ver de cima", "mapa", "Mudar", "Troca o jeito de ver o mapa.", "camera topo isometrico"), deed("enquadrar", "Mapa inteiro", "mapa", "Enquadrar", "A câmera se afasta até caber tudo.", "camera zoom")] : []),
     deed("guia", "Como usar a mesa", "livro", "Abrir o folheto", "O passo a passo e os atalhos.", "ajuda help atalhos teclado"),
+  ];
+}
+
+/* ---------- o livro ---------- */
+
+const read = (page: Page, name: string, kind: string, words: string, art: Art, value?: string): Found => ({ id: `ler:${JSON.stringify(page)}`, name, words, kind, ...(value ? { value } : {}), art, act: { do: "ler", page }, verb: "Ler" });
+
+/** O que dá para ler no livro. Os textos de monstro são do mestre: quem joga descobre na mesa. */
+export function bookOf({ spells, items, rules, gm }: { spells: readonly Spell[] | null; items: readonly BookItem[] | null; rules: readonly Rule[] | null; gm: boolean }): Found[] {
+  return [
+    ...(spells ?? []).map((s) => read({ of: "magia", id: s.id }, s.name, "magia", `magia ${s.en} ${s.school}`, { icon: "magia" }, s.level ? `${s.level}º` : "truque")),
+    ...(items ?? []).map((b) => read({ of: "item", name: b.name }, b.name, b.rarity ? "item mágico" : "equipamento", `item ${b.en} ${b.kind}`, { icon: "bolsa" }, b.cost)),
+    ...(rules ?? []).flatMap((r) => [
+      read({ of: "regra", name: r.name }, r.name, r.part, `regra ${r.en}`, { icon: "livro" }),
+      ...topicsOf(r).flatMap((t, topic) => (t.text && t.name !== r.name ? [read({ of: "regra", name: r.name, topic }, t.name, r.name, "regra", { icon: "livro" })] : [])),
+    ]),
+    ...(gm ? MONSTER_IDS.map((id) => read({ of: "monstro", id }, monsterOf(id).name, "ficha de monstro", `monstro ${monsterOf(id).en} ${MONSTER_KINDS[monsterOf(id).kind]}`, { look: id }, `ND ${monsterOf(id).cr}`)) : []),
   ];
 }
 
@@ -181,8 +222,20 @@ export function openingPiles(all: readonly Found[], recent: readonly string[], g
   return [{ title: "Usado há pouco", items: used }, next].filter((p) => p.items.length > 0);
 }
 
-export function searchPiles(all: readonly Found[], query: string, tokenId?: string): Pile[] {
+export function searchPiles(all: readonly Found[], query: string, tokenId?: string, book: readonly Found[] = []): Pile[] {
   const dice = diceIn(query, tokenId);
-  const items = [...(dice ? [dice] : []), ...rank(query, all, LIMIT)];
-  return items.length ? [{ title: "", items }] : [];
+  const [here, there] = [ranked(query, all, LIMIT), ranked(query, book, LIMIT)];
+  // Um parecido não passa na frente de quem tem o nome certo, de um lado ou do outro.
+  const mesa = here.sure || !there.sure ? here.items : [];
+  const livro = there.sure || !here.sure ? there.items : [];
+  // Com os dois cheios, o livro precisa aparecer sem rolar a lista.
+  const top = [...(dice ? [dice] : []), ...mesa.slice(0, livro.length ? 6 : LIMIT)];
+  // "Teia" inteira é a magia, não a condição que fala em teia.
+  const named = (items: readonly Found[]) => items[0] !== undefined && plain(items[0].name) === plain(query.trim());
+  const swap = named(livro) && !named(top);
+  const piles = [
+    { title: swap ? "Na mesa" : "", items: top },
+    { title: "No livro", items: livro },
+  ];
+  return (swap ? piles.reverse() : piles).filter((p) => p.items.length > 0);
 }

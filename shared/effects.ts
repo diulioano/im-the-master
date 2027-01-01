@@ -406,7 +406,7 @@ export function guessEffectKind(name: string): EffectKind {
   if (/fogo|chama|incend|meteor|queim|calor|brasa|infer|solar|ignis/.test(q)) return "fogo";
   if (/gelo|frio|neve|geada|congel|graniz|nev/.test(q)) return "gelo";
   if (/relamp|raio\b|eletr|choq|tempest/.test(q)) return "raio";
-  if (/trova|onda|despedac|vento|sonic|estron/.test(q)) return "trovao";
+  if (/trov|onda|despedac|vento|sonic|estron/.test(q)) return "trovao";
   if (/acid|corros/.test(q)) return "acido";
   if (/venen|toxic|fetid|praga|nevoa mortal/.test(q)) return "veneno";
   if (/sagrad|divin|radian|luz|lunar|ben[cç]|halo/.test(q)) return "radiante";

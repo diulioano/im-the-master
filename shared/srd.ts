@@ -725,7 +725,8 @@ export const CONDITION_IDS = Object.keys(CONDITIONS) as ConditionId[];
 
 /* ---------- bestiário ---------- */
 
-export type Area = { shape: "cone" | "linha" | "circulo"; /** Comprimento ou raio, em metros. */ size: number };
+export const AREA_SHAPES = ["circulo", "quadrado", "cone", "linha"] as const;
+export type Area = { shape: (typeof AREA_SHAPES)[number]; /** Raio do círculo, lado do quadrado, comprimento do resto. Em metros. */ size: number };
 /** `reach` só quando passa de 1,5 m. `area` não rola ataque: quem está dentro faz a resistência. */
 export type MonsterAttack = { name: string; dmg: string; type: string; strike: Strike; hit?: number; reach?: number; range?: readonly [number, number]; area?: Area; save?: { ability: Ability; dc: number } };
 /** Os tipos de criatura do SRD, na ordem em que a gaveta de peças mostra. */

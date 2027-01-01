@@ -27,6 +27,7 @@ import {
   type WeaponId,
 } from "../../shared/srd";
 import { Btn, InkIcon } from "../ui/kit";
+import { Arms } from "./Arms";
 
 type ArmorFilter = "todas" | ArmorKind;
 type WeaponFilter = "todas" | "classe" | "perto" | "longe" | "acuidade";
@@ -54,10 +55,11 @@ type Props = {
   onChangeArmor: (id: ArmorId) => void;
   onChangeShield: (on: boolean) => void;
   onToggleWeapon: (id: WeaponId) => void;
+  onChangeArms: (part: Pick<Character, "arms" | "weapons">) => void;
   onResetStarter: () => void;
 };
 
-export function GearPicker({ c, onChangeArmor, onChangeShield, onToggleWeapon, onResetStarter }: Props) {
+export function GearPicker({ c, onChangeArmor, onChangeShield, onToggleWeapon, onChangeArms, onResetStarter }: Props) {
   const [armorFilter, setArmorFilter] = useState<ArmorFilter>("todas");
   const [weaponFilter, setWeaponFilter] = useState<WeaponFilter>("todas");
   const [openWeapon, setOpenWeapon] = useState<WeaponId | null>(null);
@@ -237,9 +239,16 @@ export function GearPicker({ c, onChangeArmor, onChangeShield, onToggleWeapon, o
               );
             })}
           </div>
-        ) : (
+        ) : c.arms?.length ? null : (
           <p className="text-sm text-graphite">Nenhuma arma selecionada. Você ainda pode lutar desarmado ou com magias.</p>
         )}
+
+        <div className="rounded-[4px] border-[1.4px] border-dashed border-pen-soft px-3 py-2">
+          <p className="text-sm">
+            <strong className="text-pen">Arma mágica ou ataque próprio.</strong> Dê bônus, dano extra ou nome a uma destas, ou crie outra.
+          </p>
+          <Arms c={c} onChange={onChangeArms} />
+        </div>
 
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar armas">
           {WEAPON_FILTERS.map(([id, label]) => (

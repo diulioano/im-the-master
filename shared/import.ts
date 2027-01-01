@@ -7,7 +7,8 @@
  */
 import { SUBCLASSES } from "./classes";
 import { CharacterSchema, baseFor, derive, draftCharacter, modOf, proficiencyOf, type Character } from "./character";
-import { signed } from "./dice";
+import { addUp, signed } from "./dice";
+import { ITEMS_MAX, named, stash } from "./items";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf, weaponOf, type Ability, type ArmorId, type ClassId, type RaceId, type SkillId, type WeaponId } from "./srd";
 
 export type Imported = { character: Character; /** De onde veio, para a tela dizer. */ from: string; read: string[]; check: string[] };
@@ -376,9 +377,19 @@ function assemble(l: Loose, color: Character["color"]): ImportResult {
 
   /* contas que não batem: quase sempre é arma mágica */
   for (const { id, from } of kept) {
-    const ours = derive(c).attacks.find((x) => x.id === id)!;
+    const ours = derive({ ...c, arms: undefined }).attacks.find((x) => x.id === id)!;
     if (from.hit === undefined || from.hit === ours.hit) continue;
-    check.push(`${weaponOf(id).name}: na ficha o ataque é ${signed(from.hit)}, no site ${signed(ours.hit)}. Se for arma mágica, some na hora de rolar.`);
+    // O mesmo tanto a mais no acerto e no dano é arma mágica. Só no acerto costuma ser estilo de luta.
+    const bonus = from.hit - ours.hit;
+    const dealt = /\d+ ?d ?\d+(?: ?[+−–-] ?\d+)?/.exec(from.damage ?? "")?.[0].replace(/ /g, "").replace(/[−–]/, "-");
+    if (bonus >= 1 && bonus <= 3 && dealt === addUp([ours.damage], bonus)) {
+      const name = from.name.trim().slice(0, 30);
+      c.arms = [...(c.arms ?? []), { base: id, bonus, ...(name && plain(name) !== plain(weaponOf(id).name) ? { name } : {}) }];
+      c.weapons = c.weapons.filter((w) => w !== id);
+      check.push(`${weaponOf(id).name}: pelos números da ficha, entrou como arma mágica +${bonus}.`);
+      continue;
+    }
+    check.push(`${weaponOf(id).name}: na ficha o ataque é ${signed(from.hit)}, no site ${signed(ours.hit)}. Se for arma mágica ou estilo de luta, acerte em Equipamento.`);
     own.push([from.name.trim(), `${signed(from.hit)}${from.damage ? `, ${from.damage.trim()}` : ""}`]);
   }
 
@@ -674,9 +685,17 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? tidy(v)
 const unhtml = (s: string): string => s.replace(/<\/(p|div|li|h\d)>|<br ?\/?>/gi, "\n").replace(/<[^<>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").trim();
 
 /** O arquivo que este site baixa. */
+/** A mesa troca estes códigos ao guardar a ficha. */
+const nextId = () => {
+  let n = 0;
+  return () => `novo${++n}`;
+};
+
 export const FILE_KIND = "im-the-master/ficha";
 export const toFile = (c: Character): string => JSON.stringify({ kind: FILE_KIND, version: 1, character: c }, null, 2);
-export const fileName = (c: Character): string => `${plain(c.name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "personagem"}.ficha.json`;
+/** O nome de alguém ou de um lugar, do jeito que todo sistema aceita em arquivo. */
+export const slug = (name: string, other: string): string => plain(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || other;
+export const fileName = (c: Character): string => `${slug(c.name, "personagem")}.ficha.json`;
 
 export function fromJson(raw: string, color: Character["color"]): ImportResult {
   let data: unknown;
@@ -760,11 +779,12 @@ function fromFoundry(actor: Json, sys: Json, color: Character["color"]): ImportR
     if (str(i.name)) spells.set(lv, [...(spells.get(lv) ?? []), str(i.name)!]);
   }
   if (spells.size) l.notes.push(["Magias", [...spells].sort((a, b) => a[0] - b[0]).map(([lv, v]) => `${lv ? `${lv}º círculo` : "Truques"}: ${v.join(", ")}`).join("\n")]);
-  const bag = of("weapon", "equipment", "consumable", "tool", "loot", "container", "backpack").flatMap((i) => (str(i.name) ? [count(i) > 1 ? `${str(i.name)!} (${count(i)})` : str(i.name)!] : []));
-  if (bag.length) l.notes.push(["Mochila", bag.join(", ")]);
+  const bag = of("weapon", "equipment", "consumable", "tool", "loot", "container", "backpack").flatMap((i) => (str(i.name) ? named(str(i.name)!, count(i)) : []));
   for (const [title, k] of [["Personalidade", "trait"], ["Ideais", "ideal"], ["Vínculos", "bond"], ["Defeitos", "flaw"], ["História", "biography.value"]] as const) {
     const v = str(dig(sys, `details.${k}`));
     if (v && unhtml(v)) l.notes.push([title, unhtml(v)]);
   }
-  return assemble(l, color);
+  const made = assemble(l, color);
+  const packed = stash([], bag.slice(0, ITEMS_MAX), nextId());
+  return made.ok && packed?.length ? { ...made, character: { ...made.character, items: packed }, read: [...made.read, "a mochila"] } : made;
 }

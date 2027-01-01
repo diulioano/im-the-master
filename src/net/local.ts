@@ -3,10 +3,11 @@
  * própria visão, em JSON, como receberia do servidor: nada atravessa por fora.
  */
 import { cryptoRng } from "../../shared/dice";
+import { named } from "../../shared/items";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
 import { withEverySample } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
-import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
+import { asMaster, logFor, patchBetween, readerOf, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
 import { BaseTable } from "./table";
 
 export type Cast = { id: string; name: string; label: string };
@@ -31,11 +32,12 @@ export class LocalRoom {
       t: "ficha.salvar",
       data: {
         ...draftCharacter("Aurora", "elfo", "mago", "#2f6fde", 3),
-        spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "scorching-ray"],
+        spells: ["fire-bolt", "ray-of-frost", "mage-hand", "magic-missile", "shield", "burning-hands", "misty-step", "flaming-sphere", "web"],
+        items: [named("Poção de cura", 2), named("Tocha", 5), named("Corda de cânhamo (15 m)"), { ...named("Varinha de mísseis mágicos"), charges: { left: 5, max: 7 }, note: "Achada na primeira noite. Falta uma lasca na ponta." }].map((i, n) => ({ ...i, id: `m${n}` })),
         notes: "Procurando o irmão, que desceu na mina há três dias.",
       },
     });
-    this.run("teo", { t: "ficha.salvar", data: draftCharacter("Brom", "anao", "guerreiro", "#e23b3b", 3) });
+    this.run("teo", { t: "ficha.salvar", data: { ...draftCharacter("Brom", "anao", "guerreiro", "#e23b3b", 3), items: [{ ...named("Poção de cura"), id: "m0" }, { ...named("Pé de cabra"), id: "m1" }] } });
     const at = [[8, 7], [9, 8]] as const;
     Object.values(this.state.sheets).forEach((s, i) => this.run("nina", { t: "peca.por", mapId: this.state.activeMapId!, x: at[i]![0], y: at[i]![1], what: { kind: "personagem", charId: s.id } }));
     this.run("nina", { t: "narrar", text: "A neve engoliu a trilha. Lá na frente, a boca da mina respira um ar morno que não devia existir." });
@@ -66,25 +68,25 @@ export class LocalRoom {
 }
 
 export class LocalTable extends BaseTable {
-  private opts: ViewOptions = {};
   private readonly leave: () => void;
 
   constructor(
     private readonly room: LocalRoom,
     private readonly userId: string,
+    private opts: ViewOptions = {},
   ) {
     super();
     this.leave = room.sit(this);
     this.all();
-    this.wire({ t: "presentes", online: CAST.map((c) => c.id) });
+    this.wire({ t: "presentes", online: CAST.map((c) => c.id), stage: false });
   }
 
   private wire(m: ServerMessage): void {
     this.receive(JSON.parse(JSON.stringify(m)) as ServerMessage);
   }
   private lines(entries: LogEntry[]) {
-    const gm = this.room.state.members[this.userId]?.role === "mestre" && !this.opts.asPlayer;
-    return entries.map((e) => logFor(e, gm, this.opts.asPlayer ? null : this.userId)).filter((e) => e !== null);
+    const gm = asMaster(this.room.state.members[this.userId]?.role ?? "jogador", this.opts);
+    return entries.map((e) => logFor(e, gm, readerOf(this.userId, this.opts))).filter((e) => e !== null);
   }
   get seat(): { userId: string; opts: ViewOptions } {
     return { userId: this.userId, opts: this.opts };

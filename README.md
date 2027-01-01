@@ -11,8 +11,11 @@ A página [/comecar](https://mesa.diuliano.com/comecar) explica passo a passo, p
 ## Fichas
 
 - **Montar:** raça e classe pela figura, do nível 1 ao 20. O site calcula PV, CA, perícias, ataques, espaços de magia e os recursos da classe. PV rolados e CA de item mágico podem ser acertados à mão.
+- **Subir de nível:** na ficha, um passo a passo curto: PV na média ou no dado (que vai para o diário), atributo ou talento nos níveis certos, subclasse, perícias novas, o que a classe ganhou e, no fim, as magias que couberam. O montador continua aceitando qualquer nível direto.
 - **Trazer pronta:** PDF preenchido (ficha oficial, D&D Beyond ou brasileira), JSON do Foundry VTT, arquivo baixado daqui ou texto colado. O montador abre preenchido e lista o que precisa de conferência.
 - **Magias e habilidades:** quem conjura escolhe na ficha, vendo dano, alcance e concentração na própria lista, ou deixa o site sugerir o que falta. Lê o texto, lança ou rola ataque, dano e cura com animação desenhada à mão e som no tabuleiro — vale para todas as magias do SRD e também para os talentos de classe, traços raciais e poderes em Recursos. Marcar o espaço ou a bolinha gasta continua num clique separado. Passar da conta avisa, mas não trava.
+- **Arma mágica ou ataque próprio:** em "Ataques", na ficha, ou em "Equipamento", no montador. Parte de uma arma do livro e ganha nome, bônus de +1 a +3, dano extra (`1d6` de fogo) e, se precisar, outro dado, tipo ou atributo. A ficha refaz a conta, e o golpe sai da cor do elemento. Ao trazer uma ficha pronta, arma com o mesmo tanto a mais no acerto e no dano já entra como mágica.
+- **Mochila:** itens do livro ou inventados, com quantidade, cargas e anotação. Poção de cura tem botão: rola, cura e gasta uma, em quem bebe ou num colega caído. Tocha, pergaminho e munição descontam ao usar. Abrir o item mostra o texto do livro, e dali ele passa para outra pessoa.
 - **Baixar:** a ficha vira um arquivo que entra em outra mesa.
 
 Os números das classes vêm da base aberta que alimenta a [dnd5eapi.co](https://www.dnd5eapi.co) e ficam em `shared/classes.gen.ts`. Para gerar de novo:
@@ -23,7 +26,7 @@ node scripts/classes.mjs
 
 ## Base do SRD em português
 
-Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A ficha lê as magias (`shared/spells.gen.json`, a versão enxuta que o mesmo script grava); os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. O resto da base ainda não aparece na tela.
+Todo o SRD 5.1 (regras de 2014) traduzido, um arquivo por assunto em `public/srd/`: magias, monstros, itens mágicos, equipamentos, classes, características, raças, condições, regras e o resto. O site serve cada um em `/srd/<nome>.json`, com distâncias em metros, pesos em quilos e o nome em inglês em `name_en`. A mesa lê as versões enxutas que o mesmo script grava em `shared/*.gen.json`: magias, itens, regras e as fichas inteiras dos monstros. Cada uma só desce quando alguém procura ou abre uma página. Os 334 monstros estão no bestiário da mesa, cada um com o seu desenho. Classes, raças e características da base ainda não têm página própria.
 
 Se a base ganhar um monstro: acrescente o id em `BATCHES`, em `scripts/monstros.mjs`; rode `node scripts/monstros.mjs`, que grava `shared/monsters.gen.ts`; e desenhe em `src/ink`, com a chave igual ao id: `animals.ts` tem os animais, `people.ts` gente, licantropos, gigantes e mortos-vivos, `dragons.ts` os dragões, `beasts.ts` os primeiros lotes e `strange.ts` o resto. Os moldes ficam em `molds.ts`. `node scripts/monstros.mjs --faltam` lista os que ainda não vieram, e `pnpm test` cobra o desenho de todos.
 
@@ -83,15 +86,18 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 | N | Passa a vez. Quem joga aperta duas vezes, porque só o mestre pode voltar |
 | Shift+N | Volta uma vez (mestre) |
 | G | Leva a vista até a sua peça; para o mestre, a escolhida ou a da vez |
-| M, T, A, R, L, P | Mover, Terreno, Altura, Revelar, Luz, Peças (mestre) |
+| M, T, A, R, L, Z, P | Mover, Terreno, Altura, Revelar, Luz, Área, Peças (mestre) |
+| B | Com uma ferramenta de desenho na mão, troca entre pincel, retângulo, contorno e balde (mestre) |
+| I, ou Alt+clique | Copia do mapa o terreno ou a altura (mestre) |
 | V segurado | Mostra o que os jogadores veem (mestre) |
 | C | Alterna entre visto de cima e em pé |
 | Q, E | Gira o mapa |
 | F, +, − | Enquadra, aproxima, afasta |
+| X segurado | Régua: mede de onde o ponteiro estava até onde ele for |
 | J, D | Abre o diário, vai para a fórmula de dados |
 | O | Mostra a todos o quadrado sob o ponteiro |
 | ? | Abre o folheto de como usar a mesa |
-| Ctrl+Z | Desfaz a última pincelada, sala revelada, dano, cura ou descanso, e devolve o que o mestre tirou da mesa |
+| Ctrl+Z | Desfaz a última pincelada, peça posta, sala revelada, dano, cura ou descanso, e devolve o que o mestre tirou da mesa |
 | Enter, com a mira aberta | Rola sem alvo |
 | Esc | Cancela a mira ou o "olha aqui", larga a ferramenta ou a seleção |
 
@@ -108,7 +114,11 @@ node scripts/e2e.mjs # caminho completo contra um `pnpm dev:cf` aberto
 
 Clique na sua peça e o mapa marca até onde ela chega. O caminho contorna parede, porta fechada e lava, conta os metros, e o clique anda. Na vez da peça não é preciso nem selecionar. No toque, o primeiro mostra o caminho e o segundo confirma. As setas do teclado e o arrastar continuam valendo.
 
+Para medir antes de decidir, segure X e mova o ponteiro, ou toque na régua, na tira da câmera, e arraste de um ponto ao outro. Ela dá os metros em linha reta e, com uma criatura numa das pontas, diz se ela chega a pé e em quantas vezes. Só você vê.
+
 Na vez, um bilhete sobe da tampa dos dados com o que a pessoa precisa: quanto falta andar, as condições que ela tem, os ataques, "Magias" para quem conjura, "Disparada" para andar o dobro e "Passar a vez". A seta volta a peça para onde a vez começou. No chão, o bilhete vira a rolagem contra a morte. Quem é o próximo recebe um aviso e já pode marcar o caminho.
+
+Embaixo dos ataques há três quadradinhos: Ação, Bônus e Reação. Quem quiser risca o que já usou, e eles se limpam quando a vez volta. Fora da vez, a reação continua no balão da peça. É um lembrete que fica só na sua tela e não trava nada.
 
 O mestre joga os monstros pelo mesmo bilhete, e também a vez de quem está fora agora, que o varal marca com "fora". "Próximo" e a seta ao lado dele passam e voltam a vez.
 
@@ -118,9 +128,11 @@ O site conta, mas não proíbe: quem arrasta a peça para mais longe só vê qua
 
 `Ctrl+K`, `/` ou a lupa. Escreva o começo do nome, sem se preocupar com acento, e o Enter faz.
 
-- **Quem joga** acha os próprios ataques, perícias e resistências, e a ficha dos colegas.
+- **Quem joga** acha os próprios ataques, perícias e resistências, o que dá para gastar na mochila e a ficha dos colegas.
 - **O mestre** acha as peças do mapa, salas para revelar, mapas, testes para pedir, condições e tudo que dá para pôr na mesa.
 - **Todos** acham as regras: o que cada condição faz e as ações do combate, em poucas frases.
+
+Com três letras, a busca abre também o livro: 319 magias, 578 itens e as regras por extenso, pedaço por pedaço ("agarrar", "sufocamento", "visão no escuro"). O nome em inglês serve. A página abre por cima, e ao fechar a busca está como ficou. Do item dá para guardar na mochila ou, o mestre, entregar a alguém. A ficha inteira de cada monstro, com traços e ações lendárias, é só do mestre, e abre também pela peça dele no caderno.
 
 A busca só mostra o que a pessoa já podia ver, e nada nela apaga ou encerra. No celular do mestre, ela fica no nome da mesa.
 
@@ -132,7 +144,7 @@ Para ser chamado fora do navegador, ligue "Avisar também fora desta aba" no men
 
 ## Atacar
 
-Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha e círculo pintam os quadrados atingidos antes de rolar.
+Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha, círculo e quadrado pintam os quadrados atingidos antes de rolar.
 
 Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade. Se o ataque pede resistência, "Pedir resistência" chama cada jogador para rolar a sua; os monstros rolam na hora. Quando todos rolaram, "Aplicar em todos" tira tudo de quem falhou e metade de quem passou.
 
@@ -142,6 +154,10 @@ Errou? "Desfazer" aparece logo depois do dano e continua no diário, linha por l
 
 As animações desligam no menu da mesa, clicando no nome dela, e já começam desligadas para quem pede menos movimento no sistema. Os sons ligam no mesmo menu; vêm desligados.
 
+## Inspiração
+
+O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece no papel da pessoa. Ela gasta quando quiser: o botão com a estrela está na ficha, no bilhete da vez e ao lado de todo teste pedido, e o próximo d20 sai com vantagem. Dá para desistir antes de rolar. O diário diz qual rolagem foi com Inspiração. Só cabe uma por personagem.
+
 ## Durante a sessão
 
 - **Pedir teste:** o botão com os dados, no alto, ou "Pedir teste" no caderno. O mestre escolhe a perícia, a resistência ou o atributo e quem rola; cada jogador recebe um botão, já com o bônus dele. A CD é opcional e nunca aparece para os jogadores. "Só eu vejo os números" serve para Percepção e Furtividade.
@@ -150,7 +166,18 @@ As animações desligam no menu da mesa, clicando no nome dela, e já começam d
 - **Na sessão passada:** ao encerrar a sessão, o diário monta um resumo para o mestre corrigir. Ele abre a sessão seguinte, na tela de todos.
 - **Gastos:** em "Recursos", na ficha, cada bolinha é um uso de espaço de magia, fúria, ki, surto de ação e o que mais a classe e a raça tiverem. Um clique gasta, outro devolve. Reservas grandes, como a cura do paladino, são um número.
 - **Descanso:** no caderno do mestre, sem nada selecionado. O curto devolve o que é dele e chama cada jogador para gastar dados de vida. O longo enche os PV e devolve o resto. O mestre escolhe quem descansa, e dá para desfazer.
+- **Desenhar o mapa:** além do pincel de 1, 2, 3 ou 5 quadrados, as ferramentas têm retângulo, contorno (as paredes de uma sala num arrasto) e balde. No terreno e na altura, o balde enche a mancha até ela mudar. Em Revelar, Luz e Marcar sala nova, ele pega a sala inteira, até as paredes e as portas. O conta-gotas copia do mapa o terreno, com a altura de lá.
+- **Monstros em bando:** na gaveta de Peças, escolha quantos entram por clique. O mapa mostra antes onde cada um vai ficar, sem atravessar parede nem porta fechada, e eles chegam numerados: Goblin 1, Goblin 2, Goblin 3.
+- **Ajustar uma criatura:** embaixo dos ataques, "Ajustar PV, CA e ataques" muda só aquela peça: o chefe com o dobro da vida, o golpe que o livro não tem, o guarda que resolveu brigar. A dica de acerto do mestre usa a CA nova, e um clique volta ao livro.
+- **Clima e som de fundo:** no menu do mapa, o mestre escolhe o que cai (neve, chuva, folhas, pólen ou brasas) e o que se ouve (chuva, vento, mar, fogueira, caverna, até três juntos). Cai só a céu aberto: nunca dentro da mina, nem onde a névoa cobre. O som nasce desligado em cada aparelho e tem volume próprio, no menu da mesa; com as animações desligadas, nada cai.
+- **Termômetro do encontro:** no caderno do mestre, diz se a luta é fácil, média, difícil ou mortal para o grupo, pelo ND dos monstros e pelo nível dos personagens. Aparece antes de rolar a iniciativa, durante o combate (e desce conforme eles caem), em cada sala aberta e ao selecionar várias peças. Não sabe de terreno, surpresa nem de grupo cansado.
+- **Roteiro das salas:** no caderno do mestre, clicar no nome de uma sala abre o que se lê em voz alta e o que é só dele: armadilhas, CDs, quem está ali. Ao revelar a sala, o trecho sobe num papel, e um clique o põe no diário para todos. Nada disso chega à tela de quem joga. Os mapas prontos já vêm com o roteiro escrito.
+- **Tesouro:** "Entregar tesouro", no caderno do mestre ou no `Ctrl+K`, põe itens e ouro direto na mochila de quem achou. Quem recebe vê um papel na hora, e o diário guarda. "Só quem recebe fica sabendo" manda por bilhete.
+- **Folhas avulsas:** carta, pergaminho, cartaz ou inscrição na pedra, em "Folhas", no diário, ou no `Ctrl+K`. O mestre escreve antes, com um desenho do site colado se quiser, e "Mostrar na mesa" abre a folha na tela de todos. Ela fica no diário para reler. Quem estava fora recebe um aviso ao voltar, e "Recolher" tira a folha das mãos de quem viu.
+- **Tela da mesa:** para jogar em volta de uma TV ou de um tablet. No menu da mesa, "Abrir a tela" abre outra janela só com o mapa como o grupo vê, a ordem, os dados caindo, os relógios e a narração, com a letra do tamanho da TV. Não tem caderno, ferramenta nem nada do mestre, e quem manda nela é ele, do aparelho dele: cobrir com a capa enquanto arruma o mapa, ver de cima, abrir e tirar uma folha avulsa. Em outro aparelho, entre com a conta de qualquer pessoa da mesa e abra o endereço da mesa com `/tela` no fim.
 - **Condições:** o mestre marca na peça. Quem está com uma lê na própria ficha, e no bilhete da vez, o que ela faz. O site mostra a regra; quem aplica é a mesa.
+- **Concentração:** quem lança uma magia de concentração fica com ela marcada na peça e no varal, e quem olha a peça lê o nome. Levou dano? Sobe um papel com a resistência de Constituição e a CD já calculada. Lançar outra avisa antes qual vai acabar. Largar é um clique, na ficha ou no bilhete da vez, e o mestre pode dispensar o teste.
+- **Áreas que ficam:** Teia, Nuvem de névoa, Raio lunar e as outras magias que duram continuam no mapa depois de lançadas, com nome e rodadas. A caixa "Fica no mapa", na mira, desliga isso. Quem lançou arrasta a área pela etiqueta, muda o prazo ou apaga. Guardiões espirituais e outras auras andam junto com a pessoa. Com a ferramenta "Área", o mestre põe as dele: círculo, quadrado, cone ou linha, à vista ou escondida. Clicar na etiqueta diz quem está dentro e, para o mestre, seleciona todos. Acabou o prazo ou a concentração? Um papel avisa, e quem apaga é a mesa.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
@@ -179,7 +206,11 @@ São três, com salas marcadas, objetos no lugar e monstros escondidos:
 
 A mesa nova já vem com os três, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
-Eles ficam em `shared/sample.ts`, desenhados com uma letra por quadrado. `pnpm test` confere se dá para chegar a pé a todas as salas.
+### Levar um mapa a outra mesa
+
+No nome do mapa, "Baixar" guarda num arquivo o desenho, as alturas, a luz, as salas com o roteiro, as peças e as áreas sem prazo. Para trazer, "Folha nova" e "Trazer de um arquivo". O mapa chega coberto, com os monstros escondidos e de vida cheia: personagens, névoa aberta, dano e condições ficam na mesa de onde ele saiu.
+
+Os três prontos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas.
 
 ## Onde fica cada coisa
 

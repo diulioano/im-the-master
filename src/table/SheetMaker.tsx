@@ -1,23 +1,22 @@
 /** Criar um personagem é recortar um boneco: escolhe pela figura, o site mostra cada detalhe e faz as contas. */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Dices } from "lucide-react";
-import { PENCILS, baseFor, derive, draftCharacter, finalAbilities, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
+import { PENCILS, armName, baseFor, derive, draftCharacter, finalAbilities, pointsLeft, skillRules, skillsLeft, spendPoints, type Character, type CharacterSummary } from "../../shared/character";
 import { CLASS_GIST } from "../../shared/classes.text";
 import { SUBCLASSES, bumpsOf, countersOf, expertiseOf, featuresOf, gainsAt, magicOf, type Feature } from "../../shared/classes";
 import { signed } from "../../shared/dice";
 import { formatMeters } from "../../shared/map";
 import { plain, type Imported } from "../../shared/import";
+import { haul, holds, stash, unstash, type NewItem } from "../../shared/items";
 import { SKILL_RULES } from "../../shared/rules";
 import {
   ADVENTURE_PACKS,
   BACKGROUNDS,
   NOTES_LIMIT,
   USEFUL_ITEMS,
-  appendItemToNotes,
   classProficiencySummary,
   findBackground,
-  hasNoteItem,
-  packNoteText,
+  packItems,
   suggestName,
 } from "../../shared/sheet-guide";
 import { ABILITIES, ABILITY_NAME, CLASS_IDS, RACE_IDS, SKILLS, SKILL_IDS, armorOf, classOf, raceOf, weaponOf, type Ability, type ClassId, type RaceId, type SkillId } from "../../shared/srd";
@@ -199,6 +198,12 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
     nameField.current?.focus();
   };
 
+  const bag = c.items ?? [];
+  const carry = (these: NewItem[], on: boolean) => {
+    const items = on ? stash(bag, these, () => crypto.randomUUID()) : unstash(bag, these);
+    if (items) set({ items: items.length ? items : undefined });
+  };
+
   const save = async () => {
     // O botão fica longe do nome: o foco leva a pessoa até o que falta.
     if (!c.name.trim()) return setError("Dê um nome ao personagem."), focusName();
@@ -208,6 +213,8 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
       ...c,
       name: c.name.trim(),
       hp,
+      // O mestre pode ter entregado ouro com o montador aberto: quem não mexeu no número não o apaga.
+      gold: sheet && c.gold === first.gold ? sheet.data.gold : c.gold,
       // Em branco ou com o nome da do SRD, é a que o site conhece.
       subclass: subclass && c.level >= sub.level && plain(subclass) !== plain(sub.name) ? subclass : undefined,
       background: c.background?.trim() || undefined,
@@ -231,12 +238,12 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
   if (freeLeft > 0) pending.push({ label: `+${freeLeft} livre (${race.name})`, action: () => goTab("atributos") });
   if (left.own > 0 || left.free > 0) pending.push({ label: `Escolher perícias`, action: () => goTab("pericias") });
   if (expertLeft > 0) pending.push({ label: `${expertLeft} prof. em dobro`, action: () => goTab("pericias") });
-  if (c.weapons.length === 0) pending.push({ label: "Sem arma", action: () => goTab("equipamento") });
+  if (c.weapons.length + (c.arms?.length ?? 0) === 0) pending.push({ label: "Sem arma", action: () => goTab("equipamento") });
 
   const tabBadge = (id: MakerTab): string | null => {
     if (id === "atributos" && points + freeLeft > 0) return String(points + freeLeft);
     if (id === "pericias" && left.own + Math.max(0, left.free) + expertLeft > 0) return String(left.own + Math.max(0, left.free) + expertLeft);
-    if (id === "equipamento") return String(c.weapons.length);
+    if (id === "equipamento") return String(c.weapons.length + (c.arms?.length ?? 0));
     return null;
   };
 
@@ -377,7 +384,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                 Equipamento: <span className="font-body font-normal text-ink">{armorOf(c.armor).name}{c.shield ? " + esc." : ""}</span>
               </span>
               <span className="block truncate text-[0.72rem] text-graphite">
-                {c.weapons.length ? c.weapons.map((id) => weaponOf(id).name).join(", ") : "Nenhuma arma"}
+                {[...(c.arms ?? []).map(armName), ...c.weapons.map((id) => weaponOf(id).name)].join(", ") || "Nenhuma arma"}
               </span>
             </button>
 
@@ -531,6 +538,19 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                       </button>
                     </p>
                   )}
+                  {c.feats?.length ? (
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="label">Talentos</span>
+                      {c.feats.map((f, i) => (
+                        <span key={i}>
+                          {f}{" "}
+                          <button type="button" className="link" aria-label={`Tirar o talento ${f}`} onClick={() => set({ feats: c.feats!.length > 1 ? c.feats!.filter((_, j) => j !== i) : undefined })}>
+                            tirar
+                          </button>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
                   {gains.length > 0 ? (
                     <section aria-label="O que chega agora">
                       <h3 className="mt-1 text-xl text-pen">{c.level - sheet!.data.level === 1 ? `Chega no nível ${c.level}` : `Chega do nível ${sheet!.data.level + 1} ao ${c.level}`}</h3>
@@ -710,6 +730,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                 onToggleWeapon={(w) =>
                   set({ weapons: c.weapons.includes(w) ? c.weapons.filter((x) => x !== w) : [...c.weapons, w].slice(0, 6) })
                 }
+                onChangeArms={set}
                 onResetStarter={resetGear}
               />
             )}
@@ -729,13 +750,23 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                   />
                 </div>
 
+                {/* Com a ficha na mesa, quem guarda e entrega itens é a própria ficha: aqui seria uma segunda mochila, já velha. */}
+                {sheet && (
+                  <p className="text-sm">
+                    {c.items?.length ? `Na mochila: ${haul(c.items)}. ` : ""}
+                    <span className="text-graphite">Os itens ficam na ficha, em “Mochila”: lá dá para guardar, usar e passar adiante.</span>
+                  </p>
+                )}
+                {!sheet && (
+                <>
                 <fieldset className="flex flex-col gap-2">
                   <legend className="label mb-1">Pacotes iniciais (SRD)</legend>
-                  <p className="text-xs text-graphite">Clique para copiar o conteúdo do pacote para a sua mochila abaixo. Os indicados para {cls.name.toLowerCase()} vêm primeiro.</p>
+                  <p className="text-xs text-graphite">Cada coisa entra na mochila com a sua quantidade. Os indicados para {cls.name.toLowerCase()} vêm primeiro.</p>
                   <div className="grid gap-2 min-[560px]:grid-cols-2">
                     {packsSorted.map((pack) => {
                       const rec = pack.recommendedFor.includes(c.cls);
-                      const added = hasNoteItem(c.notes, pack.name);
+                      const inside = packItems(pack);
+                      const added = holds(bag, inside);
                       return (
                         <article key={pack.id} className="gear-card flex flex-col justify-between gap-2 p-3" data-on={added || undefined}>
                           <div>
@@ -750,12 +781,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                             <p className="mt-1 text-[0.75rem] leading-snug text-graphite">{pack.items.join(", ")}.</p>
                           </div>
                           <div>
-                            <Btn
-                              small
-                              aria-pressed={added}
-                              disabled={added}
-                              onClick={() => set({ notes: appendItemToNotes(c.notes, packNoteText(pack)) })}
-                            >
+                            <Btn small aria-pressed={added} title={added ? "Clique para tirar" : undefined} onClick={() => carry(inside, !added)}>
                               {added ? "Na mochila" : "Pôr na mochila"}
                             </Btn>
                           </div>
@@ -769,15 +795,15 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                   <legend className="label mb-1">Itens úteis avulsos</legend>
                   <div className="grid gap-1.5 min-[560px]:grid-cols-2">
                     {USEFUL_ITEMS.map((item) => {
-                      const added = hasNoteItem(c.notes, item.name);
+                      const added = holds(bag, [item.gives]);
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          disabled={added}
                           aria-pressed={added}
-                          onClick={() => set({ notes: appendItemToNotes(c.notes, `${item.name} (${item.cost})`) })}
-                          className="gear-card flex items-baseline justify-between gap-2 px-3 py-2 text-left disabled:cursor-default"
+                          title={added ? "Clique para tirar" : undefined}
+                          onClick={() => carry([item.gives], !added)}
+                          className="gear-card flex items-baseline justify-between gap-2 px-3 py-2 text-left"
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-semibold leading-tight text-ink">{item.name}</span>
@@ -790,11 +816,14 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                       );
                     })}
                   </div>
+                  {bag.length > 0 && <p className="text-sm text-graphite">Na mochila: {haul(bag)}.</p>}
                 </fieldset>
+                </>
+                )}
 
                 <label className="block">
                   <span className="label mb-1 flex items-baseline justify-between gap-2">
-                    <span>Mochila e anotações</span>
+                    <span>Anotações</span>
                     <span className="font-body text-xs font-normal text-graphite tabular-nums">
                       {c.notes.length}/{NOTES_LIMIT}
                     </span>
@@ -803,7 +832,7 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                   <textarea
                     className="block min-h-36 w-full resize-y border-[1.6px] border-pen bg-paper bg-[linear-gradient(transparent_calc(100%-1px),var(--color-grid)_1px)] bg-[size:100%_1.75rem] bg-local px-3 leading-7"
                     maxLength={NOTES_LIMIT}
-                    placeholder="Itens, segredos, dívidas, aparência…"
+                    placeholder="Segredos, dívidas, aparência…"
                     value={c.notes}
                     onChange={(e) => set({ notes: e.target.value })}
                   />

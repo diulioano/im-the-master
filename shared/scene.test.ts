@@ -1,6 +1,7 @@
 /** Combate com reforço, testes pedidos, luz, mão levantada, relógio e resumo. */
 import { beforeEach, describe, expect, it } from "vitest";
-import { draftCharacter } from "./character";
+import { derive, draftCharacter } from "./character";
+import { focusLost } from "./focus";
 import { DARKVISION, LAMP, PITCH, shadeFor } from "./light";
 import { METERS_PER_TILE, blankMap, cellOf, setCells } from "./map";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, tokenVisible, type Command, type LogEntry, type RoomState } from "./room";
@@ -53,6 +54,58 @@ beforeEach(() => {
   log = [];
 });
 const darken = () => act(GM, { t: "luz", mapId: "m", cells: [...Array(W * 9).keys()], dark: true });
+
+describe("inspiração", () => {
+  const give = (who: string, on = true) => act(GM, { t: "inspirar", sheetId: sheetOf(who).id, on });
+  const has = (who: string, eyes = GM) => viewFor(state, eyes)!.sheets.find((s) => s.ownerId === who)!.inspired === true;
+
+  it("o mestre dá, a mesa toda sabe, e só cabe uma", () => {
+    expect(give(LIA).map((l) => `${l.who} ${l.text}`)).toEqual(["Aurora ganhou Inspiração."]);
+    expect([has(LIA), has(LIA, LIA), has(LIA, TEO), has(TEO)]).toEqual([true, true, true, false]);
+    expect(give(LIA)).toEqual([]);
+    expect(give(LIA, false).map((l) => l.text)).toEqual(["ficou sem a Inspiração."]);
+    expect(has(LIA)).toBe(false);
+    expect(refuse(LIA, { t: "inspirar", sheetId: sheetOf(LIA).id, on: true })).toMatch(/Só o mestre/);
+  });
+  it("sai junto com o d20, diz de onde veio, e não sai duas vezes", () => {
+    give(LIA);
+    const goblin = put(5, 4, { kind: "monstro", monster: "goblin" });
+    dice = [4, 17];
+    const roll: Command = { t: "rolar", formula: "1d20+4", label: "Ataque com Adaga", advantage: "vantagem", inspired: true, attack: { part: "golpe", strike: "estocada", targetId: goblin } };
+    const [line] = act(LIA, roll);
+    expect(line).toMatchObject({ text: "Ataque com Adaga em Goblin (com Inspiração)", roll: { total: 21, advantage: "vantagem" } });
+    expect(has(LIA)).toBe(false);
+    expect(refuse(LIA, roll)).toMatch(/já foi gasta/);
+  });
+  it("vale no teste pedido, na concentração e contra a morte; quem não tem é recusado", () => {
+    act(GM, { t: "teste.pedir", what: { kind: "pericia", skill: "percepcao" }, ids: [sheetOf(LIA).id] });
+    const ask: Command = { t: "teste.rolar", sheetId: sheetOf(LIA).id, advantage: "vantagem", inspired: true };
+    expect(refuse(LIA, ask)).toMatch(/já foi gasta/);
+    give(LIA);
+    expect(act(LIA, ask)[0]!.text).toBe("Percepção (com Inspiração)");
+    expect(has(LIA)).toBe(false);
+
+    give(LIA);
+    act(LIA, { t: "concentrar", tokenId: lia, spell: "Teia" });
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 });
+    const of = state.tokens[lia]!.focus!.due[0]!.id;
+    expect(act(LIA, { t: "concentrar.rolar", tokenId: lia, of, inspired: true })[0]!.text).toMatch(/\(com Inspiração\)$/);
+    expect(has(LIA)).toBe(false);
+
+    give(LIA);
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -7 });
+    expect(act(LIA, { t: "morte.rolar", sheetId: sheetOf(LIA).id, inspired: true })[0]!.text).toMatch(/\(com Inspiração\)$/);
+    expect(has(LIA)).toBe(false);
+  });
+  it("o mestre só gasta a da peça com que rola, e editar a ficha não a apaga", () => {
+    give(TEO);
+    expect(refuse(GM, { t: "rolar", formula: "1d20", tokenId: lia, inspired: true })).toMatch(/já foi gasta/);
+    act(TEO, { t: "ficha.salvar", sheetId: sheetOf(TEO).id, data: { ...sheetOf(TEO).data, notes: "x" } });
+    expect(has(TEO)).toBe(true);
+    act(GM, { t: "rolar", formula: "1d20", tokenId: teo, inspired: true });
+    expect(has(TEO)).toBe(false);
+  });
+});
 
 describe("peças de todo tamanho", () => {
   it("a enorme posta na beirada encosta nela em vez de sobrar para fora", () => {
@@ -276,6 +329,108 @@ describe("pedir teste", () => {
   });
 });
 
+describe("concentração", () => {
+  const cast = (spell: string, who = LIA) => act(who, { t: "efeito", name: spell, kind: "natureza", form: "area", verb: "lançou", focus: spell, ...(who === GM ? { tokenId: lia } : {}) });
+  const focus = (who: string, tokenId = lia) => viewFor(state, who)!.tokens.find((t) => t.id === tokenId)!.focus;
+  const hurt = (tokenId: string, delta: number) => act(GM, { t: "pv", tokenIds: [tokenId], delta })[0]!.id;
+  /** Com vida de sobra: aqui ninguém quer cair antes da hora. */
+  const sturdy = () => (state = { ...state, sheets: { ...state.sheets, [sheetOf(LIA).id]: { ...sheetOf(LIA), data: { ...sheetOf(LIA).data, tempHp: 200 } } } });
+
+  it("lançar marca a magia, e lançar outra larga a primeira à vista de todos", () => {
+    expect(cast("Teia").map((l) => l.text)).toEqual(["lançou Teia."]);
+    expect(focus(TEO)).toEqual({ spell: "Teia" });
+    expect(state.tokens[lia]!.conditions).toEqual(["concentrando"]);
+    // A mesma magia, de novo: o dano da esfera rola a cada rodada sem recomeçar nada.
+    expect(cast("Teia")).toHaveLength(1);
+    const lines = act(LIA, { t: "rolar", formula: "2d6", label: "Dano de Esfera", attack: { part: "dano", strike: "magia", focus: "Esfera flamejante" } });
+    expect(lines.at(-1)).toMatchObject({ who: "Aurora", text: "parou de se concentrar em Teia.", audience: "todos" });
+    expect(focus(LIA)).toEqual({ spell: "Esfera flamejante" });
+  });
+  it("cada golpe cobra um teste: CD 10, ou metade do dano se for mais", () => {
+    sturdy();
+    expect(hurt(lia, -5) && focus(GM)).toBeUndefined();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -31)];
+    act(GM, { t: "pv", tokenIds: [lia], delta: 3 });
+    expect(focus(LIA)).toEqual({ spell: "Teia", due: [{ id: a, dc: 10 }, { id: b, dc: 15 }] });
+    expect(focus(GM)).toEqual(focus(LIA));
+    // O colega sabe da magia. O teste é assunto de quem rola.
+    expect(focus(TEO)).toEqual({ spell: "Teia" });
+  });
+  it("passou, a magia fica; falhou, ela acaba", () => {
+    sturdy();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -60)];
+    dice = [15];
+    expect(act(LIA, { t: "concentrar.rolar", tokenId: lia, of: a })[0]!.text).toBe("Concentração em Teia, CD 10: manteve");
+    expect(focus(LIA)!.due).toEqual([{ id: b, dc: 30 }]);
+    expect(refuse(LIA, { t: "concentrar.rolar", tokenId: lia, of: a })).toMatch(/já foi rolado/);
+    dice = [20];
+    // 20 natural não salva resistência: vale a soma.
+    expect(act(GM, { t: "concentrar.rolar", tokenId: lia, of: b })[0]!.text).toBe("Concentração em Teia, CD 30: perdeu");
+    expect(state.tokens[lia]).not.toHaveProperty("focus");
+    expect(state.tokens[lia]!.conditions).toEqual([]);
+  });
+  it("dano desfeito leva o teste junto", () => {
+    sturdy();
+    cast("Teia");
+    const [a, b] = [hurt(lia, -5), hurt(lia, -8)];
+    act(GM, { t: "pv.desfazer", ids: [a] });
+    expect(focus(LIA)!.due).toEqual([{ id: b, dc: 10 }]);
+  });
+  it("quem joga e anota o próprio dano também deve o teste; quem cai, não", () => {
+    cast("Teia");
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -1 });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    act(LIA, { t: "ficha.pv", sheetId: sheetOf(LIA).id, delta: -90 });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    const t = viewFor(state, LIA)!.tokens.find((q) => q.id === lia)!;
+    expect(focusLost(t)).toBe("caiu");
+    expect(focusLost({ down: false, conditions: ["concentrando", "paralisado"] })).toBe("paralisado");
+    expect(focusLost({ down: true, conditions: [] })).toBeNull();
+  });
+  it("de monstro, a mesa vê que ele se concentra, não em quê", () => {
+    const orc = put(5, 4, { kind: "monstro", monster: "orc" });
+    act(GM, { t: "peca.editar", tokenId: orc, conditions: ["concentrando"] });
+    const a = hurt(orc, -1);
+    // Marcada à mão: falta o nome, mas o dano cobra do mesmo jeito.
+    expect(focus(GM, orc)).toEqual({ spell: "", due: [{ id: a, dc: 10 }] });
+    const [named] = act(GM, { t: "concentrar", tokenId: orc, spell: "Escuridão" });
+    expect(logFor(named!, false)).toBeNull();
+    expect(focus(GM, orc)).toEqual({ spell: "Escuridão", due: [{ id: a, dc: 10 }] });
+    const b = hurt(orc, -2);
+    dice = [1];
+    const [roll] = act(GM, { t: "concentrar.rolar", tokenId: orc, of: b });
+    expect(logFor(roll!, false)!.text).toBe("Concentração, CD 10: perdeu");
+    expect(logFor(roll!, true)!.text).toBe("Concentração em Escuridão, CD 10: perdeu");
+    act(GM, { t: "concentrar", tokenId: orc, spell: "Escuridão" });
+    expect(viewFor(state, LIA)!.tokens.find((t) => t.id === orc)).toMatchObject({ conditions: ["concentrando"] });
+    expect(JSON.stringify(viewFor(state, LIA))).not.toContain("Escuridão");
+  });
+  it("só o dono e o mestre mexem, e só o mestre dispensa o teste", () => {
+    sturdy();
+    cast("Teia");
+    const a = hurt(lia, -5);
+    for (const cmd of [{ t: "concentrar", tokenId: lia, spell: null }, { t: "concentrar.rolar", tokenId: lia, of: a }] as const) expect(refuse(TEO, cmd)).toMatch(/não é sua/);
+    act(LIA, { t: "concentrar", tokenId: lia, spell: "Teia" });
+    expect(focus(LIA)!.due).toHaveLength(1);
+    expect(refuse(LIA, { t: "concentrar.rolar", tokenId: lia, of: a, skip: true })).toMatch(/Só o mestre/);
+    expect(act(GM, { t: "concentrar.rolar", tokenId: lia, of: a, skip: true })).toEqual([]);
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    expect(act(LIA, { t: "concentrar", tokenId: lia, spell: null })[0]).toMatchObject({ text: "parou de se concentrar em Teia.", audience: "todos" });
+    expect(act(LIA, { t: "concentrar", tokenId: lia, spell: null })).toEqual([]);
+  });
+  it("tirar a condição leva a magia; pôr a peça de novo, não", () => {
+    cast("Teia");
+    act(GM, { t: "peca.por", mapId: "m", x: 9, y: 4, what: { kind: "personagem", charId: sheetOf(LIA).id } });
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    act(GM, { t: "peca.editar", tokenId: lia, conditions: ["concentrando", "caido"] });
+    expect(focus(LIA)).toEqual({ spell: "Teia" });
+    act(GM, { t: "peca.editar", tokenId: lia, conditions: ["caido"] });
+    expect(state.tokens[lia]).not.toHaveProperty("focus");
+  });
+});
+
 describe("luz e escuridão", () => {
   const shade = (who: string, x: number, y: number) => viewFor(state, who)!.shade![cellOf({ w: W }, x, y)];
   const tiles = (m: number) => m / METERS_PER_TILE;
@@ -452,4 +607,35 @@ it("visível para o grupo é visível para alguém dele", () => {
   const ids = [3, 9, 14, 20, 28].map((x) => put(x, 2, { kind: "monstro", monster: "goblin" }));
   state = { ...state, maps: { m: { ...state.maps["m"]!, revealed: setCells(state.maps["m"]!.revealed, [2 * W + 9], "0") } } };
   for (const id of ids) expect(tokenVisible(state, state.tokens[id]!)).toBe(sees(LIA, id) || sees(TEO, id));
+});
+
+describe("subir de nível na mesa", () => {
+  beforeEach(() => {
+    for (const who of [LIA, TEO]) act(who, { t: "ficha.salvar", sheetId: sheetOf(who).id, data: { ...sheetOf(who).data, level: 3 } });
+  });
+  it("sobe um por vez, na média, e a vida acompanha; dois cliques não sobem dois", () => {
+    const before = sheetOf(LIA);
+    act(GM, { t: "ficha.pv", sheetId: before.id, delta: -3 });
+    const hurt = sheetOf(LIA).data.hp;
+    const log = act(LIA, { t: "ficha.subir", sheetId: before.id, to: 4, hp: "media", raise: ["int", "int"] });
+    const now = sheetOf(LIA);
+    const gain = derive(now.data).maxHp - derive(before.data).maxHp;
+    expect(now.data).toMatchObject({ level: 4, hp: hurt + gain, base: { int: before.data.base.int + 2 } });
+    expect(log.map((l) => l.text)).toEqual([`subiu para o nível 4: ${gain} PV a mais.`]);
+    expect(refuse(LIA, { t: "ficha.subir", sheetId: before.id, to: 4, hp: "media" })).toMatch(/já está no nível 4/);
+    expect(refuse(LIA, { t: "ficha.subir", sheetId: before.id, to: 5, hp: "media", raise: ["int"] })).toMatch(/não traz aumento/);
+  });
+  it("o dado sai da mesa e fica no diário; quem está no chão continua no chão", () => {
+    const { id } = sheetOf(TEO);
+    act(GM, { t: "ficha.pv", sheetId: id, delta: -500 });
+    dice = [10];
+    const max = derive(sheetOf(TEO).data).maxHp;
+    const log = act(TEO, { t: "ficha.subir", sheetId: id, to: 4, hp: "dado", feat: "Agarrador" });
+    expect(log[0]).toMatchObject({ kind: "rolagem", text: "PV do nível 4", roll: { total: 10 } });
+    expect(sheetOf(TEO).data).toMatchObject({ level: 4, hp: 0, feats: ["Agarrador"] });
+    expect(derive(sheetOf(TEO).data).maxHp).toBe(max + 10 + derive(sheetOf(TEO).data).mods.con);
+  });
+  it("só quem é dono sobe a própria ficha", () => {
+    for (const who of [GM, TEO]) expect(refuse(who, { t: "ficha.subir", sheetId: sheetOf(LIA).id, to: 4, hp: "media" })).toMatch(/não é sua/);
+  });
 });

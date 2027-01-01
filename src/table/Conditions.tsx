@@ -4,6 +4,7 @@ import { CONDITION_RULES } from "../../shared/rules";
 import { CONDITIONS, CONDITION_IDS, type ConditionId } from "../../shared/srd";
 import type { TokenView } from "../../shared/view";
 import { useTable, type TableCtx } from "./ctx";
+import { EndFocus, FocusSpell, focusName } from "./Focus";
 
 /** Põe em todas; se todas já têm, tira de todas. */
 export async function toggleCondition(run: TableCtx["run"], tokens: readonly TokenView[], c: ConditionId): Promise<void> {
@@ -16,6 +17,7 @@ export function Conditions({ tokens }: { tokens: TokenView[] }) {
   const { run } = useTable();
   const able = tokens.filter((t) => t.kind !== "objeto");
   const all = (c: ConditionId) => able.every((t) => t.conditions.includes(c));
+  const one = able.length === 1 ? able[0]! : undefined;
   if (!able.length) return null;
   return (
     <fieldset>
@@ -27,19 +29,20 @@ export function Conditions({ tokens }: { tokens: TokenView[] }) {
           </button>
         ))}
       </div>
-      <Effects list={CONDITION_IDS.filter(all)} />
+      <Effects list={CONDITION_IDS.filter(all)} of={one} />
+      {one?.conditions.includes("concentrando") && <FocusSpell key={one.id} token={one} />}
     </fieldset>
   );
 }
 
-/** O que vale agora, por extenso. */
-export function Effects({ list, bold }: { list: readonly ConditionId[]; /** Longe dos botões, o nome precisa saltar. */ bold?: boolean }) {
+/** O que vale agora, por extenso. `of`: de quem são, para dizer também em que magia se concentra. */
+export function Effects({ list, bold, of }: { list: readonly ConditionId[]; /** Longe dos botões, o nome precisa saltar. */ bold?: boolean; of?: TokenView | undefined }) {
   if (!list.length) return null;
   return (
     <ul className="mt-2 space-y-1 text-sm leading-snug" aria-label="O que cada condição faz">
       {list.map((c) => (
         <li key={c}>
-          <strong className={bold ? "marked px-1 text-pen" : "text-pen"}>{CONDITIONS[c]}.</strong> {CONDITION_RULES[c].text}
+          <strong className={bold ? "marked px-1 text-pen" : "text-pen"}>{c === "concentrando" && of ? focusName(of) : CONDITIONS[c]}.</strong> {CONDITION_RULES[c].text} {c === "concentrando" && of && <EndFocus token={of} />}
         </li>
       ))}
     </ul>
@@ -60,7 +63,7 @@ export function ActiveConditions({ token }: { token: TokenView }) {
     );
   return (
     <div className="mt-3">
-      <Effects bold list={token.conditions} />
+      <Effects bold list={token.conditions} of={token} />
       <button type="button" className="link mt-1 text-sm" aria-expanded={false} onClick={() => setMore(true)}>
         {token.conditions.length ? "Mudar condições" : "Pôr uma condição"}
       </button>
@@ -69,10 +72,11 @@ export function ActiveConditions({ token }: { token: TokenView }) {
 }
 
 /** Na vez, o nome basta: quem não lembra toca e lê. */
-export function ConditionTags({ list, open, setOpen }: { list: readonly ConditionId[]; open: ConditionId | null; setOpen: (c: ConditionId | null) => void }) {
-  return list.map((c) => (
-    <button key={c} type="button" aria-expanded={open === c} title={CONDITION_RULES[c].text} onClick={() => setOpen(open === c ? null : c)} className="min-h-7 shrink-0 rounded-[3px] border-[1.4px] border-red bg-paper px-1.5 text-sm font-semibold whitespace-nowrap text-red">
-      {CONDITIONS[c]}
+export function ConditionTags({ of, open, setOpen }: { of: TokenView; open: ConditionId | null; setOpen: (c: ConditionId | null) => void }) {
+  return of.conditions.map((c) => (
+    // Segurar uma magia não é um mal que alguém sofre: fica a caneta, e não a vermelho.
+    <button key={c} type="button" aria-expanded={open === c} title={CONDITION_RULES[c].text} onClick={() => setOpen(open === c ? null : c)} className={`min-h-7 shrink-0 rounded-[3px] border-[1.4px] bg-paper px-1.5 text-sm font-semibold whitespace-nowrap ${c === "concentrando" ? "border-pen text-pen" : "border-red text-red"}`}>
+      {c === "concentrando" ? focusName(of) : CONDITIONS[c]}
     </button>
   ));
 }

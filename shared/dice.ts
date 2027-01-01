@@ -87,5 +87,20 @@ export function rollFormula(formula: string, rng: Rng, advantage: Advantage = "n
 }
 
 export const signed = (n: number): string => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
+/** Dado escrito à mão numa arma ou poção. Vinte no máximo: o da arma e o extra, somados, ainda cabem numa rolagem. */
+export const isDice = (f: string): boolean => f.length <= 12 && (parseFormula(f)?.reduce((n, t) => n + ("count" in t ? t.count : 0), 0) ?? 99) <= 20;
+/** Soma dados e números soltos numa fórmula só: (["1d8", "1d6+1"], 3) → "1d8+1d6+4". `null` se alguma parte não for fórmula. */
+export function addUp(parts: readonly string[], mod = 0): string | null {
+  let dice = "";
+  for (const p of parts) {
+    const terms = parseFormula(p);
+    if (!terms) return null;
+    for (const t of terms) {
+      if ("flat" in t) mod += t.sign * t.flat;
+      else dice += `${t.sign < 0 ? "-" : dice ? "+" : ""}${t.count}d${t.sides}`;
+    }
+  }
+  return dice ? withMod(dice, mod) : String(mod);
+}
 /** Junta fórmula e modificador: ("1d20", -1) → "1d20-1". */
 export const withMod = (die: string, mod: number): string => (mod === 0 ? die : `${die}${mod > 0 ? "+" : "-"}${Math.abs(mod)}`);

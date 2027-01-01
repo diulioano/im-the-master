@@ -1,6 +1,7 @@
 /** O caderno à direita: espiral, divisórias coloridas, capa azul de jogador ou vermelha de mestre. */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Dices, Eye, EyeOff, Swords, Trash2, X } from "lucide-react";
+import { Dices, Eye, EyeOff, NotebookPen, Swords, Trash2, X } from "lucide-react";
+import { acOf } from "../../shared/foes";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
@@ -11,10 +12,14 @@ import { artOf } from "../board/board";
 import { Attacks } from "./Attacks";
 import { ActiveConditions, Conditions, Effects } from "./Conditions";
 import { deathText } from "./Death";
-import { monsterRows } from "./hand";
+import { Heat } from "./Heat";
+import { rowsOf } from "./hand";
+import { Tune } from "./Tune";
 import { useDraft, useTable } from "./ctx";
 import { Diary } from "./Log";
+import { ItemPicker } from "./Pack";
 import { Plan } from "./Plan";
+import { RoomScript } from "./Script";
 import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
 import { ClockShelf } from "./Clocks";
 import { useStart } from "./Turn";
@@ -96,7 +101,7 @@ function Mine({ onMake, onEdit }: { onMake: (bring?: boolean) => void; onEdit: (
     <>
       {token.conditions.length > 0 && (
         <div className="mt-3">
-          <Effects bold list={token.conditions} />
+          <Effects bold list={token.conditions} of={token} />
         </div>
       )}
       <Torch t={token} />
@@ -219,6 +224,7 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
   const { view, online, run } = useTable();
   /** A ficha que o primeiro clique marcou: apagar não tem volta. */
   const [armed, setArmed] = useState<string | null>(null);
+  const [giving, setGiving] = useState(false);
   const shown = view.sheets.find((s): s is FullSheet => s.full && s.id === open);
   if (shown)
     return (
@@ -241,6 +247,11 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
                     Pôr no mapa
                   </Btn>
                 )}
+                {!orphan && (
+                  <Btn small aria-pressed={s.inspired === true} title={s.inspired ? "Tem Inspiração guardada. Clique para recolher." : "Dar Inspiração: vantagem num d20, quando a pessoa quiser"} onClick={() => void run({ t: "inspirar", sheetId: s.id, on: !s.inspired })}>
+                    <InkIcon name="estrela" size={18} /> Inspiração
+                  </Btn>
+                )}
                 {orphan &&
                   (armed === s.id ? (
                     <Btn small look="red" onClick={() => void run({ t: "ficha.apagar", sheetId: s.id })}>
@@ -257,11 +268,17 @@ function Sheets({ open, setOpen, onMake, onEdit, place }: Shelf & Pick<Props, "o
         })}
       </ul>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {view.sheets.length > 0 && (
+          <Btn look="main" onClick={() => setGiving(true)}>
+            <InkIcon name="bolsa" size={20} /> Entregar tesouro
+          </Btn>
+        )}
         <Btn onClick={() => onMake()}>Recortar personagem</Btn>
         <button type="button" className="link" onClick={() => onMake(true)}>
           Trazer uma ficha
         </button>
       </div>
+      {giving && <ItemPicker to={[]} onClose={() => setGiving(false)} />}
       <label className="mt-5 flex cursor-pointer items-start gap-3">
         <input type="checkbox" className="mt-0.5 size-5 accent-pen" checked={view.table.openSheets} onChange={(e) => void run({ t: "mesa.editar", openSheets: e.target.checked })} />
         <span>
@@ -333,6 +350,8 @@ function Overview() {
   const { present, ready, start } = useStart();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  /** A sala com o roteiro aberto. */
+  const [script, setScript] = useState<string | null>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -360,27 +379,36 @@ function Overview() {
             const open = roomRevealed(map, r);
             const here = within(r.cells);
             return (
-              <li key={r.id} className="flex min-h-12 items-center gap-1.5 border-b border-grid py-1">
-                <span className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.6px] border-pen font-hand text-sm font-bold text-pen ${open ? "bg-marker" : "bg-paper"}`}>{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-[0.95rem] font-semibold" title={r.name}>
-                  {r.name}
-                </span>
-                {here.length > 0 && (
-                  <button type="button" className="roll flex shrink-0 items-end px-0.5 pointer-coarse:min-h-9" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
-                    {here.slice(0, 3).map((t) => (
-                      <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
-                        {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
-                      </span>
-                    ))}
-                    {here.length > 3 && <span className="pl-0.5 text-xs font-semibold text-graphite">+{here.length - 3}</span>}
+              <li key={r.id} className="border-b border-grid">
+                <div className="flex min-h-12 items-center gap-1.5 py-1">
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.6px] border-pen font-hand text-sm font-bold text-pen ${open ? "bg-marker" : "bg-paper"}`}>{i + 1}</span>
+                  <button type="button" aria-expanded={script === r.id} className="group flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.95rem] font-semibold" title={r.aloud || r.notes ? "Abrir o roteiro da sala" : "Escrever o que tem nesta sala"} onClick={() => setScript(script === r.id ? null : r.id)}>
+                    <span className="truncate group-hover:underline">{r.name}</span>
+                    <NotebookPen size={15} strokeWidth={2.4} aria-hidden className={`shrink-0 ${r.aloud || r.notes ? "text-pen" : "text-grid group-hover:text-pen-soft"}`} />
                   </button>
+                  {here.length > 0 && (
+                    <button type="button" className="roll flex shrink-0 items-end px-0.5 pointer-coarse:min-h-9" onClick={() => select(here.map((t) => t.id))} title={`${here.map((t) => t.name).join(", ")}. Clique para selecionar.`} aria-label={`Selecionar quem está em ${r.name}: ${here.map((t) => t.name).join(", ")}`}>
+                      {here.slice(0, 3).map((t) => (
+                        <span key={t.id} className={`-ml-1 ${t.hidden ? "opacity-55" : ""}`}>
+                          {t.doll ? <Cutout of={t.doll} h={32} maxW={27} down={t.down} /> : <Cutout look={t.look} h={30} maxW={27} down={t.down} />}
+                        </span>
+                      ))}
+                      {here.length > 3 && <span className="pl-0.5 text-xs font-semibold text-graphite">+{here.length - 3}</span>}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
+                    {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
+                  </button>
+                  <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red pointer-coarse:h-9" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
+                    <Trash2 size={15} strokeWidth={2.4} />
+                  </button>
+                </div>
+                {script === r.id && (
+                  <>
+                    <Heat className="pt-1 pb-1.5 pl-[30px]" tokens={here} />
+                    <RoomScript mapId={map.id} room={r} />
+                  </>
                 )}
-                <button type="button" className="btn btn-sm btn-icon shrink-0" aria-pressed={open} aria-label={`${open ? "Cobrir" : "Revelar"} ${r.name}`} title={open ? "À vista. Clique para cobrir." : "Coberta. Clique para revelar."} onClick={() => toggleRoom(r.id)}>
-                  {open ? <Eye size={17} strokeWidth={2.5} /> : <EyeOff size={17} strokeWidth={2.5} />}
-                </button>
-                <button type="button" className="-ml-1 grid size-7 shrink-0 place-items-center text-pen-soft hover:text-red pointer-coarse:h-9" aria-label={`Apagar a marcação da sala ${r.name}`} title="Apagar a marcação (o desenho fica)" onClick={() => void run({ t: "sala.apagar", mapId: map.id, roomId: r.id })}>
-                  <Trash2 size={15} strokeWidth={2.4} />
-                </button>
               </li>
             );
           })}
@@ -396,6 +424,7 @@ function Overview() {
           <p>
             Rodada {view.turn.round}. A ordem está no varal, no alto; <kbd className="font-hand font-semibold text-pen">N</kbd> passa a vez.
           </p>
+          <Heat className="mt-2" tokens={view.tokens.filter((t) => view.turn!.order.some((e) => e.tokenId === t.id))} />
           <Join tokens={present} className="mt-2" />
         </>
       ) : (
@@ -410,6 +439,7 @@ function Overview() {
               {present.length > 9 && <span className="font-hand font-semibold text-pen">+{present.length - 9}</span>}
             </div>
           )}
+          <Heat className="mb-2.5" tokens={present} />
           <Btn look="main" className="w-full" disabled={!ready} onClick={start}>
             Rolar iniciativa
           </Btn>
@@ -440,10 +470,11 @@ function Overview() {
 }
 
 function Piece({ t }: { t: TokenView }) {
-  const { run, setDoor } = useTable();
+  const { view, run, setDoor, read } = useTable();
   const name = useDraft(t.name, (v) => (v.trim() ? run({ t: "peca.editar", tokenId: t.id, name: v }) : Promise.resolve(true)));
   const m = t.monster ? monsterOf(t.monster) : null;
   const disguised = m && t.look !== t.monster;
+  const rows = rowsOf(view, t);
   return (
     <div className="px-4 pt-4 pb-8">
       <div className="flex items-end gap-3.5">
@@ -452,10 +483,16 @@ function Piece({ t }: { t: TokenView }) {
         </span>
         <div className="min-w-0 flex-1">
           <input className="w-full border-b-[1.6px] border-dashed border-pen-soft bg-transparent font-title text-[2rem] leading-tight text-pen" aria-label="Nome da peça" maxLength={40} {...name} />
-          {m && (
+          {m ? (
             <p className="mt-1">
-              {disguised && `${m.name} disfarçado. `}CA <strong>{m.ac}</strong> · anda {m.speed} · ND {m.cr}
+              {disguised && `${m.name} disfarçado. `}CA <strong>{acOf(t)}</strong> · anda {m.speed} · ND {m.cr}
             </p>
+          ) : (
+            acOf(t) !== undefined && (
+              <p className="mt-1">
+                CA <strong>{acOf(t)}</strong>
+              </p>
+            )
           )}
         </div>
       </div>
@@ -476,13 +513,19 @@ function Piece({ t }: { t: TokenView }) {
         </div>
       )}
       {t.hp !== undefined && t.maxHp && <HpBlock hp={t.hp} maxHp={t.maxHp} onDelta={(delta) => void run({ t: "pv", tokenIds: [t.id], delta })} />}
-      {m && (
+      {(m || rows.length > 0) && (
         <>
           <h3 className="mt-6 mb-1 text-[1.45rem] text-pen">Ataques</h3>
-          <Attacks tokenId={t.id} rows={monsterRows(t.monster!, t.id)} />
-          {m.note && <p className="mt-2">{m.note}</p>}
+          {rows.length > 0 ? <Attacks tokenId={t.id} rows={rows} /> : <p className="text-graphite">Não ataca.</p>}
+          {m?.note && <p className="mt-2">{m.note}</p>}
+          {m && (
+            <button type="button" className="link mt-2" onClick={() => read({ of: "monstro", id: t.monster! })}>
+              Ler a ficha completa
+            </button>
+          )}
         </>
       )}
+      {(m || t.kind === "npc") && <Tune key={t.id} t={t} />}
       {t.kind !== "objeto" && (
         <div className="mt-6">
           <Conditions tokens={[t]} />
@@ -527,6 +570,7 @@ function Many({ tokens }: { tokens: TokenView[] }) {
           </li>
         ))}
       </ul>
+      <Heat className="mt-4" tokens={tokens} />
       {alive.length > 0 && (
         <div className="mt-5">
           <p className="label mb-1.5">Dano ou cura em todas</p>

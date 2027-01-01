@@ -8,6 +8,7 @@ import { Btn, Cutout, Dialog, Paper } from "../ui/kit";
 import { play } from "../ui/sound";
 import { CloseX } from "./Notices";
 import type { FullSheet } from "./Sheet";
+import { Spend } from "./Inspiration";
 import { useTable } from "./ctx";
 
 /* ---------- o mestre pede ---------- */
@@ -132,7 +133,8 @@ export function TrialCall() {
 }
 
 function Call({ trial, seat }: { trial: TrialView; seat: TrialView["seats"][number] }) {
-  const { view, run, say, advantage, setAdvantage } = useTable();
+  const { view, run, say, luckOf, setAdvantage } = useTable();
+  const luck = luckOf(seat.id);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const sheet = view.sheets.find((s): s is FullSheet => s.full && s.id === seat.id);
@@ -140,7 +142,7 @@ function Call({ trial, seat }: { trial: TrialView; seat: TrialView["seats"][numb
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    const ok = await run({ t: "teste.rolar", sheetId: seat.id, ...(advantage !== "normal" ? { advantage } : {}) });
+    const ok = await run({ t: "teste.rolar", sheetId: seat.id, ...luck });
     if (ok) setAdvantage("normal");
     if (ok && trial.secret) say("Rolado. Só o mestre viu o número.");
     lock.current = false;
@@ -154,8 +156,9 @@ function Call({ trial, seat }: { trial: TrialView; seat: TrialView["seats"][numb
       </span>
       <Btn look="main" disabled={busy} onClick={() => void roll()}>
         Rolar d20{sheet ? ` ${signed(sheetMod(sheet, trial.what))}` : ""}
-        {advantage !== "normal" && `, com ${advantage}`}
+        {luck.advantage && `, com ${luck.advantage}`}
       </Btn>
+      <Spend sheetId={seat.id} />
     </Paper>
   );
 }

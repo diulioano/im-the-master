@@ -5,7 +5,7 @@ import { isLit } from "./light";
 import { FOG, TERRAINS, cellOf, isHazard, isWall } from "./map";
 import { CommandSchema, apply, emptyRoom, type RoomState } from "./room";
 import { SAMPLE_IDS, sampleInfo, withEverySample, withSampleMap, type SampleId } from "./sample";
-import { PROP_IDS, isPalaceProp } from "./srd";
+import { PROP_IDS, isPalaceProp, monsterOf } from "./srd";
 import { viewFor } from "./view";
 import { pathsFrom, type Walker } from "./walk";
 
@@ -39,6 +39,14 @@ describe.each(SAMPLE_IDS)("mapa pronto: %s", (id) => {
           expect(isHazard(map.terrain[c]!), t.name).toBe(false);
         }
   });
+  it("toda sala tem roteiro, e o que se lê em voz alta não entrega quem está escondido", () => {
+    for (const r of map.rooms) {
+      expect(r.aloud && r.notes, r.name).toBeTruthy();
+      expect(CommandSchema.safeParse({ t: "sala.anotar", mapId: map.id, roomId: r.id, aloud: r.aloud, notes: r.notes }).success, r.name).toBe(true);
+      const inside = tokens.filter((t) => t.kind === "monstro" && r.cells.includes(cellOf(map, t.x, t.y)));
+      for (const t of inside) expect(r.aloud!.toLowerCase().split(/[^a-zà-ú-]+/), r.name).not.toContain(monsterOf(t.monster!).name.toLowerCase());
+    }
+  });
   it("toda sala tem quadrado, e só a primeira começa à vista", () => {
     for (const r of map.rooms) expect(r.cells.length, r.name).toBeGreaterThan(0);
     const open = [...map.revealed].flatMap((v, c) => (v === "1" ? [c] : []));
@@ -56,6 +64,7 @@ describe.each(SAMPLE_IDS)("mapa pronto: %s", (id) => {
     const first = new Set(map.rooms[0]!.cells);
     for (const t of view.tokens) expect(first.has(cellOf(map, t.x, t.y)) && t.name, t.name).toBeTruthy();
     expect(JSON.stringify(view)).not.toContain(map.name);
+    for (const r of map.rooms) for (const secret of [r.aloud!, r.notes!]) expect(JSON.stringify(view), r.name).not.toContain(secret.slice(0, 30));
     for (const t of tokens.filter((q) => q.hidden)) expect(view.tokens.some((q) => q.id === t.id), t.name).toBe(false);
   });
 });

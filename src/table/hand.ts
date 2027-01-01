@@ -1,10 +1,24 @@
 /** O que a pessoa tem na mão agora: a peça da vez, quanto ela anda, com o que ataca e quem vem depois. */
 import { derive, type Derived } from "../../shared/character";
-import { monsterAttackEffect, type AbilityAction } from "../../shared/effects";
-import { PROPS, monsterOf, reachOf, type MonsterId } from "../../shared/srd";
-import type { TokenView, View } from "../../shared/view";
+import { guessEffectKind, monsterAttackEffect, type AbilityAction } from "../../shared/effects";
+import { PROPS, monsterOf, reachOf, type MonsterAttack, type MonsterId } from "../../shared/srd";
+import { attacksOf } from "../../shared/foes";
+import { bodiesIn, closedDoors } from "../../shared/aim";
+import { isProp } from "../../shared/room";
+import type { LogView, TokenView, View, ZoneView } from "../../shared/view";
 import { onFoot } from "../../shared/walk";
+import { zoneCells } from "../../shared/zones";
 import type { AttackAsk, AttackRow } from "./ctx";
+
+/** Quem está dentro da área agora, com o mapa e as peças que esta tela conhece. A aura não pega quem a carrega. */
+export function insideOf({ map, tokens }: View, z: ZoneView): TokenView[] {
+  if (!map) return [];
+  const cells = new Set(zoneCells({ ...map, doors: closedDoors(map, tokens) }, z, z.on ? tokens.find((t) => t.id === z.on) : undefined));
+  return bodiesIn(map, cells, tokens).filter((t) => !isProp(t.look) && t.id !== z.on);
+}
+
+/** As linhas do diário que puseram algo na mochila deste personagem. */
+export const giftsTo = (lines: readonly LogView[], name: string): LogView[] => lines.filter((l) => l.kind === "tesouro" && (l.text.startsWith("ganhou ") ? l.who === name : l.text.endsWith(` a ${name}.`)));
 
 /** Quem não está no bestiário anda como gente. */
 const USUAL = 9;
@@ -23,9 +37,11 @@ export function speedOf(view: View, t: TokenView): number | undefined {
 }
 
 export const sheetRows = (d: Derived, tokenId?: string): AttackRow[] =>
-  d.attacks.map(({ name, hit, damage, strike, reach, range, type, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), detail: note ? `${type}, ${note}` : type }));
-export const monsterRows = (id: MonsterId, tokenId: string): AttackRow[] =>
-  monsterOf(id).attacks.map(({ dmg, type, ...k }) => {
+  d.attacks.map(({ name, hit, damage, strike, reach, range, type, magic, note }) => ({ ...(tokenId ? { tokenId } : {}), name, hit, damage, strike, reach, ...(range ? { range } : {}), ...(magic ? { kind: guessEffectKind(magic) } : {}), detail: note ? `${type}, ${note}` : type }));
+export const monsterRows = (id: MonsterId, tokenId: string): AttackRow[] => foeRows(monsterOf(id).attacks, tokenId);
+/** `attacks`: os do livro, ou os que o mestre mudou nesta peça. */
+export const foeRows = (attacks: readonly MonsterAttack[], tokenId: string): AttackRow[] =>
+  attacks.map(({ dmg, type, ...k }) => {
     const fx = monsterAttackEffect({ ...k, dmg, type });
     return { ...k, tokenId, damage: dmg, detail: type, ...(k.area ? {} : { reach: reachOf({ ...k, dmg, type }) }), ...(fx ? { kind: fx.kind, form: fx.form } : {}) };
   });
@@ -55,7 +71,7 @@ export function rowsOf(view: View, t: TokenView): AttackRow[] {
     const d = derive(s.data);
     return [...sheetRows(d, t.id), ...(d.spell ? [{ tokenId: t.id, name: "Magia", strike: "magia" as const, kind: "energia" as const, form: "projetil" as const, hit: d.spell.attack, damage: "", detail: `CD ${d.spell.dc}` }] : [])];
   }
-  return t.monster ? monsterRows(t.monster, t.id) : [];
+  return foeRows(attacksOf(t), t.id);
 }
 
 /**

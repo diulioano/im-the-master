@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
- * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, resumo, cair e voltar.
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, tela da mesa, bando, mapa em arquivo, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -25,8 +25,8 @@ async function person(name) {
   return { name, api, jar };
 }
 
-function connect(who, tableId, origin = BASE) {
-  const ws = new WebSocket(`${BASE.replace("http", "ws")}/api/tables/${tableId}/ws`, { headers: { Origin: origin, Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
+function connect(who, tableId, origin = BASE, query = "") {
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/api/tables/${tableId}/ws${query}`, { headers: { Origin: origin, Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
   const seat = { view: null, log: [], frames: [], out: null, ws };
   const waiting = new Map();
   let opened;
@@ -231,6 +231,8 @@ assert.equal((await p.send({ t: "luz", mapId: map.id, cells: [0], dark: true }))
 console.log("ok  luz e escuridão");
 
 await g.send({ t: "relogio.criar", name: "O gelo está cedendo", size: 4 });
+// O quadro deste relógio pode chegar à jogadora depois da resposta ao mestre.
+await settle();
 const hush = p.frames.length;
 await g.send({ t: "relogio.criar", name: "Reforço dos goblins", size: 6, hidden: true });
 await settle();
@@ -327,6 +329,71 @@ await settle();
 assert.deepEqual([own().spent, own().data.hp], [{ vida: 1 }, full - 1], "desfazer o descanso devolve o gasto");
 await g.send({ t: "descanso", rest: "longo", sheetIds: [own().id] });
 console.log("ok  gastos e descanso");
+
+assert.equal((await p.send({ t: "item.entregar", sheetIds: [own().id], items: [], gold: 999 })).t, "erro", "só o mestre entrega tesouro");
+await g.send({ t: "item.entregar", sheetIds: [own().id], items: [{ name: "Poção de cura", qty: 2, once: true, heal: "2d4+2" }], gold: 30 });
+await settle();
+const potion = own().data.items.find((i) => i.name === "Poção de cura");
+assert.ok(potion?.qty === 2 && p.log.some((e) => e.kind === "tesouro"), "quem recebe vê na mochila e no diário");
+await p.send({ t: "ficha.salvar", sheetId: own().id, data: { ...own().data, items: [] } });
+await p.send({ t: "ficha.pv", sheetId: own().id, delta: -3 });
+await settle();
+assert.equal(own().data.items[0].qty, 2, "salvar a ficha não apaga a mochila");
+await p.send({ t: "item.usar", sheetId: own().id, itemId: potion.id });
+await settle();
+assert.ok(own().data.items[0].qty === 1 && own().data.hp > full - 3, "beber cura e gasta uma");
+console.log("ok  tesouro e mochila");
+
+await g.send({ t: "folha.salvar", draft: { title: "Carta do barão", text: "Queime depois de ler.", look: "carta" } });
+await settle();
+const leaf = g.view.papers.find((l) => l.title === "Carta do barão");
+assert.ok(leaf && !p.view.papers.length, "folha guardada, só o mestre sabe");
+assert.equal((await p.send({ t: "folha.mostrar", paperId: leaf.id, on: true })).t, "erro", "quem mostra é o mestre");
+await g.send({ t: "folha.mostrar", paperId: leaf.id, on: true });
+await settle();
+assert.ok(p.view.papers[0]?.text === "Queime depois de ler." && p.log.at(-1).paper === leaf.id, "mostrada, chega a quem joga");
+await g.send({ t: "folha.mostrar", paperId: leaf.id, on: false });
+await settle();
+assert.equal(p.view.papers.length, 0, "recolhida, sai da mão");
+console.log("ok  folha avulsa");
+
+// A TV, aberta com a conta do mestre e com a de quem joga: as duas mostram a mesma coisa.
+const tv = connect(gm, table, BASE, "?tela");
+const tablet = connect(lia, table, BASE, "?tela");
+await Promise.all([tv.ready, tablet.ready]);
+await settle();
+assert.ok(!/Refeitório|Mina do Uivo|"monster"|"maxHp"/.test(JSON.stringify(tv.frames)), "nem na primeira mensagem a visão do mestre chega à TV");
+assert.ok(!JSON.stringify(tablet.frames).includes(letter), "bilhete de quem abriu a tela não aparece nela");
+assert.deepEqual({ ...tv.view, you: 0 }, { ...tablet.view, you: 0 });
+const present = g.frames.findLast((f) => f.t === "presentes");
+assert.ok(present?.stage && present.online.length === 2, "a TV não conta como gente");
+assert.equal((await tv.send({ t: "tela.por", cover: true })).t, "erro", "a tela só mostra");
+await g.send({ t: "tela.por", cover: true });
+await settle();
+assert.deepEqual([tv.view.stage, tablet.view.stage, p.view.stage], [{ cover: true }, { cover: true }, null]);
+await g.send({ t: "tela.por", cover: false });
+tv.ws.close();
+tablet.ws.close();
+await settle();
+assert.equal(g.frames.findLast((f) => f.t === "presentes").stage, false);
+console.log("ok  tela da mesa");
+
+// O maior mapa que existe, para caber numa mensagem só; e um bando posto num clique.
+const big = { name: "Campo aberto", w: 60, h: 60, terrain: "g".repeat(3600), height: "0".repeat(3600), dark: "01".repeat(1800), rooms: [{ name: "Tudo", cells: [...Array(3600).keys()], notes: "n".repeat(2000) }], zones: [], pieces: Array.from({ length: 290 }, (_, i) => ({ kind: "monstro", monster: "orc", look: "orc", x: i % 60, y: Math.floor(i / 60), name: `Orc ${i + 1}`, hidden: true, ac: 14, attacks: [{ name: "Machado grande", hit: 6, dmg: "1d12+4", type: "cortante", strike: "corte" }] })) };
+await g.send({ t: "mapa.trazer", map: big });
+await settle();
+const field = g.view.maps.find((m) => m.name === big.name);
+assert.ok(field && !field.active, "chega sem sair da mesa onde estão");
+assert.ok(!JSON.stringify(p.view).includes("Campo aberto"), "quem joga não sabe que há outro mapa");
+await g.send({ t: "peca.por", mapId: field.id, x: 30, y: 30, what: { kind: "monstro", monster: "goblin" }, count: 4 });
+g.ws.send(JSON.stringify({ t: "ver", mapId: field.id }));
+await settle();
+assert.equal(g.view.tokens.filter((t) => /^Goblin [1-4]$/.test(t.name)).length, 4);
+assert.equal(g.view.tokens.length, 294);
+await g.send({ t: "mapa.apagar", mapId: field.id });
+g.ws.send(JSON.stringify({ t: "ver" }));
+await settle();
+console.log("ok  bando e mapa em arquivo");
 
 await g.send({ t: "sessao.abrir" });
 await g.send({ t: "narrar", text: "A ponte range." });

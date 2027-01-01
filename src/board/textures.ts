@@ -1254,6 +1254,21 @@ export const danger = (): HTMLCanvasElement =>
     for (let i = -TEX; i < TEX; i += 26) ink(ctx, line(i, TEX + 4, i + TEX + 8, -4), { color: C.red, width: 7, seed: i + 200, alpha: 0.72, amp: 1.6 });
   });
 
+/** O chão dentro de uma área que fica: riscos espaçados de lápis de cor, e o terreno continua legível embaixo. */
+export const zoneTexture = (kind: EffectKind): HTMLCanvasElement =>
+  memo(`zone${kind}`, (ctx) => {
+    const { color, dark } = EFFECT_STYLE[kind];
+    // Riscos na diagonal do quadrado: a ponta de um encontra a do vizinho.
+    const fan = (tint: string, at: number, width: number, alpha: number, seed: number) => {
+      for (let i = -1; i < 4; i++) ink(ctx, line(i * 42 + at, TEX + 4, i * 42 + at + TEX + 4, -4), { color: tint, width, seed: seed + i, alpha, amp: 1.4 });
+    };
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, TEX, TEX);
+    ctx.globalAlpha = 1;
+    fan(color, 0, 7, 0.5, hash("zona", kind));
+    fan(dark, 21, 2.6, 0.3, hash("zona", kind, 2));
+  });
 /** A área acontecendo: rabisco cheio na cor e no traço da magia. Três desenhos para tremer. */
 export const blast = (color: string, v: number, kind?: EffectKind): HTMLCanvasElement =>
   memo(`blast${kind ?? ""}${color}${v % 3}`, (ctx) => {

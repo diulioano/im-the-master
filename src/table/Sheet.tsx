@@ -6,6 +6,7 @@ import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
 import { EFFECT_STYLE, featureAction, traitAction } from "../../shared/effects";
 import { fileName, toFile } from "../../shared/import";
+import { TOP_LEVEL } from "../../shared/levelup";
 import { formatMeters } from "../../shared/map";
 import { SKILL_RULES } from "../../shared/rules";
 import { ARMOR_KINDS, armorFormula, formatWeight } from "../../shared/sheet-guide";
@@ -13,8 +14,13 @@ import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } 
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
+import { saveFile } from "../ui/save";
+import { ArmsFold } from "./Arms";
 import { Attacks } from "./Attacks";
+import { Pack } from "./Pack";
 import { DeathPanel } from "./Death";
+import { InspirationSeal } from "./Inspiration";
+import { LevelUp } from "./LevelUp";
 import { Resources } from "./Rest";
 import { Spells } from "./Spells";
 import { actionToAsk, sheetRows } from "./hand";
@@ -177,6 +183,7 @@ export function HpBlock({ hp, maxHp, temp = 0, onDelta }: { hp: number; maxHp: n
 export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode; footer?: ReactNode }) {
   const { view, run, roll, attack, preview, gm, writeTo } = useTable();
   useEffect(() => () => preview(null), []);
+  const [rising, setRising] = useState(false);
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
@@ -193,6 +200,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
   return (
     <article className="px-4 pt-4 pb-8">
       <Ribbon c={c} maxHp={d.maxHp} />
+      {rising && <LevelUp sheet={sheet} onClose={() => setRising(false)} />}
       <header className="flex items-end gap-3.5">
         <span className="portrait shrink-0" style={{ "--hue": c.color } as CSSProperties}>
           <Cutout of={c} h={118} maxW={98} down={c.hp === 0} label={`Recorte de ${c.name}`} />
@@ -223,8 +231,13 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
                 Editar ficha
               </button>
             )}
+            {mine && c.level < TOP_LEVEL && (
+              <button type="button" className="link" onClick={() => setRising(true)}>
+                Subir de nível
+              </button>
+            )}
             {canRoll && (
-              <button type="button" className="link" title="Guardar a ficha num arquivo, para levar a outra mesa" onClick={() => download(c)}>
+              <button type="button" className="link" title="Guardar a ficha num arquivo, para levar a outra mesa" onClick={() => saveFile(fileName(c), toFile(c))}>
                 Baixar
               </button>
             )}
@@ -234,6 +247,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
 
       <HpBlock hp={c.hp} maxHp={d.maxHp} temp={c.tempHp} onDelta={canHurt ? (delta) => void run({ t: "ficha.pv", sheetId: sheet.id, delta }) : undefined} />
       <DeathPanel sheet={sheet} canRoll={canRoll} />
+      <InspirationSeal sheet={sheet} />
       {extra}
 
       <div className="mt-4 grid grid-cols-4 gap-0.5 border-y-[1.6px] border-pen py-1.5 text-center">
@@ -269,6 +283,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         tokenId={tokenId}
         rows={sheetRows(d, tokenId)}
       />
+      {mine && <ArmsFold c={c} onChange={save} />}
       <Spells sheet={sheet} canRoll={canRoll} mine={mine} tokenId={tokenId} />
       <Resources sheet={sheet} canUse={canRoll} tokenId={tokenId} onRoll={canRoll ? go : undefined} />
 
@@ -304,6 +319,11 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
           );
         })}
       </ul>
+      {c.feats?.length ? (
+        <p className="mt-1.5 leading-snug">
+          <strong>{c.feats.length === 1 ? "Talento" : "Talentos"}:</strong> {c.feats.join(", ")}. <span className="text-sm text-graphite">O site guarda o nome; anote abaixo o que dá.</span>
+        </p>
+      ) : null}
       {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 
       <Title part="Mochila">Mochila e anotações</Title>
@@ -335,6 +355,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
         <NumberDraft label="Peças de ouro" value={c.gold} max={999_999} readOnly={!mine} onSave={(gold) => save({ gold })} />
         <NumberDraft label="PV temporários" value={c.tempHp} max={999} readOnly={!mine} onSave={(tempHp) => save({ tempHp })} />
       </div>
+      <Pack sheet={sheet} mine={mine} />
       <Notes value={c.notes} readOnly={!mine} onSave={(notes) => save({ notes })} />
       {footer}
     </article>
@@ -362,13 +383,6 @@ function Stat({ icon, label, title, value, onClick }: { icon: string; label: str
       {body}
     </div>
   );
-}
-
-function download(c: Character) {
-  const url = URL.createObjectURL(new Blob([toFile(c)], { type: "application/json" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: fileName(c) });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Check({ on, twice, label, about, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; about: string; mod: number; onClick: () => void; disabled: boolean }) {
@@ -404,7 +418,7 @@ function Notes({ value, readOnly, onSave }: { value: string; readOnly: boolean; 
         className="block min-h-40 w-full resize-y border-[1.6px] border-pen bg-paper bg-[linear-gradient(transparent_calc(100%-1px),var(--color-grid)_1px)] bg-[size:100%_1.75rem] bg-local px-3 leading-7"
         maxLength={4000}
         readOnly={readOnly}
-        placeholder="Itens, segredos, dívidas…"
+        placeholder="Segredos, dívidas, promessas…"
         {...draft}
       />
     </label>

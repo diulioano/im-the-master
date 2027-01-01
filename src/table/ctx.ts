@@ -1,12 +1,15 @@
 /** O que todas as partes da mesa compartilham. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { Page } from "../../shared/book";
 import type { Advantage } from "../../shared/dice";
 import type { EffectForm, EffectKind } from "../../shared/effects";
 import type { Rest } from "../../shared/rest";
 import type { Command } from "../../shared/room";
 import type { Ability, Area, Strike } from "../../shared/srd";
 import type { LogView, StickerId, TokenView, View } from "../../shared/view";
+import type { Stay } from "../../shared/zones";
 import type { Tool } from "../board/board";
+import type { Part, Used } from "./Economy";
 import type { TableClient } from "../net/table";
 
 export type RollAsk = { formula: string; label: string; tokenId?: string | undefined; crit?: boolean };
@@ -35,9 +38,19 @@ export type AttackAsk = {
   instant?: boolean;
   /** Verbo no diário para efeitos sem rolagem. */
   verb?: "lançou" | "usou";
+  /** Magia de concentração: lançada, é ela que a peça passa a segurar. */
+  focus?: string;
+  /** A área continua no mapa depois de lançada. */
+  stays?: Stay & { name: string };
 };
 /** Como aparece na lista: com o tipo de dano e o que mais couber. */
 export type AttackRow = AttackAsk & { detail: string };
+export type Luck = { advantage?: Exclude<Advantage, "normal">; inspired?: true };
+/** Inspiração com desvantagem dá um d20 só: uma anula a outra, e ela se gasta do mesmo jeito. */
+export const luckWith = (manual: Advantage, inspired: boolean): Luck => {
+  const sum: Advantage = !inspired ? manual : manual === "desvantagem" ? "normal" : "vantagem";
+  return { ...(sum !== "normal" ? { advantage: sum } : {}), ...(inspired ? { inspired: true } : {}) };
+};
 export type TableCtx = {
   client: TableClient;
   view: View;
@@ -52,8 +65,17 @@ export type TableCtx = {
   /** Manda o comando; se a mesa recusar, avisa na tela. */
   run: (cmd: Command) => Promise<boolean>;
   say: (text: string) => void;
+  /** Como sai o próximo d20 desta pessoa, com a Inspiração já na conta. */
   advantage: Advantage;
   setAdvantage: (a: Advantage) => void;
+  /** O que mandar junto com um d20 desta ficha. Depois de rolar, `setAdvantage("normal")`. */
+  luckOf: (sheetId: string | undefined) => Luck;
+  /** A ficha cuja Inspiração sai no próximo d20. */
+  inspiring: string | null;
+  setInspiring: (sheetId: string | null) => void;
+  /** Ação, bônus e reação que cada peça já gastou, na conta desta tela. */
+  used: Used;
+  markUsed: (tokenId: string, part: Part) => void;
   roll: (r: RollAsk) => void;
   /** Rola ou dispara o efeito já no alvo guardado, na própria peça (se instantâneo) ou pedindo alvo no mapa. */
   attack: (a: AttackAsk, part: AttackPart) => void;
@@ -89,6 +111,12 @@ export type TableCtx = {
   runAll: (cmds: Command[]) => Promise<void>;
   /** Abre o folheto de como usar a mesa. */
   help: () => void;
+  /** Abre o livro nesta página. */
+  read: (page: Page) => void;
+  /** Abre uma folha avulsa; "nova" abre uma em branco. */
+  openPaper: (id: string) => void;
+  /** O mestre tem uma tela da mesa ligada agora. */
+  staged: boolean;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

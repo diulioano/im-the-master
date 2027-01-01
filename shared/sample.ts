@@ -1,7 +1,10 @@
 /** Mapas prontos para testar o editor. Lugares inventados aqui, sem nada de livro oficial. */
 import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
+import { PAPERS_MAX } from "./papers";
+import { LEAVES, SCRIPTS } from "./sample.text";
 import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
+import type { Bed, Weather } from "./weather";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 type Sample = {
@@ -24,6 +27,8 @@ type Sample = {
   rest?: string;
   /** Salas cobertas de céu, onde a luz do dia não entra, e os terrenos que escurecem nelas. */
   dark: { rooms: string[]; terrain: string };
+  weather: Weather;
+  sounds: Bed[];
 };
 
 const drawing = (text: string): string[] => text.trim().split("\n");
@@ -74,6 +79,8 @@ nnnnnnnnnnnnnnnnnnnnrrrrrrrr`),
     ["Lago fundo", [[19, 10, 27, 17]]],
   ],
   dark: { rooms: ["Boca da mina", "Refeitório", "Capela soterrada", "Lago fundo"], terrain: "prma" },
+  weather: "neve",
+  sounds: ["vento"],
 };
 
 /** Partido ao meio no recife: a popa ficou em cima da pedra, seca; a proa afundou mais para o lado. */
@@ -146,6 +153,8 @@ gggggggssssSSSUUAAAAaaaaaaDDDDDDDDDDDDDDDD`),
   ],
   rest: "Mar aberto",
   dark: { rooms: ["Cabine do capitão", "Porão alagado", "Alojamento", "Paiol"], terrain: "NBcAGX" },
+  weather: "chuva",
+  sounds: ["mar", "chuva"],
 };
 
 /** Palácio de mármore com jardins de rosas, espelhos d'água, salão do trono elevado, galeria, observatório e cofre real. */
@@ -274,6 +283,8 @@ VV####VVVV#####ddMMQQQZQQQMMdd#####VVVV####VV`),
   ],
   rest: "Muralhas e jardins",
   dark: { rooms: ["Salão do Trono", "Galeria dos Retratos", "Cofre da Coroa", "Aposentos Reais", "Observatório Arcano"], terrain: "QYZM=+@Xe" },
+  weather: "polen",
+  sounds: [],
 };
 
 const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE };
@@ -282,6 +293,11 @@ export const SAMPLE_IDS = Object.keys(SAMPLES) as [SampleId, ...SampleId[]];
 export const sampleInfo = (id: SampleId) => {
   const { name, about, rows, rooms, rest } = SAMPLES[id];
   return { name, about, w: rows[0]!.length, h: rows.length, rooms: rooms.length + (rest ? 1 : 0) };
+};
+
+const script = (room: string): Pick<Room, "aloud" | "notes"> => {
+  const [aloud, notes] = SCRIPTS[room] ?? [];
+  return aloud && notes ? { aloud, notes } : {};
 };
 
 /** Põe um mapa pronto na mesa, com salas, luz e peças. Só vira o mapa aberto se não havia nenhum. */
@@ -298,7 +314,7 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
   const height = [...terrain].map((c) => sample.heights[c] ?? "1");
   for (const [x0, y0, x1, y1, level, only] of sample.raised) for (const c of rect([x0, y0, x1, y1])) if (only ? only.includes(terrain[c]!) : !isWall(terrain[c]!)) height[c] = String(level);
 
-  const rooms = sample.rooms.map(([name, rects]): Room => ({ id: newId(), name, cells: [...new Set(rects.flatMap(rect))] }));
+  const rooms = sample.rooms.map(([name, rects]): Room => ({ id: newId(), name, cells: [...new Set(rects.flatMap(rect))], ...script(name) }));
   const cellsOf = (names: string[]) => new Set(rooms.filter((r) => names.includes(r.name)).flatMap((r) => r.cells));
   if (sample.rest) {
     const taken = new Set(rooms.flatMap((r) => r.cells));
@@ -307,12 +323,12 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
       const [x, y] = [c % w, Math.floor(c / w)];
       return isWall(terrain[c]!) && rect([Math.max(0, x - 1), Math.max(0, y - 1), Math.min(w - 1, x + 1), Math.min(h - 1, y + 1)]).some((n) => free.has(n));
     });
-    rooms.push({ id: newId(), name: sample.rest, cells: [...free, ...seen].sort((a, b) => a - b) });
+    rooms.push({ id: newId(), name: sample.rest, cells: [...free, ...seen].sort((a, b) => a - b), ...script(sample.rest) });
   }
   const open = new Set(rooms[0]!.cells);
   const inner = cellsOf(sample.dark.rooms);
   const dark = [...terrain].map((t, c) => (inner.has(c) && sample.dark.terrain.includes(t) ? "1" : "0")).join("");
-  const map: GameMap = { id: mapId, name: sample.name, w, h, terrain, height: height.join(""), revealed: [...terrain].map((_, c) => (open.has(c) ? "1" : "0")).join(""), dark, rooms };
+  const map: GameMap = { id: mapId, name: sample.name, w, h, terrain, height: height.join(""), revealed: [...terrain].map((_, c) => (open.has(c) ? "1" : "0")).join(""), dark, rooms, weather: sample.weather, ...(sample.sounds.length ? { sounds: [...sample.sounds] } : {}) };
 
   const tokens: Record<string, Token> = { ...state.tokens };
   const add = (t: Omit<Token, "id" | "mapId" | "conditions">) => {
@@ -321,14 +337,22 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
   };
   for (const [prop, x, y, lit] of sample.props) add({ x, y, size: 1, kind: "objeto", look: prop, name: PROPS[prop], hidden: false, ...(lit === false ? { lit } : {}) });
   const count = new Map<string, number>();
+  const many = (monster: MonsterId) => sample.foes.filter(([m, , , look]) => m === monster && !look).length > 1;
   for (const [monster, x, y, look] of sample.foes) {
     const m = monsterOf(monster);
     const n = (count.get(monster) ?? 0) + (look ? 0 : 1);
     count.set(monster, n);
-    add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : n > 1 ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
+    add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : many(monster) ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
   }
   for (const [npc, x, y] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
-  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens };
+  const papers = { ...state.papers };
+  for (const leaf of LEAVES[id]) {
+    // O mesmo mapa posto duas vezes não repete as folhas.
+    if (Object.keys(papers).length >= PAPERS_MAX || Object.values(papers).some((p) => p.title === leaf.title && p.text === leaf.text)) continue;
+    const paperId = newId();
+    papers[paperId] = { id: paperId, at: 0, ...leaf };
+  }
+  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens, papers };
 }
 
 /** Mesa nova que pediu exemplo: a mina aberta e o resto esperando na lista de mapas. */
