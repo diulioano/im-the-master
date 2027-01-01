@@ -291,6 +291,21 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Subir de nível
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Quando o dado de PV rola | Rolar, não gostar, fechar e rolar de novo | Ao confirmar, no servidor e no diário. Antes disso a tela só mostra de quanto a quanto vai |
+| Média ou dado | Cada mesa usa um jeito | A média vem marcada, e o texto manda perguntar ao mestre |
+| PV já acertados à mão | O passo a passo apagaria o que a pessoa rolou antes | Soma ao que a ficha tem. Se tudo foi na média, a ficha não guarda número nenhum e a conta segue sozinha |
+| Constituição que sobe | O bônus vale para todos os níveis, e é fácil esquecer | Os PV mostrados já contam os níveis de trás |
+| Dois cliques, ou duas abas | Subir dois níveis | O pedido diz a que nível quer chegar |
+| Onde somar os dois pontos | Quem é novo não sabe; quem sabe não quer o site escolhendo | Vem somado no atributo principal da classe, à vista, e muda com um toque |
+| Talento | O SRD só traz Agarrador | Guarda o nome na ficha, e ele conta no lugar dos dois pontos. O que ele dá, a pessoa anota |
+| Magias | Escolher antes de ter o nível confunde a conta de quantas cabem | Depois de subir, no mesmo grimório de sempre |
+| Quem está no chão | Subir de nível não é cura | Continua com 0 PV |
+| Mestre subir a ficha de alguém | As escolhas são de quem joga | Só o dono. O mestre avisa na conversa |
+
 ## Termômetro do encontro
 
 A ideia pedia a dificuldade "segundo as regras do SRD". O SRD 5.1 traz o XP de cada ND, mas não os limites por nível nem o peso do bando: eles estão nas Regras Básicas gratuitas de 2014, de onde vêm os quatro nomes (fácil, médio, difícil e mortal). O site usa só esses números, sem texto do livro. O SRD 5.2 tem outra tabela, com três faixas e sem peso do bando, para as regras de 2024; misturar as duas daria um palpite pior.

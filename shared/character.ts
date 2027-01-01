@@ -70,6 +70,8 @@ export const CharacterSchema = z.object({
   /** Só o nome: o site conhece as regras de uma subclasse por classe, a do SRD. Sem o campo, é ela. */
   subclass: z.string().trim().min(1).max(40).optional(),
   background: z.string().trim().min(1).max(40).optional(),
+  /** Talentos pegos no lugar de um aumento de atributo. Só o nome: a conta deles é da pessoa. */
+  feats: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   /** Acertados à mão, no lugar da conta do site: PV rolados, item mágico. */
   fixed: z.object({ maxHp: z.number().int().min(1).max(999).optional(), ac: z.number().int().min(1).max(40).optional() }).optional(),
   armor: z.enum(ARMOR_IDS),
@@ -248,11 +250,13 @@ export function baseFor(c: Pick<Character, "base" | "race" | "freeBonus" | "cls"
 }
 
 const sum = (base: Abilities): number => ABILITIES.reduce((n, a) => n + base[a], 0);
-type Scores = Pick<Character, "base" | "cls" | "level">;
+type Scores = Pick<Character, "base" | "cls" | "level"> & { feats?: readonly string[] | undefined };
 /** Pontos de atributo que vieram com os níveis e ainda não foram somados. `from`: a ficha antes de mexer. */
 export function pointsLeft(c: Scores, from?: Scores): number {
   const came = bumpsOf(c) - (from ? bumpsOf(from) : 0);
-  const spent = sum(c.base) - (from ? sum(from.base) : STANDARD_ARRAY.reduce((n, v) => n + v, 0));
+  // Cada talento ficou no lugar de um aumento.
+  const feats = (c.feats?.length ?? 0) - (from?.feats?.length ?? 0);
+  const spent = sum(c.base) - (from ? sum(from.base) : STANDARD_ARRAY.reduce((n, v) => n + v, 0)) + feats * 2;
   return Math.max(0, came * 2 - spent);
 }
 /** Soma os pontos no que a classe mais usa, sem passar de 20. */

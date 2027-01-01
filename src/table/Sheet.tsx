@@ -6,6 +6,7 @@ import { SUBCLASSES, featuresOf } from "../../shared/classes";
 import { signed, withMod } from "../../shared/dice";
 import { EFFECT_STYLE, featureAction, traitAction } from "../../shared/effects";
 import { fileName, toFile } from "../../shared/import";
+import { TOP_LEVEL } from "../../shared/levelup";
 import { formatMeters } from "../../shared/map";
 import { SKILL_RULES } from "../../shared/rules";
 import { ARMOR_KINDS, armorFormula, formatWeight } from "../../shared/sheet-guide";
@@ -19,6 +20,7 @@ import { Attacks } from "./Attacks";
 import { Pack } from "./Pack";
 import { DeathPanel } from "./Death";
 import { InspirationSeal } from "./Inspiration";
+import { LevelUp } from "./LevelUp";
 import { Resources } from "./Rest";
 import { Spells } from "./Spells";
 import { actionToAsk, sheetRows } from "./hand";
@@ -181,6 +183,7 @@ export function HpBlock({ hp, maxHp, temp = 0, onDelta }: { hp: number; maxHp: n
 export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEdit?: (() => void) | undefined; extra?: ReactNode; footer?: ReactNode }) {
   const { view, run, roll, attack, preview, gm, writeTo } = useTable();
   useEffect(() => () => preview(null), []);
+  const [rising, setRising] = useState(false);
   const c = sheet.data;
   const d = derive(c);
   const mine = sheet.ownerId === view.you.userId;
@@ -197,6 +200,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
   return (
     <article className="px-4 pt-4 pb-8">
       <Ribbon c={c} maxHp={d.maxHp} />
+      {rising && <LevelUp sheet={sheet} onClose={() => setRising(false)} />}
       <header className="flex items-end gap-3.5">
         <span className="portrait shrink-0" style={{ "--hue": c.color } as CSSProperties}>
           <Cutout of={c} h={118} maxW={98} down={c.hp === 0} label={`Recorte de ${c.name}`} />
@@ -225,6 +229,11 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
             {mine && onEdit && (
               <button type="button" className="link" onClick={onEdit}>
                 Editar ficha
+              </button>
+            )}
+            {mine && c.level < TOP_LEVEL && (
+              <button type="button" className="link" onClick={() => setRising(true)}>
+                Subir de nível
               </button>
             )}
             {canRoll && (
@@ -310,6 +319,11 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
           );
         })}
       </ul>
+      {c.feats?.length ? (
+        <p className="mt-1.5 leading-snug">
+          <strong>{c.feats.length === 1 ? "Talento" : "Talentos"}:</strong> {c.feats.join(", ")}. <span className="text-sm text-graphite">O site guarda o nome; anote abaixo o que dá.</span>
+        </p>
+      ) : null}
       {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 
       <Title part="Mochila">Mochila e anotações</Title>

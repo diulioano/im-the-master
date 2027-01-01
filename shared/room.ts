@@ -12,6 +12,7 @@ import { FOE_AC_MAX, FOE_ATTACKS_MAX, FOE_HP_MAX, FoeAttackSchema, SQUAD_MAX, ac
 import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
 import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
+import { TOP_LEVEL, bumpAt, grow, hitDieOf } from "./levelup";
 import { inPitch, isLamp, isLit } from "./light";
 import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, TOKENS_MAX, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
 import { MapFileSchema, unpackMap } from "./map-file";
@@ -247,6 +248,19 @@ export const CommandSchema = z.discriminatedUnion("t", [
   /** A resistência de Constituição que aquele dano cobrou. `of`: a linha do dano. `skip`: o mestre dispensa, e a magia continua. */
   z.object({ t: z.literal("concentrar.rolar"), tokenId: id, of: id, ...luck, skip: z.boolean().optional() }),
   z.object({ t: z.literal("ficha.salvar"), sheetId: id.optional(), data: CharacterSchema }),
+  /** Um nível acima. `to`: o nível em que a pessoa viu a ficha chegar, para dois cliques não subirem dois. */
+  z.object({
+    t: z.literal("ficha.subir"),
+    sheetId: id,
+    to: z.number().int().min(2).max(TOP_LEVEL),
+    /** O dado de vida sai da mesa, e vai para o diário. */
+    hp: z.enum(["media", "dado"]),
+    raise: z.array(ability).max(2).optional(),
+    feat: z.string().trim().min(1).max(40).optional(),
+    skills: z.array(skill).max(18).optional(),
+    expertise: z.array(skill).max(8).optional(),
+    subclass: z.string().trim().min(1).max(40).optional(),
+  }),
   z.object({ t: z.literal("ficha.pv"), sheetId: id, delta: z.number().int().min(-999).max(999) }),
   z.object({ t: z.literal("ficha.apagar"), sheetId: id }),
   /** Marca o que foi gasto; negativo devolve. Relativo: dois cliques seguidos valem dois. */
@@ -439,7 +453,7 @@ const uninspired = (sheets: RoomState["sheets"], id: string): RoomState["sheets"
   return { ...sheets, [id]: sheet };
 };
 
-const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
+const PLAYER_COMMANDS = new Set<Command["t"]>(["peca.mover", "peca.voltar", "iniciativa.proximo", "ficha.salvar", "ficha.subir", "ficha.pv", "ficha.apagar", "rolar", "efeito", "morte.rolar", "pv.desfazer", "bilhete", "tocha", "teste.rolar", "mao", "gasto", "vida.rolar", "concentrar", "concentrar.rolar", "area.mover", "area.editar", "area.tirar", "item.por", "item.mudar", "item.tirar", "item.usar", "item.passar"]);
 /** Desfazer é para o engano de agora, não para rever a sessão. */
 const RECENT_KEPT = 40;
 const GONE_KEPT = 12;
@@ -891,6 +905,25 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Trocar de nível ou de classe muda o que há para gastar: `withSpent` ajusta.
       const { sheets } = withSpent({ tokens, sheets: { ...state.sheets, [sheet.id]: sheet } }, sheet.id, {});
       return done({ sheets, tokens }, old ? [] : [entry({ kind: "mesa", who: data.name, text: "entrou na história.", color: data.color })]);
+    }
+    case "ficha.subir": {
+      const sheet = state.sheets[cmd.sheetId];
+      if (!sheet || sheet.ownerId !== userId) return fail("Essa ficha não é sua.");
+      const { data: old } = sheet;
+      if (cmd.to !== old.level + 1) return fail(`${old.name} já está no nível ${old.level}.`);
+      if ((cmd.raise?.length || cmd.feat) && !bumpAt(old, cmd.to)) return fail("Este nível não traz aumento de atributo.");
+      const roll = cmd.hp === "dado" ? rollFormula(`1d${hitDieOf(old)}`, ctx.rng)! : undefined;
+      const next = grow(old, cmd, roll?.total);
+      const gain = derive(next).maxHp - derive(old).maxHp;
+      // Quem está no chão não levanta por subir de nível.
+      const data: Character = { ...next, hp: old.hp && Math.min(999, old.hp + Math.max(0, gain)) };
+      const { sheets } = withSpent({ tokens: state.tokens, sheets: { ...state.sheets, [sheet.id]: { ...sheet, data } } }, sheet.id, {});
+      const tokenId = tokenOf(state, sheet)?.id;
+      const by = { who: old.name, color: old.color, ...(tokenId ? { tokenId } : {}) };
+      return done({ sheets }, [
+        ...(roll ? [entry({ ...by, kind: "rolagem", text: `PV do nível ${cmd.to}`, roll })] : []),
+        entry({ ...by, kind: "mesa", text: `subiu para o nível ${cmd.to}: ${gain === 1 ? "1 PV" : `${gain} PV`} a mais.` }),
+      ]);
     }
     case "ficha.pv": {
       const sheet = state.sheets[cmd.sheetId];

@@ -21,7 +21,7 @@ const useSpells = spellShelf.use;
 
 export const circleName = (n: number) => (n ? `${n}º círculo` : "Truques");
 /** "3 truques e 1 magia"; vazio quando não falta nada. */
-const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
+export const lack = ({ cantrips: t, spells: m }: { cantrips: number; spells: number }): string => [t && (t === 1 ? "1 truque" : `${t} truques`), m && (m === 1 ? "1 magia" : `${m} magias`)].filter(Boolean).join(" e ");
 
 type Props = { sheet: FullSheet; canRoll: boolean; mine: boolean; tokenId: string | undefined };
 export function Spells({ sheet, canRoll, mine, tokenId }: Props) {

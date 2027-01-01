@@ -1,6 +1,6 @@
 /** Combate com reforço, testes pedidos, luz, mão levantada, relógio e resumo. */
 import { beforeEach, describe, expect, it } from "vitest";
-import { draftCharacter } from "./character";
+import { derive, draftCharacter } from "./character";
 import { focusLost } from "./focus";
 import { DARKVISION, LAMP, PITCH, shadeFor } from "./light";
 import { METERS_PER_TILE, blankMap, cellOf, setCells } from "./map";
@@ -607,4 +607,35 @@ it("visível para o grupo é visível para alguém dele", () => {
   const ids = [3, 9, 14, 20, 28].map((x) => put(x, 2, { kind: "monstro", monster: "goblin" }));
   state = { ...state, maps: { m: { ...state.maps["m"]!, revealed: setCells(state.maps["m"]!.revealed, [2 * W + 9], "0") } } };
   for (const id of ids) expect(tokenVisible(state, state.tokens[id]!)).toBe(sees(LIA, id) || sees(TEO, id));
+});
+
+describe("subir de nível na mesa", () => {
+  beforeEach(() => {
+    for (const who of [LIA, TEO]) act(who, { t: "ficha.salvar", sheetId: sheetOf(who).id, data: { ...sheetOf(who).data, level: 3 } });
+  });
+  it("sobe um por vez, na média, e a vida acompanha; dois cliques não sobem dois", () => {
+    const before = sheetOf(LIA);
+    act(GM, { t: "ficha.pv", sheetId: before.id, delta: -3 });
+    const hurt = sheetOf(LIA).data.hp;
+    const log = act(LIA, { t: "ficha.subir", sheetId: before.id, to: 4, hp: "media", raise: ["int", "int"] });
+    const now = sheetOf(LIA);
+    const gain = derive(now.data).maxHp - derive(before.data).maxHp;
+    expect(now.data).toMatchObject({ level: 4, hp: hurt + gain, base: { int: before.data.base.int + 2 } });
+    expect(log.map((l) => l.text)).toEqual([`subiu para o nível 4: ${gain} PV a mais.`]);
+    expect(refuse(LIA, { t: "ficha.subir", sheetId: before.id, to: 4, hp: "media" })).toMatch(/já está no nível 4/);
+    expect(refuse(LIA, { t: "ficha.subir", sheetId: before.id, to: 5, hp: "media", raise: ["int"] })).toMatch(/não traz aumento/);
+  });
+  it("o dado sai da mesa e fica no diário; quem está no chão continua no chão", () => {
+    const { id } = sheetOf(TEO);
+    act(GM, { t: "ficha.pv", sheetId: id, delta: -500 });
+    dice = [10];
+    const max = derive(sheetOf(TEO).data).maxHp;
+    const log = act(TEO, { t: "ficha.subir", sheetId: id, to: 4, hp: "dado", feat: "Agarrador" });
+    expect(log[0]).toMatchObject({ kind: "rolagem", text: "PV do nível 4", roll: { total: 10 } });
+    expect(sheetOf(TEO).data).toMatchObject({ level: 4, hp: 0, feats: ["Agarrador"] });
+    expect(derive(sheetOf(TEO).data).maxHp).toBe(max + 10 + derive(sheetOf(TEO).data).mods.con);
+  });
+  it("só quem é dono sobe a própria ficha", () => {
+    for (const who of [GM, TEO]) expect(refuse(who, { t: "ficha.subir", sheetId: sheetOf(LIA).id, to: 4, hp: "media" })).toMatch(/não é sua/);
+  });
 });

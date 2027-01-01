@@ -538,6 +538,19 @@ function Maker({ onClose, sheet, from, startColor, onBring, onChanged }: MakerPr
                       </button>
                     </p>
                   )}
+                  {c.feats?.length ? (
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="label">Talentos</span>
+                      {c.feats.map((f, i) => (
+                        <span key={i}>
+                          {f}{" "}
+                          <button type="button" className="link" aria-label={`Tirar o talento ${f}`} onClick={() => set({ feats: c.feats!.length > 1 ? c.feats!.filter((_, j) => j !== i) : undefined })}>
+                            tirar
+                          </button>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
                   {gains.length > 0 ? (
                     <section aria-label="O que chega agora">
                       <h3 className="mt-1 text-xl text-pen">{c.level - sheet!.data.level === 1 ? `Chega no nível ${c.level}` : `Chega do nível ${sheet!.data.level + 1} ao ${c.level}`}</h3>
