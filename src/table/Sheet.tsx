@@ -8,6 +8,7 @@ import { EFFECT_STYLE, featureAction, traitAction } from "../../shared/effects";
 import { fileName, toFile } from "../../shared/import";
 import { formatMeters } from "../../shared/map";
 import { SKILL_RULES } from "../../shared/rules";
+import { ARMOR_KINDS, armorFormula, formatWeight } from "../../shared/sheet-guide";
 import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } from "../../shared/srd";
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
@@ -306,11 +307,30 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
       {c.subclass && c.level >= sub.level && <p className="mt-1.5 text-sm text-graphite">O site não tem as regras de {c.subclass}. Anote abaixo o que ela dá.</p>}
 
       <Title part="Mochila">Mochila e anotações</Title>
-      <p>
-        {armorOf(c.armor).name}
-        {c.shield && ", escudo"}
-        {race.darkvision && ". Enxerga no escuro até 18\u00a0m"}.
-      </p>
+      {(() => {
+        const armor = armorOf(c.armor);
+        const bits = [
+          armor.kind !== "nenhuma" && ARMOR_KINDS[armor.kind].short.toLowerCase(),
+          armorFormula(c, c.armor, c.shield),
+          armor.weight !== undefined && formatWeight(armor.weight),
+        ].filter(Boolean);
+        return (
+          <div className="rounded-[4px] border-[1.4px] border-grid bg-paper-2/70 px-3 py-2 text-sm leading-snug">
+            <p>
+              <strong className="text-pen">
+                {armor.name}
+                {c.shield ? " + escudo" : ""}
+              </strong>
+              <span className="text-graphite"> ({bits.join(" · ")})</span>
+            </p>
+            {(armor.stealthDisadv || race.darkvision) && (
+              <p className="mt-0.5 text-xs text-graphite">
+                {[armor.stealthDisadv && "Desvantagem em Furtividade", race.darkvision && "Enxerga no escuro até 18\u00a0m"].filter(Boolean).join(" · ")}.
+              </p>
+            )}
+          </div>
+        );
+      })()}
       <div className="mt-2 flex gap-3">
         <NumberDraft label="Peças de ouro" value={c.gold} max={999_999} readOnly={!mine} onSave={(gold) => save({ gold })} />
         <NumberDraft label="PV temporários" value={c.tempHp} max={999} readOnly={!mine} onSave={(tempHp) => save({ tempHp })} />

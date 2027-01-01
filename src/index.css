@@ -415,6 +415,69 @@
     background: linear-gradient(var(--tab) 6px, var(--color-paper) 6px);
   }
 
+  /* Abas internas do montador de ficha */
+  .maker-tab {
+    position: relative;
+    flex: none;
+    min-height: 2.35rem;
+    padding: 0.35rem 0.72rem;
+    font-family: var(--font-hand);
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    color: var(--color-pen-soft);
+    background: var(--color-paper-2);
+    border: 1.6px solid var(--color-grid);
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
+    transition: background-color 0.12s ease-out, border-color 0.12s ease-out, color 0.12s ease-out;
+  }
+  @media (pointer: coarse) {
+    .maker-tab {
+      min-height: 2.65rem;
+      padding: 0.45rem 0.85rem;
+    }
+  }
+  @media (hover: hover) {
+    .maker-tab:hover:not([aria-selected="true"]) {
+      background: #eaf0ff;
+      border-color: var(--color-pen-soft);
+      color: var(--color-pen);
+    }
+  }
+  .maker-tab[aria-selected="true"] {
+    z-index: 1;
+    color: var(--color-pen);
+    background: linear-gradient(var(--color-marker) 5px, var(--color-paper) 5px);
+    border: 1.8px solid var(--color-pen);
+    border-bottom: 1.8px solid var(--color-paper);
+  }
+
+  /* Cartões de escolha (equipamento, perícias, pacotes) */
+  .gear-card {
+    background: var(--color-paper);
+    border: 1.6px solid var(--color-grid);
+    border-radius: 4px;
+    transition: transform 0.12s ease-out, border-color 0.12s ease-out, background-color 0.12s ease-out;
+  }
+  @media (hover: hover) {
+    button.gear-card:hover:not(:disabled),
+    .gear-card > button:hover:not(:disabled) {
+      background-color: #f4f7ff;
+    }
+    button.gear-card:hover:not(:disabled),
+    article.gear-card:hover {
+      border-color: var(--color-pen-soft);
+    }
+  }
+  .gear-card[aria-pressed="true"],
+  .gear-card[data-on="true"] {
+    background: color-mix(in oklab, var(--color-marker) 24%, var(--color-paper));
+    border-color: var(--color-pen);
+    box-shadow: 2px 2px 0 color-mix(in oklab, var(--color-pen) 18%, transparent);
+  }
+
   /* ---------- etiqueta de caderno: o nome da mesa ---------- */
   .tag {
     position: relative;
