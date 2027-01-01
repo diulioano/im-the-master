@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { MAX_HEIGHT, TERRAINS, TERRAIN_KEYS, type Terrain } from "../../shared/map";
-import { CLASSES, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, isSeaProp, monsterOf, raceOf, type MonsterKind, type PropId } from "../../shared/srd";
+import { CLASSES, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, isPalaceProp, isSeaProp, monsterOf, raceOf, type MonsterKind, type PropId } from "../../shared/srd";
 import type { Command } from "../../shared/room";
 import type { Tool } from "../board/board";
 import { previewTexture } from "../board/textures";
@@ -238,8 +238,9 @@ function Library({ placing, setPlacing, onClose }: { placing: Placing | null; se
         {!only && group("Personagens", view.sheets.filter((s) => hit(s.data.name)).map((s) => item(s.id, s.data.name, CLASSES[s.data.cls].name, { kind: "personagem", charId: s.id }, <Cutout of={s.data} h={58} maxW={70} />)))}
         {shows("Monstros") && kinds.map((k) => group(MONSTER_KINDS[k], MONSTER_IDS.filter((m) => monsterOf(m).kind === k && [monsterOf(m).name, monsterOf(m).en, MONSTER_KINDS[k]].some(hit)).map((m) => item(m, monsterOf(m).name, `ND ${monsterOf(m).cr}`, { kind: "monstro", monster: m }, <Cutout look={m} h={58} maxW={72} lazy />))))}
         {shows("Gente") && group("Gente", NPC_IDS.filter((n) => hit(NPCS[n]) || hit(RACE_LABEL[NPC_RACE[n]]) || hit(raceOf(NPC_RACE[n]).name)).map((n) => item(n, roleOf(NPCS[n]), RACE_LABEL[NPC_RACE[n]], { kind: "npc", npc: n }, <Cutout look={n} h={58} maxW={70} lazy />, NPCS[n])))}
-        {shows("Objetos") && group("Objetos", props((p) => !isSeaProp(p) && hit(PROPS[p])))}
+        {shows("Objetos") && group("Objetos", props((p) => !isSeaProp(p) && !isPalaceProp(p) && hit(PROPS[p])))}
         {shows("Objetos") && group("Navio e mar", props((p) => isSeaProp(p) && (hit(PROPS[p]) || hit("Navio e mar"))))}
+        {shows("Objetos") && group("Palácio e corte", props((p) => isPalaceProp(p) && (hit(PROPS[p]) || hit("Palácio e corte"))))}
       </div>
     </Panel>
   );

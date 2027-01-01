@@ -5,6 +5,7 @@ import { isLit } from "./light";
 import { FOG, TERRAINS, cellOf, isHazard, isWall } from "./map";
 import { CommandSchema, apply, emptyRoom, type RoomState } from "./room";
 import { SAMPLE_IDS, sampleInfo, withEverySample, withSampleMap, type SampleId } from "./sample";
+import { PROP_IDS, isPalaceProp } from "./srd";
 import { viewFor } from "./view";
 import { pathsFrom, type Walker } from "./walk";
 
@@ -75,6 +76,36 @@ describe("naufrágio", () => {
   });
   it("um lampião ficou aceso na cabine; o do alojamento, não", () => {
     expect(tokens.filter((t) => t.look === "lampiao").map((t) => [t.x, isLit(t)])).toEqual([[13, true], [35, false]]);
+  });
+});
+
+describe("palácio", () => {
+  const { map, tokens } = lay("palacio");
+  const room = (name: string) => map.rooms.find((r) => r.name === name)!.cells;
+
+  it("não sobra quadrado fora de sala e todos os terrenos e objetos novos aparecem no palácio", () => {
+    expect(new Set(map.rooms.flatMap((r) => r.cells)).size).toBe(map.w * map.h);
+    for (const t of ["Q", "Y", "I", "J", "Z", "=", "+", "#", "*", "~", "^", "@"]) expect(map.terrain, t).toContain(t);
+    const looks = new Set(tokens.map((t) => t.look));
+    for (const p of PROP_IDS.filter(isPalaceProp)) expect(looks.has(p), p).toBe(true);
+  });
+  it("dos jardins externos se veem as muralhas e vitrais, mas não as paredes de dentro", () => {
+    const outside = room("Muralhas e jardins");
+    expect(outside.some((c) => map.terrain[c] === "I")).toBe(true);
+    expect(outside.some((c) => map.terrain[c] === "J")).toBe(true);
+    for (const c of outside) expect(map.dark![c], String(c)).toBe("0");
+    for (const [x, y] of [[15, 10], [29, 10], [20, 16]] as const) expect(isWall(map.terrain[cellOf(map, x, y)]!) && !outside.includes(cellOf(map, x, y))).toBe(true);
+  });
+  it("candelabros e braseiros combinam acesos e apagados, e emboscadas nascem disfarçadas", () => {
+    const litStates = (look: string) => tokens.filter((t) => t.look === look).map((t) => isLit(t));
+    expect(litStates("candelabro")).toContain(true);
+    expect(litStates("candelabro")).toContain(false);
+    expect(litStates("braseiro")).toContain(true);
+    expect(litStates("braseiro")).toContain(false);
+    expect(tokens.some((t) => t.monster === "animated-armor" && t.look === "armadura" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "flying-sword" && t.look === "panoplia" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "gargoyle" && t.look === "leao" && !t.hidden)).toBe(true);
+    expect(tokens.some((t) => t.monster === "mimico" && t.look === "bau" && !t.hidden)).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isLamp } from "../../shared/light";
 import { ANIMATED_TERRAINS, FOG, TERRAINS, TERRAIN_KEYS, isAnimatedTerrain, isFlowingSide } from "../../shared/map";
 import { CLASS_IDS, MONSTER_IDS, NPC_IDS, NPC_RACE, PROP_IDS, RACE_IDS, RACE_LABEL } from "../../shared/srd";
 import { EDGE, doll, hasArt, paintSprite, paperOf, spriteOf, type Sprite } from "../ink/sprites";
@@ -46,6 +47,8 @@ function fakeCtx() {
 
 describe("terrenos e animações desenhadas à mão", () => {
   it("todo terreno tem chave de 1 caractere diferente da névoa e pinta topo e laterais sem NaN", () => {
+    // Apagar continua na primeira casa: chaves de dígito seriam puxadas para a frente pelo JS.
+    expect(TERRAIN_KEYS[0]).toBe(".");
     for (const t of TERRAIN_KEYS) {
       expect(t).toHaveLength(1);
       expect(t).not.toBe(FOG);
@@ -101,8 +104,9 @@ describe("NPCs de todas as raças e recortes do catálogo", () => {
     }
   });
 
-  it("todo NPC, monstro e objeto tem arte própria e pinta sem coordenadas inválidas", () => {
-    for (const look of [...NPC_IDS, ...MONSTER_IDS, ...PROP_IDS]) {
+  it("todo NPC, monstro, objeto e luz apagada tem arte própria e pinta sem coordenadas inválidas", () => {
+    const offLamps = PROP_IDS.filter((p) => isLamp(p)).map((p) => `${p}Apagada`);
+    for (const look of [...NPC_IDS, ...MONSTER_IDS, ...PROP_IDS, ...offLamps]) {
       expect(hasArt(look), look).toBe(true);
       const sprite = spriteOf(look);
       expect(sprite.w, look).toBeGreaterThan(0);

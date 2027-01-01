@@ -148,7 +148,135 @@ gggggggssssSSSUUAAAAaaaaaaDDDDDDDDDDDDDDDD`),
   dark: { rooms: ["Cabine do capitão", "Porão alagado", "Alojamento", "Paiol"], terrain: "NBcAGX" },
 };
 
-const SAMPLES = { mina: MINE, naufragio: WRECK };
+/** Palácio de mármore com jardins de rosas, espelhos d'água, salão do trono elevado, galeria, observatório e cofre real. */
+const PALACE: Sample = {
+  name: "Palácio da Rosa Dourada",
+  about: "Um palácio de mármore com jardins e espelhos d'água, salão do trono, banquetes, galeria, observatório e cofre real.",
+  rows: drawing(`
+VV####VVVVV###VVVVV#######VVVVV###VVVVV####VV
+Vg~~~~ggggggggg~~~~~~~~~~~~~~~ggggggggg~~~~gV
+Vg^^IJJJIIIJJJIIIIIIIJJJIIIIIIIJJJIIIJJJI^^gV
+Vg^^++~~~+++~~+IXX#QQQYQQQ#XXIMMYYeeeeYYM^^gV
+#gJ+~+***++~++~IXX#QQYYYQQ#XXIMYYeeeeeeYYMJg#
+#gJ+~+***++~++~IXXQQQYYYQQQXXIMMYYeeeeYYMMJg#
+VgI+++~~~++++++IQQQQQQQQQQQQQIMMMM@@@@MMMMIgV
+#gIIIIII+IIIIIIIIIIIIIZIIIIIIIIIIIII=IIIIIIg#
+#gIMMMMMZMMMMMMIQQQYYYYYYYQQQI======Z==+++Ig#
+VgJMMMMMZMMMMMMIQQQYYYYYYYQQQI==ZZZZZZ=+++JgV
+VgJMMMMMZMMMMMMIQQQYYYZYYYQQQI==ZZZZZZ=+++JgV
+#gIMMMMMZMMMMMMIQQQ@@@@@@@QQQI==ZZZZZZ====Ig#
+#gJMMMMMZMMMMMMIQQQQQZZZQQQQQI======Z=====Jg#
+VgJMMMMMZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ=====JgV
+VgIMMMMMZMMMMMMIQQQQQZZZQQQQQI======Z=====IgV
+#gIIIIII=IIIIIIIQQQQQZZZQQQQQIIIIIII=IIIIIIg#
+#gI============IIIIIIIZIIIIIII============Ig#
+VgJ==cccccccc==IQQQQQZZZQQQQQI==MMMMMMMM==JgV
+VgJ==cccccccc==ZQQQQQZZZQQQQQZ==MMYYYYMM==JgV
+#gI==cccccccc++IQQQQQZZZQQQQQI==MMMMMMMM==Ig#
+#g^^=========++IQQQQQZZZQQQQQI===========^^g#
+Vg^^IJJJIIIJJJIIIIJJIIZIIJJIIIIJJJIIIJJJI^^gV
+Vg~~++++++++++~~~~MM@@@@@MM~~~~++++++++++~~gV
+#g~~+MMMMMMM+~~~~~MMQQZQQMM~~~~~+MMMMMMM+~~g#
+#g~~+M*****M+~~~~~MMQQZQQMM~~~~~+M*****M+~~g#
+Vg~~+M*****M+~~~~~MMQQZQQMM~~~~~+M*****M+~~gV
+Vg~~+M*****M+~~~~~MMQQZQQMM~~~~~+M*****M+~~gV
+#g~~+MMMMMMM+~~~~~MMQQZQQMM~~~~~+MMMMMMM+~~g#
+#g~~~~~~~~~~~~~~~~ddQQZQQdd~~~~~~~~~~~~~~~~g#
+VV####VVVV#####ddMMQQQZQQQMMdd#####VVVV####VV`),
+  heights: { "*": "0", I: "3", J: "3", "#": "3", V: "3", "^": "5" },
+  // Trono e observatório em desnível, paredes de trás mais altas para segurar a luz, e torres da frente num degrau abaixo.
+  raised: [
+    [19, 8, 25, 10, 2],
+    [22, 7, 22, 7, 2, "Z"],
+    [15, 7, 29, 7, 4, "I"],
+    [15, 7, 15, 10, 4, "I"],
+    [29, 7, 29, 10, 4, "I"],
+    [32, 3, 39, 5, 2, "eY"],
+    [29, 2, 42, 2, 4, "IJ"],
+    [42, 3, 42, 6, 4, "IJ"],
+    [29, 3, 29, 6, 4, "I"],
+    [2, 20, 3, 21, 4, "^"],
+    [41, 20, 42, 21, 4, "^"],
+  ],
+  props: [
+    // Jardins da Entrada
+    ["porta", 22, 21], ["caramanchao", 22, 27], ["fonte", 8, 25], ["fonte", 36, 25],
+    ["leao", 19, 22], ["leao", 25, 22],
+    ["topiaria", 4, 23], ["topiaria", 12, 23], ["topiaria", 32, 23], ["topiaria", 40, 23], ["topiaria", 18, 28], ["topiaria", 26, 28],
+    ["banco", 5, 28], ["banco", 11, 28], ["banco", 33, 28], ["banco", 39, 28],
+    ["vaso", 19, 25], ["vaso", 25, 25], ["lanterna", 18, 23], ["lanterna", 26, 23],
+    // Saguão de Mármore
+    ["porta", 22, 16], ["porta", 15, 18], ["porta", 29, 18],
+    ["colunareal", 19, 17], ["colunareal", 25, 17], ["colunareal", 19, 20], ["colunareal", 25, 20],
+    ["estandarte", 20, 17], ["estandarte", 24, 17], ["braseiro", 17, 19], ["braseiro", 27, 19],
+    ["armadura", 17, 17], ["vaso", 17, 20], ["vaso", 27, 20],
+    // Salão do Trono
+    ["porta", 22, 7], ["porta", 15, 13], ["porta", 29, 13],
+    ["trono", 22, 9], ["estandarte", 20, 8], ["estandarte", 24, 8], ["estandarte", 16, 11], ["estandarte", 28, 11],
+    ["braseiro", 19, 10], ["braseiro", 25, 10],
+    ["colunareal", 18, 12], ["colunareal", 26, 12], ["colunareal", 18, 15], ["colunareal", 26, 15],
+    ["lustre", 22, 14], ["candelabro", 16, 9], ["candelabro", 28, 9],
+    ["panoplia", 16, 15], ["tapecaria", 17, 8], ["tapecaria", 27, 8],
+    // Salão de Banquetes
+    ["porta", 8, 15], ["banquete", 6, 18], ["banquete", 9, 18], ["banquete", 12, 18],
+    ["cadeira", 6, 17], ["cadeira", 9, 17], ["cadeira", 12, 17], ["cadeira", 6, 19], ["cadeira", 9, 19],
+    ["buffet", 4, 16], ["buffet", 12, 16], ["harpa", 14, 20], ["lustre", 9, 16], ["lareira", 3, 18], ["vaso", 14, 16],
+    // Galeria dos Retratos
+    ["porta", 8, 7], ["quadro", 4, 8], ["quadro", 6, 8], ["quadro", 10, 8], ["quadro", 12, 8],
+    ["tapecaria", 3, 11], ["tapecaria", 14, 10], ["espelho", 14, 11], ["relogio", 14, 8],
+    ["banco", 5, 11], ["banco", 11, 11], ["candelabro", 8, 12], ["candelabro", 8, 9, false], ["armadura", 4, 14],
+    // Jardim de Inverno
+    ["caramanchao", 8, 6], ["fonte", 7, 4], ["topiaria", 4, 3], ["topiaria", 13, 3],
+    ["banco", 11, 4], ["vaso", 4, 6], ["vaso", 13, 6], ["leao", 5, 3],
+    // Cofre da Coroa
+    ["relicario", 22, 4], ["cofre", 19, 3], ["cofre", 25, 3],
+    ["tesouro", 16, 3], ["tesouro", 28, 3], ["bauaberto", 17, 4], ["bauaberto", 27, 4], ["bau", 16, 5],
+    ["braseiro", 20, 4], ["braseiro", 24, 4, false], ["panoplia", 19, 6],
+    // Câmara do Conselho
+    ["porta", 36, 15], ["mesaconselho", 36, 18],
+    ["cadeira", 35, 17], ["cadeira", 37, 17], ["cadeira", 35, 19], ["cadeira", 37, 19],
+    ["atril", 32, 16], ["estante", 31, 16], ["estante", 39, 16], ["estante", 40, 16],
+    ["tapecaria", 41, 18], ["relogio", 31, 20], ["candelabro", 33, 19], ["candelabro", 39, 19],
+    // Aposentos Reais
+    ["porta", 36, 7], ["camadossel", 35, 9], ["diva", 34, 12], ["espelho", 41, 9],
+    ["quadro", 31, 8], ["cofre", 38, 8], ["lareira", 41, 12], ["candelabro", 32, 9, false],
+    ["vaso", 39, 10], ["vaso", 31, 14], ["mesa", 38, 12],
+    // Observatório Arcano
+    ["globo", 36, 4], ["atril", 34, 4], ["estante", 30, 3], ["estante", 31, 3], ["estante", 30, 5],
+    ["cristal", 39, 3], ["cristal", 39, 5], ["espelho", 41, 5], ["candelabro", 33, 5],
+    // Jardins de trás
+    ["arvore", 4, 1], ["arvore", 40, 1], ["topiaria", 14, 1], ["topiaria", 30, 1], ["banco", 22, 1],
+  ],
+  foes: [
+    ["animated-armor", 27, 17, "armadura"], ["guard", 20, 19], ["guard", 24, 19],
+    ["knight", 20, 12], ["knight", 24, 12], ["flying-sword", 28, 15, "panoplia"],
+    ["spy", 10, 20], ["doppelganger", 4, 19],
+    ["animated-armor", 12, 14, "armadura"], ["rug-of-smothering", 7, 10], ["specter", 5, 9],
+    ["gargoyle", 11, 3, "leao"], ["awakened-shrub", 12, 5],
+    ["shield-guardian", 21, 5], ["mimico", 28, 5, "bau"], ["flying-sword", 25, 6, "panoplia"],
+    ["veteran", 38, 18], ["guard", 33, 18],
+    ["assassin", 32, 10], ["imp", 37, 10],
+    ["mage", 36, 5], ["homunculus", 32, 4],
+    ["mastiff", 12, 1], ["mastiff", 32, 1],
+  ],
+  folk: [["diplomata", 22, 25], ["menestrel", 13, 20], ["sabio", 33, 17], ["nobre", 22, 10]],
+  rooms: [
+    ["Jardins da Entrada", [[0, 21, 44, 29]]],
+    ["Saguão de Mármore", [[15, 16, 29, 21]]],
+    ["Salão do Trono", [[15, 7, 29, 16]]],
+    ["Salão de Banquetes", [[2, 15, 15, 21]]],
+    ["Galeria dos Retratos", [[2, 7, 15, 15]]],
+    ["Jardim de Inverno", [[2, 2, 15, 7]]],
+    ["Cofre da Coroa", [[15, 2, 29, 7]]],
+    ["Câmara do Conselho", [[29, 15, 42, 21]]],
+    ["Aposentos Reais", [[29, 7, 42, 15]]],
+    ["Observatório Arcano", [[29, 2, 42, 7]]],
+  ],
+  rest: "Muralhas e jardins",
+  dark: { rooms: ["Salão do Trono", "Galeria dos Retratos", "Cofre da Coroa", "Aposentos Reais", "Observatório Arcano"], terrain: "QYZM=+@Xe" },
+};
+
+const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE };
 export type SampleId = keyof typeof SAMPLES;
 export const SAMPLE_IDS = Object.keys(SAMPLES) as [SampleId, ...SampleId[]];
 export const sampleInfo = (id: SampleId) => {

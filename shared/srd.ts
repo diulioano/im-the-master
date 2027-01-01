@@ -889,6 +889,36 @@ const SEA_PROPS = {
   garrafa: "Garrafa com bilhete",
 } as const;
 
+/** O que enfeita um palácio, seus salões de corte e seus jardins. */
+const PALACE_PROPS = {
+  estandarte: "Estandarte real",
+  colunareal: "Coluna de mármore",
+  candelabro: "Candelabro",
+  braseiro: "Braseiro real",
+  lustre: "Lustre de cristal",
+  armadura: "Armadura real",
+  panoplia: "Panóplia de armas",
+  tapecaria: "Tapeçaria",
+  banquete: "Mesa de banquete",
+  harpa: "Harpa dourada",
+  buffet: "Aparador de vinhos",
+  vaso: "Vaso imperial",
+  camadossel: "Cama com dossel",
+  espelho: "Espelho real",
+  quadro: "Retrato real",
+  relogio: "Relógio de pêndulo",
+  diva: "Divã real",
+  mesaconselho: "Mesa do conselho",
+  globo: "Esfera armilar",
+  atril: "Atril de grimório",
+  relicario: "Relicário",
+  cofre: "Cofre de ferro",
+  topiaria: "Topiaria",
+  banco: "Banco de mármore",
+  leao: "Estátua de leão",
+  caramanchao: "Arco de rosas",
+} as const;
+
 export const PROPS = {
   pinheiro: "Pinheiro",
   arvore: "Árvore",
@@ -926,7 +956,9 @@ export const PROPS = {
   tronco: "Tronco caído",
   cogumelo: "Cogumelo gigante",
   ...SEA_PROPS,
+  ...PALACE_PROPS,
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];
 export const isSeaProp = (p: PropId): boolean => p in SEA_PROPS;
+export const isPalaceProp = (p: PropId): boolean => p in PALACE_PROPS;
