@@ -132,7 +132,7 @@ Para ser chamado fora do navegador, ligue "Avisar também fora desta aba" no men
 
 ## Atacar
 
-Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha e círculo pintam os quadrados atingidos antes de rolar.
+Clique no número do ataque e depois no alvo, no mapa. Antes de clicar, deixar o ponteiro no botão mostra até onde o ataque chega. O alvo fica guardado para os próximos golpes. Sopro, cone, linha, círculo e quadrado pintam os quadrados atingidos antes de rolar.
 
 Ao rolar o dano, o mestre recebe um bilhete com quem foi atingido e tira os PV num clique, inteiro ou pela metade. Se o ataque pede resistência, "Pedir resistência" chama cada jogador para rolar a sua; os monstros rolam na hora. Quando todos rolaram, "Aplicar em todos" tira tudo de quem falhou e metade de quem passou.
 

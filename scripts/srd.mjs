@@ -135,7 +135,11 @@ if (local) {
 function grimoire({ magias, subclasses }) {
   const CLS = { barbarian: "barbaro", bard: "bardo", warlock: "bruxo", cleric: "clerigo", druid: "druida", sorcerer: "feiticeiro", fighter: "guerreiro", rogue: "ladino", wizard: "mago", monk: "monge", paladin: "paladino", ranger: "patrulheiro" };
   const ABILITY = { str: "for", dex: "des", con: "con", int: "int", wis: "sab", cha: "car" };
-  const SHAPE = { sphere: "circulo", cylinder: "circulo", cube: "circulo", cone: "cone", line: "linha" };
+  const SHAPE = { sphere: "circulo", cylinder: "circulo", cube: "quadrado", cone: "cone", line: "linha" };
+  // Aqui o cubo é o tamanho do objeto ou do pedaço que a magia alcança, não um lugar do mapa.
+  const NO_AREA = new Set(["disintegrate", "teleport", "creation", "conjure-elemental", "magnificent-mansion"]);
+  // Dez cubos de 3 m postos como a pessoa quiser: no mapa vira um quadrado de tamanho parecido.
+  const SIDE = { "fire-storm": 9 };
   const PHYSICAL = new Set(["bludgeoning", "piercing", "slashing"]);
   // Vida e Devoção vêm sempre preparadas; o Ínfero só aumenta a lista do bruxo. Os círculos da Terra dependem do terreno.
   const granted = (index) => {
@@ -153,9 +157,8 @@ function grimoire({ magias, subclasses }) {
       const damage = (s.damage ?? []).filter((d) => d.damage_at_slot_level || d.damage_at_character_level);
       const types = (s.damage ?? []).map((d) => d.damage_type?.index).filter(Boolean);
       const damageType = types.find((t) => !PHYSICAL.has(t)) ?? types[0];
-      const area = s.area_of_effect;
-      // O mapa mede o raio, e o cubo é dado pelo lado.
-      const size = area && (area.type === "cube" ? Math.max(1.5, area.size / 2) : area.size);
+      const area = NO_AREA.has(s.index) ? undefined : s.area_of_effect;
+      const size = SIDE[s.index] ?? area?.size;
       const gift = granted(s.index);
       return {
         id: s.index,

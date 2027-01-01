@@ -1,6 +1,6 @@
 /** Atacar: a lista de armas, a faixa que pede o alvo e o bilhete que leva o dano à peça. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { areaName, bandOf, metersApart, type Point } from "../../shared/aim";
+import { areaName, bandOf, isCentered, metersApart, snapArea, type Point } from "../../shared/aim";
 import { parseFormula, signed } from "../../shared/dice";
 import { EFFECT_KINDS, EFFECT_STYLE, guessEffectKind, type EffectKind } from "../../shared/effects";
 import { formatMeters } from "../../shared/map";
@@ -150,6 +150,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
             <select className="field field-sm" value={shape} onChange={(e) => setShape(e.target.value as "alvo")}>
               <option value="alvo">Um alvo</option>
               <option value="circulo">Círculo</option>
+              <option value="quadrado">Quadrado</option>
               <option value="cone">Cone</option>
               <option value="linha">Linha</option>
             </select>
@@ -168,7 +169,7 @@ export function SpellForm({ tokenId, dc }: { tokenId?: string | undefined; dc: n
           {shape !== "alvo" && (
             <>
               <label>
-                <span className="label text-sm">{shape === "circulo" ? "Raio" : "Tamanho"}</span>
+                <span className="label text-sm">{shape === "circulo" ? "Raio" : shape === "quadrado" ? "Lado" : "Tamanho"}</span>
                 <select className="field field-sm" value={size} onChange={(e) => setSize(Number(e.target.value))}>
                   {SIZES.map((s) => (
                     <option key={s} value={s}>
@@ -236,8 +237,7 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
     .slice(0, 6);
   const pick = (t: TokenView) => {
     if (!ask.area) return onPick(t);
-    const mid = (v: number) => (ask.area!.shape === "circulo" ? Math.round(v + t.size / 2) : v + t.size / 2);
-    onArea({ x: mid(t.x), y: mid(t.y) });
+    onArea(snapArea(ask.area, t.x + t.size / 2, t.y + t.size / 2));
   };
   /** Só pergunta da desvantagem quem tem alguém longe para atingir. */
   const long = part === "golpe" && near.some(({ meters }) => bandOf(ask, meters) === "longe");
@@ -247,7 +247,7 @@ export function AimBanner({ aiming, slim, low, onPick, onArea, onPoint, onCancel
       {!ask.area
         ? byFinger() ? ": toque no alvo." : ": clique no alvo."
         : byFinger()
-          ? `: toque ${ask.area.shape === "circulo" ? "no centro" : "para onde ela vai"}. O primeiro toque mostra, o segundo confirma.`
+          ? `: toque ${isCentered(ask.area) ? "no centro" : "para onde ela vai"}. O primeiro toque mostra, o segundo confirma.`
           : `: aponte o ${ask.area.shape === "linha" ? "lado" : ask.area.shape === "cone" ? "cone" : "centro"} no mapa e clique.`}
     </>
   );

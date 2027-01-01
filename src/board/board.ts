@@ -2,7 +2,7 @@
  * O tabuleiro. Desenha sob demanda: sem animação, nada roda. A mesma grade
  * serve para a vista de cima e para a perspectiva; só a câmera muda.
  */
-import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Band, type Point } from "../../shared/aim";
+import { areaCells, areaName, bandOf, bodiesIn, cellsWithin, closedDoors, isCentered, isShot, metersApart, snapArea, wallBetween, type Band, type Point } from "../../shared/aim";
 import { EFFECT_STYLE, type EffectKind } from "../../shared/effects";
 import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
@@ -279,7 +279,7 @@ export class Board {
     if (fx.area) {
       const { x, y } = fx.area;
       const origin: readonly [number, number] = [by.x + by.size / 2, by.y + by.size / 2];
-      const from = fx.area.shape === "circulo" ? [x, y] : origin;
+      const from = isCentered(fx.area) ? [x, y] : origin;
       const cells = areaCells(this.field(map), fx.area, by, { x, y }).filter((c) => this.gm || map.revealed[c] === "1");
       const dist = cells.map((c) => Math.hypot((c % map.w) + 0.5 - from[0]!, Math.floor(c / map.w) + 0.5 - from[1]!));
       area = { cells: new Map(cells.map((c, i) => [c, dist[i]!])), far: Math.max(1, ...dist), shape: fx.area.shape, from: origin, to: [x, y] };
@@ -435,9 +435,7 @@ export class Board {
     const cell = this.cellAt(sx, sy);
     if (!map || !aim?.area) return null;
     const [x, y] = unproject(this.basis(), sx, sy, cell < 0 ? 0 : this.groundAt(map, cell));
-    // Círculo nasce num canto de quadrado; cone e linha só precisam da direção.
-    const step = aim.area.shape === "circulo" ? 1 : 0.5;
-    return { x: clamp(Math.round(x / step) * step, 0, map.w), y: clamp(Math.round(y / step) * step, 0, map.h) };
+    return snapArea(aim.area, clamp(x, 0, map.w - 0.01), clamp(y, 0, map.h - 0.01));
   }
 
   /** Soltou sem arrastar. No toque não há prévia antes do dedo: a área pede um segundo toque. */
@@ -466,8 +464,8 @@ export class Board {
     if (aim.area) {
       const to = aim.live ? this.aimPoint : null;
       if (!to) {
-        // Sem direção ainda, mostra até onde chega. O círculo nasce onde a pessoa quiser.
-        if (aim.area.shape !== "circulo") for (const c of cellsWithin(map, from, aim.area.size)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && !isWall(map.terrain[c]!)) scene.cells.set(c, "rgb(255 225 74 / 0.42)");
+        // Sem direção ainda, mostra até onde chega. Círculo e quadrado nascem onde a pessoa quiser.
+        if (!isCentered(aim.area)) for (const c of cellsWithin(map, from, aim.area.size)) if (map.terrain[c] !== FOG && map.terrain[c] !== "." && !isWall(map.terrain[c]!)) scene.cells.set(c, "rgb(255 225 74 / 0.42)");
         return scene;
       }
       const key = `${from.x},${from.y},${to.x},${to.y},${aim.area.shape},${aim.area.size},${[...this.doors].join()}`;

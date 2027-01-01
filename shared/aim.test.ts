@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaCells, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, wallBetween, type Field } from "./aim";
+import { areaCells, bandOf, bodiesIn, cellsWithin, closedDoors, isShot, metersApart, snapArea, wallBetween, type Field } from "./aim";
 import { MONSTERS, reachOf, weaponOf } from "./srd";
 
 const field = (w: number, h: number, walls: number[] = []): Field => ({
@@ -82,6 +82,16 @@ describe("áreas", () => {
     const cols = perColumn(cells, w);
     expect(cols).toHaveLength(8);
     expect(cols).toEqual([...cols].reverse());
+  });
+  it("quadrado cai na quadrícula: 6 m são 4 por 4, 4,5 m são 3 por 3 com o meio num quadrado", () => {
+    const web = { shape: "quadrado" as const, size: 6 };
+    const wave = { shape: "quadrado" as const, size: 4.5 };
+    expect(snapArea(web, 10.3, 9.8)).toEqual({ x: 10, y: 10 });
+    expect(snapArea(wave, 10.3, 9.8)).toEqual({ x: 10.5, y: 9.5 });
+    expect(perColumn(areaCells(m, web, at(0, 0), { x: 10, y: 10 }), w)).toEqual([4, 4, 4, 4]);
+    const three = areaCells(m, wave, at(0, 0), { x: 10.5, y: 9.5 });
+    expect(perColumn(three, w)).toEqual([3, 3, 3]);
+    expect(three).toContain(9 * w + 10);
   });
   it("parede segura a área: quem está atrás não é atingido", () => {
     const walls = [8, 9, 10].map((y) => y * w + 7);

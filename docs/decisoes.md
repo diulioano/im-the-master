@@ -56,7 +56,7 @@ Antes, tudo que não era mapa era um retângulo branco de mesmo peso. Agora cada
 
 ## Ataques, mira e animações
 
-As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área.
+As regras vêm do SRD 5.1: corpo a corpo alcança 1,5 m; à distância há alcance normal e longo, e o longo tem desvantagem; 20 natural sempre acerta e 1 natural sempre erra; a largura do cone é igual à distância da origem; parede inteira corta a área; o que o livro dá em cubo (Teia, Graxa, Constrição vegetal, Onda trovejante) pega um quadrado de lados iguais aos da quadrícula. Nas magias em que o cubo é o tamanho do objeto (Desintegrar, Criação, Teletransporte), a ficha pede o alvo.
 
 | Proposta inicial | Contestação | Ficou |
 |---|---|---|

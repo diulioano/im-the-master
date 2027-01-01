@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EFFECT_FORMS, EFFECT_KINDS, EFFECT_STYLE, type EffectForm, type EffectKind } from "../../shared/effects";
-import type { Strike } from "../../shared/srd";
+import { AREA_SHAPES, type Strike } from "../../shared/srd";
 import { play } from "../ui/sound";
 import { attackerPose, paintAreaSwing, paintSwing, swingTimes, type Swing } from "./fx";
 
@@ -87,7 +87,7 @@ describe("animações no tabuleiro (src/board/fx.ts)", () => {
   });
 
   it("renderiza áreas (círculo, cone e linha) para todos os 19 temas em movimento e em modo calmo", () => {
-    const shapes = ["circulo", "cone", "linha"] as const;
+    const shapes = AREA_SHAPES;
     for (const kind of EFFECT_KINDS) {
       for (const shape of shapes) {
         const times = swingTimes("magia", 5, true, "area");

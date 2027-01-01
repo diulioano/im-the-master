@@ -4,6 +4,7 @@
  * demonstração usam exatamente este arquivo.
  */
 import { z } from "zod";
+import { isCentered } from "./aim";
 import { CharacterSchema, derive, type Character } from "./character";
 import { rollFormula, withMod, type Rng, type RollResult } from "./dice";
 import { EFFECT_FORMS, EFFECT_KINDS, type EffectForm, type EffectKind } from "./effects";
@@ -14,7 +15,7 @@ import { MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, TERRAIN_KEYS, blankMap
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
-import { ABILITIES, ABILITY_NAME, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 
 export const SCHEMA_VERSION = 1;
@@ -147,6 +148,7 @@ const cells = z.array(cell).min(1).max(MAX_SIDE * MAX_SIDE);
 const side = z.number().int().min(MIN_SIDE).max(MAX_SIDE);
 const coord = z.number().int().min(0).max(MAX_SIDE - 1);
 const half = z.number().min(-1).max(MAX_SIDE + 1).multipleOf(0.5);
+const area = z.object({ shape: z.enum(AREA_SHAPES), size: z.number().min(1.5).max(36), x: half, y: half });
 const terrain = z.enum(TERRAIN_KEYS);
 const skill = z.enum(SKILL_IDS as [SkillId, ...SkillId[]]);
 const ability = z.enum(ABILITIES);
@@ -231,7 +233,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
         part: z.enum(["golpe", "dano", "cura", "efeito"]),
         strike: z.enum(STRIKES),
         targetId: id.optional(),
-        area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+        area: area.optional(),
         save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
         kind: z.enum(EFFECT_KINDS).optional(),
         form: z.enum(EFFECT_FORMS).optional(),
@@ -248,7 +250,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
     form: z.enum(EFFECT_FORMS),
     tokenId: id.optional(),
     targetId: id.optional(),
-    area: z.object({ shape: z.enum(["cone", "linha", "circulo"]), size: z.number().min(1.5).max(36), x: half, y: half }).optional(),
+    area: area.optional(),
     save: z.object({ ability: z.enum(ABILITIES), dc: z.number().int().min(1).max(40) }).optional(),
     verb: z.enum(["lançou", "usou"]).optional(),
     focus: focus.optional(),
@@ -850,7 +852,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       // Bola de fogo com centro na névoa: onde ela caiu é assunto do mestre.
       const { area } = attack ?? {};
       const map = token && state.maps[token.mapId];
-      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const lit = !area || !isCentered(area) || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>
         token && attack
           ? {
@@ -901,7 +903,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const seen = other !== undefined && tokenVisible(state, other);
       const { area } = cmd;
       const map = token && state.maps[token.mapId];
-      const lit = !area || area.shape !== "circulo" || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
+      const lit = !area || !isCentered(area) || (map !== undefined && inside(map, Math.floor(area.x), Math.floor(area.y)) && map.revealed[cellOf(map, Math.floor(area.x), Math.floor(area.y))] === "1");
       const save = cmd.save ? `, resistência de ${ABILITY_NAME[cmd.save.ability]}` : "";
       const verb = cmd.verb ?? "usou";
       const fxFor = (all: boolean): Pick<LogEntry, "fx"> =>

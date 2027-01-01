@@ -3,6 +3,7 @@
  * tempo e traço: nada disto muda onde a peça está, o que clica nela ou o que
  * o mestre decidiu.
  */
+import { isCentered } from "../../shared/aim";
 import { EFFECT_STYLE, type EffectForm, type EffectKind, type EffectStyle } from "../../shared/effects";
 import type { Area, Strike } from "../../shared/srd";
 import { C } from "../ink/colors";
@@ -777,7 +778,7 @@ export function paintAreaSwing(ctx: Ctx2D, s: Swing, now: number, stage: AreaSta
           : line(stage.from[0], stage.from[1], farPt[0], farPt[1]);
     stroke(ctx, beam, st.color, width * 1.35, hash(s.seed, beat), drawP);
     ink(ctx, beam, { color: st.accent, width: width * 0.55, seed: hash(s.seed, beat, 2), amp: 0.8, progress: drawP });
-  } else if (s.area.shape === "circulo") {
+  } else if (isCentered(s.area)) {
     // Onda expansiva a partir do centro + explosão / coluna central.
     const maxScreen = Math.max(stage.tile * 0.8, ...stage.points.map(([x, y]) => Math.hypot(x - stage.to[0], (y - stage.to[1]) / Math.max(0.45, stage.squash))));
     const ringR = maxScreen * out(clamp(p * 1.25));
