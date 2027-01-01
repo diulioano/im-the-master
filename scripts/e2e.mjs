@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
- * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, resumo, cair e voltar.
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, bando, mapa em arquivo, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -231,6 +231,8 @@ assert.equal((await p.send({ t: "luz", mapId: map.id, cells: [0], dark: true }))
 console.log("ok  luz e escuridão");
 
 await g.send({ t: "relogio.criar", name: "O gelo está cedendo", size: 4 });
+// O quadro deste relógio pode chegar à jogadora depois da resposta ao mestre.
+await settle();
 const hush = p.frames.length;
 await g.send({ t: "relogio.criar", name: "Reforço dos goblins", size: 6, hidden: true });
 await settle();
@@ -354,6 +356,23 @@ await g.send({ t: "folha.mostrar", paperId: leaf.id, on: false });
 await settle();
 assert.equal(p.view.papers.length, 0, "recolhida, sai da mão");
 console.log("ok  folha avulsa");
+
+// O maior mapa que existe, para caber numa mensagem só; e um bando posto num clique.
+const big = { name: "Campo aberto", w: 60, h: 60, terrain: "g".repeat(3600), height: "0".repeat(3600), dark: "01".repeat(1800), rooms: [{ name: "Tudo", cells: [...Array(3600).keys()], notes: "n".repeat(2000) }], zones: [], pieces: Array.from({ length: 290 }, (_, i) => ({ kind: "monstro", monster: "orc", look: "orc", x: i % 60, y: Math.floor(i / 60), name: `Orc ${i + 1}`, hidden: true, ac: 14, attacks: [{ name: "Machado grande", hit: 6, dmg: "1d12+4", type: "cortante", strike: "corte" }] })) };
+await g.send({ t: "mapa.trazer", map: big });
+await settle();
+const field = g.view.maps.find((m) => m.name === big.name);
+assert.ok(field && !field.active, "chega sem sair da mesa onde estão");
+assert.ok(!JSON.stringify(p.view).includes("Campo aberto"), "quem joga não sabe que há outro mapa");
+await g.send({ t: "peca.por", mapId: field.id, x: 30, y: 30, what: { kind: "monstro", monster: "goblin" }, count: 4 });
+g.ws.send(JSON.stringify({ t: "ver", mapId: field.id }));
+await settle();
+assert.equal(g.view.tokens.filter((t) => /^Goblin [1-4]$/.test(t.name)).length, 4);
+assert.equal(g.view.tokens.length, 294);
+await g.send({ t: "mapa.apagar", mapId: field.id });
+g.ws.send(JSON.stringify({ t: "ver" }));
+await settle();
+console.log("ok  bando e mapa em arquivo");
 
 await g.send({ t: "sessao.abrir" });
 await g.send({ t: "narrar", text: "A ponte range." });

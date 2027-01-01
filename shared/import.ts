@@ -693,7 +693,9 @@ const nextId = () => {
 
 export const FILE_KIND = "im-the-master/ficha";
 export const toFile = (c: Character): string => JSON.stringify({ kind: FILE_KIND, version: 1, character: c }, null, 2);
-export const fileName = (c: Character): string => `${plain(c.name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "personagem"}.ficha.json`;
+/** O nome de alguém ou de um lugar, do jeito que todo sistema aceita em arquivo. */
+export const slug = (name: string, other: string): string => plain(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || other;
+export const fileName = (c: Character): string => `${slug(c.name, "personagem")}.ficha.json`;
 
 export function fromJson(raw: string, color: Character["color"]): ImportResult {
   let data: unknown;

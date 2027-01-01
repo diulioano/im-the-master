@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, UserPlus } from "lucide-react";
+import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
@@ -8,6 +9,7 @@ import type { Board } from "../board/board";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
 import { NOTICE, setNotice, useNotice } from "../ui/notice";
+import { saveFile } from "../ui/save";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
@@ -76,6 +78,10 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
     setHad(null);
     if (!brought.active) lookAt(brought.id);
   }, [had, view.maps, lookAt]);
+  const keep = () => {
+    const file = mapFileOf(view);
+    if (file) saveFile(mapFileName(file), toMapFile(file));
+  };
   const live = session && !session.endedAt;
   const here = view.maps.find((m) => m.id === map?.id);
   const word = "reach flex min-w-0 items-center gap-1 text-left hover:text-red";
@@ -227,6 +233,11 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                       </button>
                     )}
                     {map && (
+                      <button type="button" className="link text-sm" title="Guardar o desenho, as salas, a luz e as peças num arquivo, para outra mesa ou outro mestre" onClick={() => (close(), keep())}>
+                        Baixar
+                      </button>
+                    )}
+                    {map && (
                       <button type="button" className="link text-sm" onClick={() => (close(), setDoomed({ id: map.id, name: map.name }))}>
                         Apagar este
                       </button>
@@ -291,6 +302,8 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   const [h, setH] = useState(String(current?.h ?? 16));
   /** Um chão para a folha lisa, ou o nome de um mapa pronto. */
   const [start, setStart] = useState<Terrain | SampleId>("g");
+  /** O mapa que veio de um arquivo, já lido: falta só a pessoa confirmar. */
+  const [file, setFile] = useState<MapFile | null>(null);
   const ready = SAMPLE_IDS.find((s) => s === start);
   const info = ready && sampleInfo(ready);
   const [error, setError] = useState<string | null>(null);
@@ -298,11 +311,18 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
     const n = Math.round(Number(v));
     return n >= MIN_SIDE && n <= MAX_SIDE ? n : null;
   };
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    const r = f.size > 1024 * 1024 ? ({ ok: false, error: "Esse arquivo é grande demais para ser um mapa daqui." } as const) : readMapFile(await f.text());
+    if (r.ok) setFile(r.map);
+    else setError(r.error);
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (ready) {
+    if (file || ready) {
       const had = view.maps.map((m) => m.id);
-      if (await run({ t: "mapa.pronto", sample: ready })) (onBrought?.(had), onClose());
+      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) (onBrought?.(had), onClose());
       return;
     }
     const [a, b] = [size(w), size(h)];
@@ -313,7 +333,14 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   return (
     <Dialog open={open} onClose={onClose} title={current ? "Nome e tamanho" : "Folha nova"}>
       <form onSubmit={(e) => void save(e)} noValidate className="flex flex-col gap-4">
-        {!info && (
+        {file && (
+          <p>
+            <strong className="font-title text-2xl font-normal text-pen">{file.name}</strong>
+            <span className="mt-1 block">{aboutMap(file)}.</span>
+            <span className="mt-2 block text-sm text-graphite">Chega coberto, e os jogadores continuam no mapa em que estão.</span>
+          </p>
+        )}
+        {!info && !file && (
           <>
             <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
             <div className="flex gap-4">
@@ -322,7 +349,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             </div>
           </>
         )}
-        {!current && (
+        {!current && !file && (
           <label>
             <span className="label mb-1 block">Começar com</span>
             <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId), setError(null))}>
@@ -343,7 +370,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             </select>
           </label>
         )}
-        {info && (
+        {info && !file && (
           <p className="text-sm text-graphite">
             {info.about} São {info.rooms} salas em {info.w} por {info.h} quadrados, com objetos no lugar e monstros escondidos. Os jogadores continuam no mapa em que estão.
           </p>
@@ -354,9 +381,17 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             {error}
           </p>
         )}
-        <Btn type="submit" look="main" className="self-start">
-          {current ? "Salvar" : ready ? "Trazer este mapa" : "Criar mapa"}
-        </Btn>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Btn type="submit" look="main">
+            {current ? "Salvar" : ready || file ? "Trazer este mapa" : "Criar mapa"}
+          </Btn>
+          {!current && (
+            <label className="link cursor-pointer focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-pen">
+              <input type="file" className="sr-only" accept=".json,application/json" onChange={(e) => (void read(e.target.files?.[0]), (e.target.value = ""))} />
+              {file ? "Trazer outro arquivo" : "Trazer de um arquivo"}
+            </label>
+          )}
+        </div>
       </form>
     </Dialog>
   );

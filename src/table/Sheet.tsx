@@ -13,6 +13,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, SKILL_IDS, armorOf, classOf, raceOf } 
 import type { SheetView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { isCalm } from "../ui/motion";
+import { saveFile } from "../ui/save";
 import { ArmsFold } from "./Arms";
 import { Attacks } from "./Attacks";
 import { Pack } from "./Pack";
@@ -227,7 +228,7 @@ export function Sheet({ sheet, onEdit, extra, footer }: { sheet: FullSheet; onEd
               </button>
             )}
             {canRoll && (
-              <button type="button" className="link" title="Guardar a ficha num arquivo, para levar a outra mesa" onClick={() => download(c)}>
+              <button type="button" className="link" title="Guardar a ficha num arquivo, para levar a outra mesa" onClick={() => saveFile(fileName(c), toFile(c))}>
                 Baixar
               </button>
             )}
@@ -368,13 +369,6 @@ function Stat({ icon, label, title, value, onClick }: { icon: string; label: str
       {body}
     </div>
   );
-}
-
-function download(c: Character) {
-  const url = URL.createObjectURL(new Blob([toFile(c)], { type: "application/json" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: fileName(c) });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Check({ on, twice, label, about, mod, onClick, disabled }: { on: boolean; twice: boolean; label: string; about: string; mod: number; onClick: () => void; disabled: boolean }) {

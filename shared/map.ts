@@ -87,6 +87,8 @@ export const isFlowingSide = (t: string): t is Terrain => FLOWING.has(t);
 export const MAX_SIDE = 60;
 export const MIN_SIDE = 6;
 export const MAX_HEIGHT = 6;
+/** Peças por mapa. */
+export const TOKENS_MAX = 300;
 /** Terreno que o jogador vê onde a névoa ainda cobre. */
 export const FOG = "?";
 export const METERS_PER_TILE = 1.5;

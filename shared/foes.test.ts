@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { draftCharacter } from "./character";
 import { FoeAttackSchema, acOf, asInBook, attacksOf, spotsFor } from "./foes";
-import { blankMap, cellOf, setCells, type GameMap } from "./map";
-import { CommandSchema, TOKENS_MAX, addMember, apply, emptyRoom, type Command, type RoomState } from "./room";
+import { TOKENS_MAX, blankMap, cellOf, setCells, type GameMap } from "./map";
+import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomState } from "./room";
 import { MONSTER_IDS, monsterOf } from "./srd";
 import { logFor, viewFor } from "./view";
 

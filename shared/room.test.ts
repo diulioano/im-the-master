@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { derive, draftCharacter } from "./character";
 import { cellOf, cellsToCover, roomsAtDoor } from "./map";
+import { mapFileOf } from "./map-file";
 import { changedRows, hydrate, type Row } from "./persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type Command, type LogEntry, type RoomState } from "./room";
 import { withSampleMap } from "./sample";
@@ -59,6 +60,7 @@ describe("segredos do mestre", () => {
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
       { t: "mapa.pronto", sample: "naufragio" },
+      { t: "mapa.trazer", map: mapFileOf(viewFor(base, GM)!)! },
       { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
       { t: "area.por", mapId: m.id, name: "Armadilha de gás", kind: "veneno", area: { shape: "circulo", size: 3, x: 8, y: 8 }, hidden: true },
       { t: "area.por", mapId: m.id, name: "Lago de lava", kind: "fogo", area: { shape: "quadrado", size: 6, x: 24, y: 14 }, rounds: 5 },
@@ -555,7 +557,7 @@ describe("permissões", () => {
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },
       { t: "folha.salvar", draft: { title: "x", text: "y", look: "carta" } }, { t: "folha.mostrar", paperId: "x", on: true }, { t: "folha.apagar", paperId: "x" },
-      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.ajustar", tokenId: t, ac: 12 }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
+      { t: "peca.por", mapId: m, x: 1, y: 1, what: { kind: "objeto", prop: "bau" } }, { t: "peca.editar", tokenId: t, name: "x" }, { t: "peca.ajustar", tokenId: t, ac: 12 }, { t: "mapa.trazer", map: mapFileOf(viewFor(base, GM)!)! }, { t: "peca.tirar", tokenIds: [t] }, { t: "devolver", id: "x" },
       { t: "pv", tokenIds: [t], delta: -1 }, { t: "iniciativa.rolar", tokenIds: [t] }, { t: "iniciativa.proximo" }, { t: "iniciativa.anterior" }, { t: "iniciativa.encerrar" }, { t: "narrar", text: "x" },
       { t: "peca.mover", tokenId: t, x: 1, y: 1 }, { t: "peca.voltar", tokenId: t }, { t: "ficha.salvar", data: draftCharacter("x", "humano", "bardo", "#43a047") }, { t: "ficha.pv", sheetId: "x", delta: 1 },
       { t: "ficha.apagar", sheetId: "x" }, { t: "rolar", formula: "1d20" }, { t: "efeito", name: "Escudo", kind: "escudo", form: "aura" }, { t: "pv.desfazer", ids: ["x"] }, { t: "porta", tokenId: t, open: true },

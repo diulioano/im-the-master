@@ -420,6 +420,18 @@ Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemo
 | Trazer o mapa e já abrir para todos | Interrompe a cena em que o grupo está | Os jogadores continuam onde estão até o mestre pôr na mesa |
 | Mar inteiro em movimento | Cada quadrado vivo repintava os vizinhos vivos da frente, e o naufrágio travava a tela do mestre a cada passo da animação | Quem também se mexe fica para a própria vez, em `paintAnimated` |
 
+### Mapa em arquivo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| O que vai no arquivo | Levar a partida inteira: fichas dos outros, quem já viu o quê, monstro pela metade | Só o que o mestre preparou. Dano, condições, névoa aberta, personagens e magia no ar ficam |
+| Monstro que já foi mostrado | Aparecer de cara na próxima mesa | Volta escondido. O disfarçado continua à vista, que é o disfarce dele |
+| Arquivo feito à mão ou por outro programa | Camada de outro tamanho, monstro que não existe, peça fora do papel | O navegador confere antes de mandar e diz o que há de errado; o servidor confere de novo com o mesmo molde |
+| Tamanho da peça | Um goblin 4×4 | Vem do bestiário, não do arquivo |
+| Trazer duas vezes | Peças e salas com a mesma identidade se misturariam | Tudo ganha identidade nova |
+| Folhas avulsas | Elas são da mesa, não do mapa | Não vão |
+| Trazer na hora ou perguntar antes | Abrir o arquivo errado e sujar a lista | A folha mostra o que há nele, e só então "Trazer este mapa" |
+
 ## Palácio, corte e símbolos de terreno
 
 Doze terrenos novos (xadrez real, mosaico dourado, parede de mármore, vitral, tapete real, parquet, azulejo, grade de ferro, espelho d'água, jardim real, telhado real e escadaria) e 26 objetos em `src/ink/palace.ts`, no grupo "Palácio e corte" da gaveta. Parede de mármore, vitral, grade de ferro e telhado são paredes; mosaico dourado, vitral e espelho d'água são animados, e o espelho d'água escorre em cascata quando erguido. Candelabro, braseiro real e lustre de cristal iluminam e tremeluzem como a tocha e o lampião, cada um com versão apagada.

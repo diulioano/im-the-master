@@ -202,7 +202,11 @@ São três, com salas marcadas, objetos no lugar e monstros escondidos:
 
 A mesa nova já vem com os três, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
-Eles ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas.
+### Levar um mapa a outra mesa
+
+No nome do mapa, "Baixar" guarda num arquivo o desenho, as alturas, a luz, as salas com o roteiro, as peças e as áreas sem prazo. Para trazer, "Folha nova" e "Trazer de um arquivo". O mapa chega coberto, com os monstros escondidos e de vida cheia: personagens, névoa aberta, dano e condições ficam na mesa de onde ele saiu.
+
+Os três prontos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas.
 
 ## Onde fica cada coisa
 

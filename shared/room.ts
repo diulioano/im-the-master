@@ -13,7 +13,8 @@ import { focusOf, relieved, shaken, withFocus, type Focus } from "./focus";
 import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, withQty, type Item, type NewItem } from "./items";
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
-import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, TOKENS_MAX, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { MapFileSchema, unpackMap } from "./map-file";
 import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
@@ -185,6 +186,8 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sessao.encerrar") }),
   z.object({ t: z.literal("mapa.criar"), name: mapName, w: side, h: side, fill: terrain }),
   z.object({ t: z.literal("mapa.pronto"), sample: z.enum(SAMPLE_IDS) }),
+  /** Um mapa que veio de um arquivo: ver map-file.ts. */
+  z.object({ t: z.literal("mapa.trazer"), map: MapFileSchema }),
   z.object({ t: z.literal("mapa.editar"), mapId: id, name: mapName.optional(), w: side.optional(), h: side.optional() }),
   z.object({ t: z.literal("mapa.abrir"), mapId: id }),
   z.object({ t: z.literal("mapa.apagar"), mapId: id }),
@@ -447,7 +450,6 @@ const NO_FIGHT = "Ninguém rolou iniciativa.";
 const CLOCKS_MAX = 6;
 const MAPS_MAX = 40;
 const MAPS_FULL = `Limite de ${MAPS_MAX} mapas por mesa.`;
-export const TOKENS_MAX = 300;
 const TOKENS_FULL = `Limite de ${TOKENS_MAX} peças por mapa.`;
 const NOT_IN_PACK = "Isso não está mais na mochila.";
 const ZONE_GONE = "Essa área já saiu do mapa.";
@@ -562,6 +564,11 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
       const { maps, tokens, activeMapId, papers } = withSampleMap(state, ctx.newId, cmd.sample);
       return done({ maps, tokens, activeMapId, papers });
+    }
+    case "mapa.trazer": {
+      if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
+      const { map, tokens, zones } = unpackMap(cmd.map, ctx.newId);
+      return done({ ...putMap(map), tokens: { ...state.tokens, ...Object.fromEntries(tokens.map((t) => [t.id, t])) }, zones: [...state.zones, ...zones], ...(state.activeMapId ? {} : { activeMapId: map.id }) });
     }
     case "mapa.editar": {
       const map = state.maps[cmd.mapId];
