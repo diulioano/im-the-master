@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 
 // Sem https o navegador não entrega `crypto.randomUUID` e a tela fica em branco: troca de endereço antes de abrir.
 const insecure = location.protocol === "http:" && !window.isSecureContext;
-if (insecure) location.replace(location.href.replace(/^http:/, "https:"));
+if (insecure) location.protocol = "https:";
 
 const root = createRoot(document.getElementById("root")!);
 // O tabuleiro escreve no canvas, que não espera fonte: pede antes de abrir.
