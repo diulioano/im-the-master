@@ -44,6 +44,9 @@ export function recapOf(log: readonly LogEntry[], session: number, heroes: Reado
   const loot = seen.filter((e) => e.kind === "tesouro" && e.text.startsWith("ganhou "));
   if (loot.length) lines.push(`Tesouro: ${list(loot.slice(0, 8).map((e) => `${e.who} ${e.text.replace(/\.$/, "")}`))}.`);
 
+  const papers = [...new Set(seen.filter((e) => e.kind === "folha").map((e) => e.text.replace(/^mostrou |\.$/g, "")))];
+  if (papers.length) lines.push(`Nas mãos do grupo: ${list(papers.slice(0, 8))}.`);
+
   const worst = seen.filter((e) => e.kind === "dano" && e.delta).sort((a, b) => a.delta! - b.delta!)[0];
   if (worst) {
     const from = worst.of ? byId.get(worst.of) : undefined;

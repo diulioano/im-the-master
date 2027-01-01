@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
- * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, resumo, cair e voltar.
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -341,6 +341,19 @@ await p.send({ t: "item.usar", sheetId: own().id, itemId: potion.id });
 await settle();
 assert.ok(own().data.items[0].qty === 1 && own().data.hp > full - 3, "beber cura e gasta uma");
 console.log("ok  tesouro e mochila");
+
+await g.send({ t: "folha.salvar", draft: { title: "Carta do barão", text: "Queime depois de ler.", look: "carta" } });
+await settle();
+const leaf = g.view.papers.find((l) => l.title === "Carta do barão");
+assert.ok(leaf && !p.view.papers.length, "folha guardada, só o mestre sabe");
+assert.equal((await p.send({ t: "folha.mostrar", paperId: leaf.id, on: true })).t, "erro", "quem mostra é o mestre");
+await g.send({ t: "folha.mostrar", paperId: leaf.id, on: true });
+await settle();
+assert.ok(p.view.papers[0]?.text === "Queime depois de ler." && p.log.at(-1).paper === leaf.id, "mostrada, chega a quem joga");
+await g.send({ t: "folha.mostrar", paperId: leaf.id, on: false });
+await settle();
+assert.equal(p.view.papers.length, 0, "recolhida, sai da mão");
+console.log("ok  folha avulsa");
 
 await g.send({ t: "sessao.abrir" });
 await g.send({ t: "narrar", text: "A ponte range." });

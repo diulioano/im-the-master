@@ -324,6 +324,17 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 | "16 = 16" | Conta que não é conta | Um dado sem bônus mostra só o resultado |
 | Linha nova enquanto a pessoa lê mais acima | Puxar para baixo tira a leitura; calar esconde a novidade | Fica onde está, e um papel leva ao que chegou. Conta só o que o filtro mostra |
 
+## Folhas avulsas
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Abrir na tela de quem joga | Cobrir a mira ou a ficha que a pessoa está montando | Abre sozinha. Com mira ou outra janela aberta, vira um papel no monte, à espera |
+| Onde mora o texto | Copiado em cada linha do diário, o erro de digitação ficaria lá para sempre | Numa linha só do banco, por folha. O diário guarda que foi mostrada e aponta para ela |
+| Mostrou a errada | O que foi visto não se desvê, mas pode sair da mão | "Recolher" fecha a folha em todas as telas e tira o "Ler" do diário |
+| Folha só para uma pessoa | Duas formas de segredo, com regras parecidas | Para uma pessoa já existe o bilhete. A folha é de todos |
+| Imagem enviada pelo mestre | Arquivo para guardar, moderar e pagar | Os recortes do site: monstro, gente ou objeto. Quatro papéis mudam a cara da folha |
+| Vazar antes da hora | O título já conta a surpresa | Quem joga só recebe as que foram mostradas, e escrever uma não manda nada para ele |
+
 ## Fichas: classes, importador e folheto
 
 | Dúvida | Risco | Ficou |

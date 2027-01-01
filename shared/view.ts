@@ -11,6 +11,7 @@ import { focusOf, type FocusDue } from "./focus";
 import type { Death } from "./life";
 import { isLamp, isLit, shadeFor, type Shade } from "./light";
 import { FOG, cellOf, inside, type Room } from "./map";
+import type { Draft } from "./papers";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
@@ -58,6 +59,9 @@ export type TurnView = {
   walk?: { x: number; y: number; meters: number };
 };
 
+/** Quem joga recebe só as que foram mostradas. `shown`: quando. */
+export type PaperView = Draft & { id: string; shown?: number };
+
 /** Cada tela calcula os quadrados com o mapa que tem: o que está na névoa não se pinta. */
 export type ZoneView = Spot & {
   id: string;
@@ -104,6 +108,8 @@ export type View = {
   gone: { id: string; what: string }[];
   /** As áreas que ficam neste mapa. */
   zones: ZoneView[];
+  /** As folhas avulsas, na ordem em que foram escritas. */
+  papers: PaperView[];
 };
 
 export type ViewOptions = {
@@ -228,6 +234,10 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     recap: gm && state.recap ? { session: state.recap.session, text: state.recap.text } : null,
     gone: gm ? state.gone.map((g) => ({ id: g.id, what: g.what })) : [],
     zones: state.zones.flatMap((z) => (z.mapId === mapId ? (zoneFor(state, z, gm, userId, tokens) ?? []) : [])),
+    papers: Object.values(state.papers)
+      .filter((p) => gm || p.shown !== undefined)
+      .sort((a, b) => a.at - b.at || a.title.localeCompare(b.title, "pt-BR"))
+      .map((p) => ({ id: p.id, title: p.title, text: p.text, look: p.look, ...(p.art ? { art: p.art } : {}), ...(p.shown ? { shown: p.shown } : {}) })),
   };
 }
 
@@ -297,8 +307,8 @@ export function logFor(entry: LogEntry, gm: boolean, userId: string | null = nul
   const { note } = entry;
   const party = note !== undefined && userId !== null && (note.from === userId || note.to === userId);
   if (entry.audience !== "todos" && !(entry.audience === "mestre" && gm) && !(entry.audience === "bilhete" && party)) return null;
-  const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx, undid } = entry;
-  const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}), ...(undid ? { undid } : {}), ...(note && party ? { note } : {}) };
+  const { id, at, session, kind, who, text, roll, color, tokenId, delta, fx, undid, paper } = entry;
+  const open: LogView = { id, at, session, kind, who, text, ...(roll ? { roll } : {}), ...(color ? { color } : {}), ...(tokenId ? { tokenId } : {}), ...(delta ? { delta } : {}), ...(fx ? { fx } : {}), ...(undid ? { undid } : {}), ...(note && party ? { note } : {}), ...(paper ? { paper } : {}) };
   if (!gm) return open;
   const { gm: own, hint, save, of } = entry;
   return { ...open, ...(own ?? {}), ...(hint ? { hint } : {}), ...(save ? { save } : {}), ...(of ? { of } : {}), ...(entry.audience === "mestre" || own ? { secret: true } : {}) };

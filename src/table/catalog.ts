@@ -6,6 +6,7 @@ import { topicsOf, type Page, type Rule } from "../../shared/book";
 import { derive, type CharacterSummary } from "../../shared/character";
 import { parseFormula, signed, withMod } from "../../shared/dice";
 import { formatMeters, roomRevealed } from "../../shared/map";
+import { PAPER_LOOKS } from "../../shared/papers";
 import type { BookItem } from "../../shared/items";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
 import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isPalaceProp, isSeaProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
@@ -31,9 +32,10 @@ export type Act =
   | { do: "item"; sheetId: string; itemId: string }
   | { do: "ler"; page: Page }
   | { do: "narrar"; text: string }
+  | { do: "folha"; paperId: string }
   | { do: "mesa"; what: Deed };
 /** O que se faz sem procurar por nome de coisa. */
-export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar";
+export type Deed = "iniciativa" | "passar" | "voltar" | "curto" | "longo" | "teste" | "travar" | "apontar" | "diario" | "bilhete" | "guia" | "camera" | "enquadrar" | "medir" | "tesouro" | "guardar" | "folha";
 export type Art = { look: string } | { of: CharacterSummary } | { icon: string };
 export type Found = {
   id: string;
@@ -153,6 +155,7 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
     deed("curto", "Descanso curto", "luz", "Chamar", "Uma hora. Cada um gasta dados de vida se quiser.", "descansar short rest"),
     deed("longo", "Descanso longo", "luz", "Chamar", "Oito horas. Enche os PV e devolve as magias.", "descansar dormir long rest"),
     ...(view.sheets.length ? [deed("tesouro", "Entregar tesouro", "bolsa", "Escolher", "Item do livro, coisa inventada ou ouro, direto na mochila de quem achou.", "dar item pocao ouro recompensa loot mochila")] : []),
+    deed("folha", "Escrever uma folha avulsa", "livro", "Escrever", "Carta, cartaz ou enigma, para mostrar na tela de todos quando quiser.", "pergaminho papel handout carta cartaz enigma inscricao"),
     deed("travar", view.table.locked ? "Soltar o movimento" : "Travar o movimento", "mover", view.table.locked ? "Soltar" : "Travar", "Travado, só você move as peças.", "cadeado jogadores"),
   ];
 }
@@ -172,6 +175,7 @@ export function catalogOf(view: View, o: { gm: boolean; picked: readonly TokenVi
           deed("medir", "Régua", "mapa", "Medir", "Arraste de um ponto ao outro: os metros em linha reta e, com uma criatura na ponta, quanto ela andaria.", "medir distancia metros alcance"),
         ]
       : []),
+    ...view.papers.map((p): Found => ({ id: `folha:${p.id}`, name: p.title, words: `folha papel handout ${PAPER_LOOKS[p.look]}`, kind: "folha", ...(o.gm ? { value: p.shown ? "na mesa" : "guardada" } : {}), text: p.text.length > 320 ? `${p.text.slice(0, 320).trimEnd()}…` : p.text, art: p.art ? { look: p.art } : { icon: "livro" }, act: { do: "folha", paperId: p.id }, verb: "Ler" })),
     deed("diario", "Diário", "livro", "Abrir", "Tudo o que foi dito e rolado.", "log historico conversa chat"),
     ...(player && view.sheets.some((s) => s.full && s.ownerId === view.you.userId) ? [deed("guardar", "Pôr na mochila", "bolsa", "Escolher", "Equipamento, item mágico ou coisa inventada.", "item comprar guardar equipamento inventario")] : []),
     ...(player ? [deed("bilhete", "Bilhete para o mestre", "livro", "Escrever", "Só o mestre lê.", "mensagem segredo falar")] : []),

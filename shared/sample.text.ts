@@ -1,3 +1,5 @@
+import type { Draft } from "./papers";
+
 /**
  * O roteiro das salas dos mapas prontos: o que se lê em voz alta e o que só o mestre sabe.
  * O primeiro texto conta só o que se vê da porta: bicho escondido e armadilha ficam no segundo.
@@ -107,5 +109,21 @@ export const SCRIPTS: Record<string, readonly [aloud: string, notes: string]> = 
   "Muralhas e jardins": [
     "Do lado de fora, o palácio é só parede e sombra. Cheira a folha cortada. Em algum lugar perto, uma corrente se arrasta na pedra.",
     "Dois mastins soltos de noite. Comida os distrai por três rodadas.\nEscalar até uma janela: Atletismo CD 14. De cima do muro, dá para ver luz no observatório.",
+  ],
+};
+
+/** As folhas que o roteiro pede, já escritas. Nenhuma começa à vista. */
+export const LEAVES: Record<"mina" | "naufragio" | "palacio", readonly Draft[]> = {
+  mina: [
+    { title: "Bilhete no bolso do casaco", look: "carta", text: "Pai,\n\nnão é vento. Passei a noite com o ouvido na pedra e agora sei a música de cor. Ela para quando a menina de pedra está no lugar dela.\n\nVou só devolver e volto. Não deixe ninguém entrar atrás de mim.\n\nO café está no barril.\n\n— T." },
+    { title: "Inscrição no altar", look: "pedra", text: "AQUI DORME O INVERNO\n\nQUEM O CALA\nNÃO O ACORDE\n\nQUEM O ACORDA\nQUE O CALE" },
+  ],
+  naufragio: [
+    { title: "Última página do diário de bordo", look: "pergaminho", text: "Dia 41. Vento de sudeste, mar bom.\n\nMandei virar o leme quatro pontos para bombordo. O imediato perguntou por quê. Eu disse que era pela corrente.\n\nNão há corrente ali. Há pedra.\n\nQue me perdoem. Era muito dinheiro." },
+    { title: "Aviso do porto", look: "cartaz", art: "harpy", text: "QUEM PASSAR PELO RECIFE\nTAPE OS OUVIDOS\n\n50 peças de ouro por uma pena\n100 pelo silêncio\n\nTratar com a capitania" },
+  ],
+  palacio: [
+    { title: "Convite para o baile", look: "pergaminho", text: "Sua Majestade, a Rainha da Rosa Dourada, tem a honra de convidar\n\n________________________\n\npara o baile da última lua do outono.\n\nTraje de gala. Armas ficam na entrada.\nA música não vai parar." },
+    { title: "Última página do diário da rainha", look: "carta", text: "As coisas cresceram hoje de manhã. A escova, a cama, o gato.\n\nDepois entendi que não eram elas.\n\nEla fala com a minha voz e assina com o meu nome, e ninguém estranha a letra. Se alguém ler isto: não me procurem no alto. Procurem onde a coroa faz sombra." },
   ],
 };

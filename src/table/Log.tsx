@@ -5,6 +5,7 @@ import { signed } from "../../shared/dice";
 import type { LogView } from "../../shared/view";
 import { Btn } from "../ui/kit";
 import { letterTitle } from "./Letters";
+import { PaperList } from "./Papers";
 import { useTable } from "./ctx";
 
 export type Group = { line: LogView; text: string };
@@ -33,7 +34,7 @@ const minute = (at: number): number => Math.floor(at / 60_000);
 
 /** `clock`: a hora só quando muda. Repetida em toda linha, era metade do que se lia. */
 const Line = memo(function Line({ line, text, brief, clock }: { line: LogView; text: string; brief?: boolean | undefined; clock?: boolean | undefined }) {
-  const { gm, selection, run, view, log, undone, undoHp } = useTable();
+  const { gm, selection, run, view, log, undone, undoHp, openPaper } = useTable();
   const { roll } = line;
   const gone = undone.has(line.id);
   const when = clock && <span className="ml-2 text-xs text-graphite tabular-nums">{time(line.at)}</span>;
@@ -70,7 +71,7 @@ const Line = memo(function Line({ line, text, brief, clock }: { line: LogView; t
       <span className="font-semibold" style={{ color: line.color ? `color-mix(in oklab, ${line.color} 62%, #101840)` : "var(--color-pen)" }}>
         {line.who}
       </span>{" "}
-      <span className={`${line.kind === "dano" ? "text-red" : line.kind === "cura" ? "text-ok" : line.kind === "tesouro" ? "font-semibold text-pen" : ""} ${gone ? "line-through opacity-60" : ""}`}>
+      <span className={`${line.kind === "dano" ? "text-red" : line.kind === "cura" ? "text-ok" : line.kind === "tesouro" || line.kind === "folha" ? "font-semibold text-pen" : ""} ${gone ? "line-through opacity-60" : ""}`}>
         {text}
         {roll && ": "}
       </span>
@@ -97,6 +98,11 @@ const Line = memo(function Line({ line, text, brief, clock }: { line: LogView; t
       {gm && line.hint && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">{line.hint}</span>}
       {line.secret && <span className="ml-1.5 rounded-[2px] bg-paper-2 px-1 text-[0.82em] text-graphite">só você vê</span>}
       {gone && <span className="ml-1.5 text-[0.82em] text-graphite">desfeito</span>}
+      {!brief && line.paper && view.papers.some((p) => p.id === line.paper) && (
+        <button type="button" className="link ml-2 text-sm" onClick={() => openPaper(line.paper!)}>
+          Ler
+        </button>
+      )}
       {when}
       {!brief && view.undo.includes(line.id) && (
         <button type="button" className="link ml-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100" onClick={() => undoHp([line.id])}>
@@ -134,8 +140,9 @@ export function LogLines({ groups, brief }: { groups: Group[]; brief?: boolean }
 /** O que o mestre contou se perde no meio de cem rolagens, e quem faltou quer ler só a história. */
 const PARTS = [
   { id: "tudo", name: "Tudo", has: () => true, empty: "Rolagens, golpes e passos da sessão ficam anotados aqui." },
-  { id: "historia", name: "História", has: (l: LogView) => ["narracao", "resumo", "sessao", "bilhete", "tesouro"].includes(l.kind), empty: "O que o mestre narrar e os seus bilhetes ficam aqui." },
+  { id: "historia", name: "História", has: (l: LogView) => ["narracao", "resumo", "sessao", "bilhete", "tesouro", "folha"].includes(l.kind), empty: "O que o mestre narrar e os seus bilhetes ficam aqui." },
   { id: "dados", name: "Rolagens", has: (l: LogView) => l.roll !== undefined, empty: "Ninguém rolou nada ainda." },
+  { id: "folhas", name: "Folhas", has: (l: LogView) => l.kind === "folha", empty: "" },
 ] as const;
 
 export function Diary() {
@@ -176,18 +183,21 @@ export function Diary() {
     if (part.id === "dados") setPart(PARTS[0]);
     latest();
   };
+  const leaves = part.id === "folhas";
   return (
     <div className="flex h-full flex-col">
       <div className="flex gap-1.5 border-b-[1.4px] border-grid px-5 pt-3 pb-2" role="group" aria-label="O que mostrar do diário">
-        {PARTS.map((p) => (
+        {PARTS.filter((p) => p.id !== "folhas" || gm || view.papers.length > 0 || leaves).map((p) => (
           <Btn key={p.id} small aria-pressed={part.id === p.id} onClick={() => (setPart(p), latest())}>
             {p.name}
           </Btn>
         ))}
       </div>
       <div className="relative min-h-0 flex-1">
+        {leaves && <PaperList />}
         <div
           ref={box}
+          hidden={leaves}
           className="h-full overflow-y-auto px-5 pt-3 pb-3"
           onScroll={(e) => {
             const el = e.currentTarget;
@@ -197,13 +207,13 @@ export function Diary() {
         >
           {groups.length ? <LogLines groups={groups} /> : <p className="text-graphite">{part.empty}</p>}
         </div>
-        {fresh && (
+        {fresh && !leaves && (
           <button type="button" className="animate-drop-in absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 bg-marker px-3 py-1 font-hand text-sm font-semibold whitespace-nowrap text-pen shadow-[0_2px_5px_rgb(40_20_8/.35)]" onClick={latest}>
             <ArrowDown size={15} strokeWidth={2.8} aria-hidden /> Ver o que chegou
           </button>
         )}
       </div>
-      {(gm || to) && (
+      {(gm || to) && !leaves && (
         <form onSubmit={(e) => void tell(e)} className={`border-t-[1.5px] border-dashed border-grid px-5 py-3 ${to && gm ? "bg-paper-2" : ""}`}>
           {gm && others.length > 0 && (
             <label className="mb-1.5 flex items-center gap-2 text-sm">

@@ -13,6 +13,7 @@ import { ItemEditSchema, NewItemSchema, PACK_FULL, QTY_MAX, haul, stash, take, w
 import { change, deathSave, deathState, dying, replay, shift, type Death, type Step, type Vitals } from "./life";
 import { inPitch, isLamp, isLit } from "./light";
 import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
+import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
@@ -75,6 +76,7 @@ export type Gone = { id: string; what: string } & (
   | { kind: "sala"; mapId: string; w: number; h: number; at: number; room: Room }
   | { kind: "relogio"; at: number; clock: Clock }
   | { kind: "areas"; zones: Zone[] }
+  | { kind: "folha"; paper: Handout }
 );
 
 export type RoomState = {
@@ -85,6 +87,8 @@ export type RoomState = {
   activeMapId: string | null;
   tokens: Record<string, Token>;
   sheets: Record<string, Sheet>;
+  /** As folhas avulsas do mestre, mostradas ou não. */
+  papers: Record<string, Handout>;
   turn: Turn | null;
   session: Session | null;
   /** Últimas mudanças de vida, da mais antiga para a mais nova. */
@@ -102,7 +106,7 @@ export type RoomState = {
   zones: Zone[];
 };
 
-export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete" | "tesouro";
+export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete" | "tesouro" | "folha";
 /** O que o tabuleiro encena. `x` e `y` da área em quadrados, com meio passo. */
 export type Fx = {
   part: "golpe" | "dano" | "cura" | "efeito";
@@ -145,6 +149,8 @@ export type LogEntry = {
   /** Esta linha desfez aquela. */
   undid?: string;
   note?: { from: string; to: string; /** Nome de quem recebe, congelado. */ name: string };
+  /** A folha que o mestre mostrou: o texto dela fica num lugar só. */
+  paper?: string;
 };
 
 const id = z.string().min(1).max(64);
@@ -322,6 +328,9 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("relogio.editar"), clockId: id, filled: z.number().int().min(0).max(8).optional(), hidden: z.boolean().optional() }),
   z.object({ t: z.literal("relogio.apagar"), clockId: id }),
   z.object({ t: z.literal("resumo.salvar"), text: z.string().trim().max(RECAP_MAX) }),
+  z.object({ t: z.literal("folha.salvar"), paperId: id.optional(), draft: DraftSchema }),
+  z.object({ t: z.literal("folha.mostrar"), paperId: id, on: z.boolean() }),
+  z.object({ t: z.literal("folha.apagar"), paperId: id }),
   z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(ALOUD_MAX) }),
   z.object({ t: z.literal("bilhete"), to: id, text: z.string().trim().min(1).max(600) }),
 ]);
@@ -340,6 +349,7 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     activeMapId: null,
     tokens: {},
     sheets: {},
+    papers: {},
     turn: null,
     session: null,
     recent: [],
@@ -526,8 +536,8 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     }
     case "mapa.pronto": {
       if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
-      const { maps, tokens, activeMapId } = withSampleMap(state, ctx.newId, cmd.sample);
-      return done({ maps, tokens, activeMapId });
+      const { maps, tokens, activeMapId, papers } = withSampleMap(state, ctx.newId, cmd.sample);
+      return done({ maps, tokens, activeMapId, papers });
     }
     case "mapa.editar": {
       const map = state.maps[cmd.mapId];
@@ -1301,6 +1311,26 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       if (!state.recap) return fail("O resumo aparece quando a sessão termina.");
       return done({ recap: { ...state.recap, text: cmd.text } });
 
+    case "folha.salvar": {
+      const was = cmd.paperId ? state.papers[cmd.paperId] : undefined;
+      if (cmd.paperId && !was) return fail("Essa folha já não existe.");
+      if (!was && Object.keys(state.papers).length >= PAPERS_MAX) return fail(`Limite de ${PAPERS_MAX} folhas por mesa. Apague uma que já serviu.`);
+      const paper: Handout = { id: was?.id ?? ctx.newId(), at: was?.at ?? ctx.now, ...cmd.draft, ...(was?.shown ? { shown: was.shown } : {}) };
+      return done({ papers: { ...state.papers, [paper.id]: paper } });
+    }
+    case "folha.mostrar": {
+      const was = state.papers[cmd.paperId];
+      if (!was) return fail("Essa folha já não existe.");
+      const { shown, ...rest } = was;
+      if (!cmd.on) return shown ? done({ papers: { ...state.papers, [was.id]: rest } }) : done({});
+      return done({ papers: { ...state.papers, [was.id]: { ...rest, shown: ctx.now } } }, [entry({ kind: "folha", who: me.name, text: `mostrou “${was.title}”.`, paper: was.id })]);
+    }
+    case "folha.apagar": {
+      const was = state.papers[cmd.paperId];
+      if (!was) return done({});
+      const { [was.id]: _, ...papers } = state.papers;
+      return done({ papers, ...keep(`“${was.title}” foi apagada.`, { kind: "folha", paper: was }) });
+    }
     case "narrar":
       return done({}, [entry({ kind: "narracao", who: me.name, text: cmd.text })]);
     case "bilhete": {
@@ -1408,6 +1438,7 @@ function giveBack(state: RoomState, was: Gone): Partial<RoomState> | string {
     if (!map || map.w !== was.w || map.h !== was.h) return "O mapa dessa sala mudou. Marque de novo.";
     return { maps: { ...state.maps, [map.id]: { ...map, rooms: putAt(map.rooms, was.at, was.room) } } };
   }
+  if (was.kind === "folha") return Object.keys(state.papers).length >= PAPERS_MAX ? `Limite de ${PAPERS_MAX} folhas por mesa.` : { papers: { ...state.papers, [was.paper.id]: was.paper } };
   if (was.kind === "areas") {
     const zones = zonesBack(state, state.tokens, state.turn, was.zones);
     return zones === state.zones ? "O mapa dessa área já não existe." : { zones };

@@ -40,6 +40,7 @@ import { Letters, useMail } from "./Letters";
 import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
 import { ToolPanel, Tools, VERBS, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
+import { PaperCall, PaperEditor, PaperReader, useUnseen } from "./Papers";
 import { Reader } from "./Reader";
 import { RoomCall, wasRead } from "./Script";
 import { Pile } from "./Pile";
@@ -145,6 +146,10 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   /** A janela de itens: a própria mochila, ou o tesouro do mestre. */
   const [packing, setPacking] = useState(false);
   const [gift, setGift] = useState<LogView | null>(null);
+  /** A folha avulsa aberta, e a que está sendo escrita. */
+  const [leaf, setLeaf] = useState<string | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
+  const openPaper = (id: string) => (id === "nova" ? setWriting(id) : setLeaf(id));
   /** A sala que acabou de ser revelada e tem o que ler em voz alta. */
   const [entered, setEntered] = useState<string | null>(null);
   /** O livro aberto. */
@@ -158,6 +163,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
   const over = wide < 860;
 
   const [aiming, setAiming] = useState<Aiming | null>(null);
+  const busy = useRef(false);
+  busy.current = aiming !== null;
   const [hovered, setHovered] = useState<AttackAsk | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const [targets, setTargets] = useState<Record<string, { id: string | null; look?: string }>>({});
@@ -470,6 +477,12 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         const own = master ? undefined : now?.sheets.find((s) => s.ownerId === now.you.userId);
         const got = own && giftsTo(lines, own.data.name).at(-1);
         if (got) setGift(got), play("cola");
+        const shown = master ? undefined : lines.findLast((l) => l.paper)?.paper;
+        if (shown) {
+          play("bilhete");
+          // Por cima de uma janela aberta, ou de uma mira, a folha esperaria a pior hora: aí ela vira aviso.
+          if (!busy.current && !document.querySelector("dialog[open]")) setLeaf(shown);
+        }
         const dice = lines.flatMap((l) => l.roll?.dice ?? []).length;
         if (dice && !document.hidden) {
           play("dados", { dice });
@@ -906,7 +919,14 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage, openPaper };
+  const reader = view.papers.find((p) => p.id === leaf);
+  const { unseen, seen } = useUnseen(view);
+  // Aberta pelo aviso, pelo diário ou sozinha: tanto faz, já leu.
+  const unread = reader !== undefined && unseen.some((p) => p.id === reader.id);
+  useEffect(() => {
+    if (unread) seen();
+  }, [unread]);
   const toRead = view.map?.rooms.find((r) => r.id === entered && r.aloud && !wasRead(log, r.aloud));
   const offered = offer.flatMap((id) => view.tokens.find((t) => t.id === id && t.hidden) ?? []);
   const showOffered = async (fight: boolean) => {
@@ -995,6 +1015,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     medir: () => setMeasuring(true),
     tesouro: () => setPacking(true),
     guardar: () => setPacking(true),
+    folha: () => setWriting("nova"),
   };
   const act = (a: Act) => {
     if (a.do === "ler") return setPage(a.page);
@@ -1029,6 +1050,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (a.do === "atacar") return attack(a.row, a.row.hit === undefined ? "dano" : "golpe");
     if (a.do === "condicao") return void toggleCondition(run, selection, a.condition);
     if (a.do === "ferramenta") return setVerb(a.verb);
+    if (a.do === "folha") return setLeaf(a.paperId);
     if (a.do === "narrar") return void run({ t: "narrar", text: a.text });
     if (a.do === "item") return void run({ t: "item.usar", sheetId: a.sheetId, itemId: a.itemId });
     deeds[a.what]();
@@ -1128,6 +1150,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                 {!hidden && undoSlip}
                 {!hidden && goneSlip}
                 {far && <FarSignal key={far.id} signal={far} go={() => board.current?.lookAt(far.x, far.y)} onDone={() => setFar(null)} />}
+                {!hidden && !aiming && !reader && <PaperCall unseen={unseen} onOpen={setLeaf} onDone={seen} />}
                 {gm && toRead && <RoomCall key={toRead.id} room={toRead} onDone={() => setEntered(null)} />}
                 {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
                 {gm && offered.length > 0 && (
@@ -1215,6 +1238,8 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         {page && (gm || page.of !== "monstro") && <Reader key={JSON.stringify(page)} page={page} turn={setPage} act={act} onClose={() => setPage(null)} />}
         <AskRest rest={askingRest} onClose={() => setAskingRest(null)} />
         {packing && (gm ? <ItemPicker to={selection.flatMap((t) => t.charId ?? [])} onClose={() => setPacking(false)} /> : ownFull && <ItemPicker own={ownFull} onClose={() => setPacking(false)} />)}
+        {reader && !writing && <PaperReader key={reader.id} paper={reader} onEdit={() => setWriting(reader.id)} onClose={() => setLeaf(null)} />}
+        {writing && gm && <PaperEditor key={writing} paper={view.papers.find((p) => p.id === writing)} onClose={() => setWriting(null)} onSaved={() => setWriting(null)} />}
         <RecapEditor open={recapping} onClose={() => setRecapping(false)} />
         <YourTurn on={myTurn} />
 

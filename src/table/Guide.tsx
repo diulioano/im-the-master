@@ -198,6 +198,15 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Mostre a carta",
+      art: icon("livro"),
+      text: (
+        <>
+          Em <On>Folhas</On>, no diário, escreva a carta do vilão ou o cartaz da taverna. <On>Mostrar na mesa</On> abre a folha na tela de todos, e ela fica guardada para quem quiser reler.
+        </>
+      ),
+    },
+    {
       title: "Deixe o grupo descansar",
       art: look("tenda"),
       text: (

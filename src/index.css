@@ -104,6 +104,117 @@
     background-size: 22px 22px;
   }
 
+  /* ---------- folhas avulsas ---------- */
+  /* Vieram de dentro da história: têm a cor e a letra de quem escreveu, e não as do caderno. */
+  .leaf {
+    --leaf: #fffdf5;
+    --leaf-ink: var(--color-pen);
+    position: relative;
+    isolation: isolate;
+    min-height: 15rem;
+    padding: 2rem 2.1rem 2.3rem;
+    color: var(--leaf-ink);
+    font-size: 1.08rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .leaf > .leaf-back {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    filter: drop-shadow(0 1px 0 rgb(40 20 8 / 0.45)) drop-shadow(0 6px 8px rgb(40 20 8 / 0.35));
+  }
+  .leaf > .leaf-back > i {
+    position: absolute;
+    inset: 0;
+    background: var(--leaf);
+  }
+  .leaf h2 {
+    margin-bottom: 0.7rem;
+    font-size: 1.9rem;
+  }
+  .leaf-carta {
+    font-family: var(--font-hand);
+  }
+  .leaf-carta h2 {
+    font-family: var(--font-hand);
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  /* As duas dobras de quem coube no bolso. */
+  .leaf-carta > .leaf-back > i {
+    background: linear-gradient(transparent calc(33% - 9px), rgb(74 40 20 / 0.1) 33%, transparent calc(33% + 1px)), linear-gradient(transparent calc(66% - 9px), rgb(74 40 20 / 0.1) 66%, transparent calc(66% + 1px)), var(--leaf);
+  }
+  .leaf-pergaminho {
+    --leaf: #f1dcb0;
+    --leaf-ink: #53290f;
+    font-style: italic;
+  }
+  .leaf-pergaminho h2 {
+    border-bottom: 2px solid #b57f43;
+    padding-bottom: 0.4rem;
+    font-style: normal;
+  }
+  .leaf-pergaminho > .leaf-back > i {
+    background: radial-gradient(ellipse at center, transparent 55%, rgb(150 92 34 / 0.38)), var(--leaf);
+  }
+  .leaf-cartaz {
+    --leaf: #f7ead0;
+    --leaf-ink: #3a1f10;
+    padding: 2.6rem 2.4rem 2.7rem;
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .leaf-cartaz h2 {
+    margin-bottom: 0.3rem;
+    color: var(--color-red);
+    font-size: clamp(2.3rem, 9vw, 3.3rem);
+    font-weight: 900;
+    line-height: 0.98;
+    text-transform: uppercase;
+  }
+  .leaf-cartaz > .leaf-back::after {
+    content: "";
+    position: absolute;
+    inset: 12px;
+    border: 5px double var(--leaf-ink);
+  }
+  .leaf-pedra {
+    --leaf: #59627a;
+    --leaf-ink: #eef3fb;
+    padding: 2.6rem 2.2rem 2.8rem;
+    font-family: var(--font-title);
+    font-size: 1.4rem;
+    letter-spacing: 0.06em;
+    line-height: 1.45;
+    text-align: center;
+    text-shadow: 0 -1.5px 0 rgb(15 20 45 / 0.75);
+  }
+  .leaf-pedra h2 {
+    margin-bottom: 1.2rem;
+    color: #c3cbe0;
+    font-size: 1.15rem;
+    letter-spacing: 0.1em;
+  }
+  .leaf-pedra > .leaf-back > i {
+    background: repeating-linear-gradient(97deg, transparent 0 46px, rgb(15 20 45 / 0.09) 46px 48px, transparent 48px 91px), linear-gradient(160deg, rgb(255 255 255 / 0.12), transparent 40%, rgb(15 20 45 / 0.26)), var(--leaf);
+  }
+  .leaf-chip {
+    flex: none;
+    width: 22px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    border: 1.6px solid var(--color-pen);
+    background: linear-gradient(currentColor, currentColor) 50% 8px / 10px 1.6px no-repeat, linear-gradient(currentColor, currentColor) 50% 13px / 10px 1.6px no-repeat, linear-gradient(currentColor, currentColor) 50% 18px / 10px 1.6px no-repeat, var(--leaf, #fffdf5);
+    color: var(--leaf-ink, var(--color-pen));
+  }
+  .leaf-chip.leaf-pergaminho {
+    --leaf: #f1dcb0;
+  }
+
   /* ---------- monte de avisos ---------- */
   /* A folga em volta é da fita e da sombra dos papéis, que a rolagem cortaria. */
   .pile {

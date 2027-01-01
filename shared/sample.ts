@@ -1,7 +1,8 @@
 /** Mapas prontos para testar o editor. Lugares inventados aqui, sem nada de livro oficial. */
 import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
-import { SCRIPTS } from "./sample.text";
+import { PAPERS_MAX } from "./papers";
+import { LEAVES, SCRIPTS } from "./sample.text";
 import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
@@ -334,7 +335,14 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
     add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : n > 1 ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
   }
   for (const [npc, x, y] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
-  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens };
+  const papers = { ...state.papers };
+  for (const leaf of LEAVES[id]) {
+    // O mesmo mapa posto duas vezes não repete as folhas.
+    if (Object.keys(papers).length >= PAPERS_MAX || Object.values(papers).some((p) => p.title === leaf.title && p.text === leaf.text)) continue;
+    const paperId = newId();
+    papers[paperId] = { id: paperId, at: 0, ...leaf };
+  }
+  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens, papers };
 }
 
 /** Mesa nova que pediu exemplo: a mina aberta e o resto esperando na lista de mapas. */

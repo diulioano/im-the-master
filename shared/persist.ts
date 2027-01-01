@@ -2,7 +2,7 @@
 import { SCHEMA_VERSION, type RoomState } from "./room";
 
 export type Row = { kind: string; id: string; json: string };
-const COLLECTIONS = ["members", "maps", "tokens", "sheets"] as const;
+const COLLECTIONS = ["members", "maps", "tokens", "sheets", "papers"] as const;
 const SINGLES = ["schema", "table", "activeMapId", "turn", "session", "recent", "trial", "hands", "clocks", "recap", "gone", "zones"] as const;
 
 export function changedRows(prev: RoomState | null, next: RoomState): { put: Row[]; del: { kind: string; id: string }[] } {

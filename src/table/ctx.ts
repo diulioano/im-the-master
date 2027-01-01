@@ -113,6 +113,8 @@ export type TableCtx = {
   help: () => void;
   /** Abre o livro nesta página. */
   read: (page: Page) => void;
+  /** Abre uma folha avulsa; "nova" abre uma em branco. */
+  openPaper: (id: string) => void;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);
