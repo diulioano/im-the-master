@@ -115,6 +115,8 @@ export type TableCtx = {
   read: (page: Page) => void;
   /** Abre uma folha avulsa; "nova" abre uma em branco. */
   openPaper: (id: string) => void;
+  /** O mestre tem uma tela da mesa ligada agora. */
+  staged: boolean;
 };
 
 export const Ctx = createContext<TableCtx | null>(null);

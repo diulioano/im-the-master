@@ -7,9 +7,9 @@ import { AskName, Enter, Login } from "./pages/Login";
 import { Invite } from "./pages/Invite";
 import { Practice, Start } from "./pages/Start";
 import { Tables } from "./pages/Tables";
-import { TableRoute } from "./pages/TableRoute";
+import { StageRoute, TableRoute } from "./pages/TableRoute";
 
-/* ---------- rotas: sete endereços, sem biblioteca ---------- */
+/* ---------- rotas: oito endereços, sem biblioteca ---------- */
 
 export function go(path: string, replace = false): void {
   if (path !== location.pathname) history[replace ? "replaceState" : "pushState"](null, "", path);
@@ -73,7 +73,7 @@ export function App() {
   );
 
   let page: ReactNode;
-  const [, first, second] = path.split("/");
+  const [, first, second, third] = path.split("/");
   // O folheto e o treino não dependem do servidor.
   if (first === "comecar") page = <Start />;
   else if (first === "treino") page = <Practice />;
@@ -91,7 +91,7 @@ export function App() {
   else if (first === "convite" && second) page = <Invite code={second} />;
   else if (!user) page = <Login {...(first === "mesa" && second ? { next: path } : {})} />;
   else if (!user.name) page = <AskName />;
-  else if (first === "mesa" && second) page = <TableRoute key={second} id={second} />;
+  else if (first === "mesa" && second) page = third === "tela" ? <StageRoute key={`${second}tela`} id={second} /> : <TableRoute key={second} id={second} />;
   else page = <Tables />;
   return <MeContext.Provider value={me}>{page}</MeContext.Provider>;
 }

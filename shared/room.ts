@@ -86,6 +86,9 @@ export type Gone = { id: string; what: string } & (
   | { kind: "folha"; paper: Handout }
 );
 
+/** A tela da mesa: coberta, com o mapa visto de cima, ou com uma folha avulsa por cima dele. */
+export type Stage = { cover?: true; flat?: true; paper?: string };
+
 export type RoomState = {
   schema: number;
   table: { id: string; name: string; campaign: string; openSheets: boolean; /** Mestre segura as peças enquanto narra. */ locked: boolean };
@@ -111,6 +114,8 @@ export type RoomState = {
   gone: Gone[];
   /** As áreas que ficam nos mapas. */
   zones: Zone[];
+  /** A TV da mesa, que o mestre comanda de longe. */
+  stage: Stage;
 };
 
 export type LogKind = "rolagem" | "dano" | "cura" | "movimento" | "narracao" | "sessao" | "resumo" | "descanso" | "mesa" | "bilhete" | "tesouro" | "folha";
@@ -365,6 +370,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("folha.salvar"), paperId: id.optional(), draft: DraftSchema }),
   z.object({ t: z.literal("folha.mostrar"), paperId: id, on: z.boolean() }),
   z.object({ t: z.literal("folha.apagar"), paperId: id }),
+  z.object({ t: z.literal("tela.por"), cover: z.boolean().optional(), flat: z.boolean().optional(), paperId: id.nullable().optional() }),
   z.object({ t: z.literal("narrar"), text: z.string().trim().min(1).max(ALOUD_MAX) }),
   z.object({ t: z.literal("bilhete"), to: id, text: z.string().trim().min(1).max(600) }),
 ]);
@@ -393,6 +399,7 @@ export function emptyRoom(tableId: string, name: string, campaign: string, maste
     recap: null,
     gone: [],
     zones: [],
+    stage: {},
   };
 }
 
@@ -501,6 +508,12 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
     return sheet && item ? [sheet, item] : [];
   };
   const keep = (what: string, was: GoneThing) => ({ gone: [...state.gone, { id: ctx.newId(), what, ...was }].slice(-GONE_KEPT) });
+
+  /** Folha recolhida ou apagada não fica aberta na tela da mesa. */
+  const offStage = (paperId: string): Partial<Pick<RoomState, "stage">> => {
+    const { paper, ...stage } = state.stage;
+    return paper === paperId ? { stage } : {};
+  };
 
   /** Dano ou cura numa criatura: a vida nova, a linha do diário e como voltar atrás. */
   const wound = (all: Bodies, key: LifeKey, name: string, delta: number, o: { open: boolean; tokenId?: string | undefined; of?: string | undefined; crit?: boolean | undefined }) => {
@@ -1414,14 +1427,19 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const was = state.papers[cmd.paperId];
       if (!was) return fail("Essa folha já não existe.");
       const { shown, ...rest } = was;
-      if (!cmd.on) return shown ? done({ papers: { ...state.papers, [was.id]: rest } }) : done({});
+      if (!cmd.on) return shown ? done({ papers: { ...state.papers, [was.id]: rest }, ...offStage(was.id) }) : done({});
       return done({ papers: { ...state.papers, [was.id]: { ...rest, shown: ctx.now } } }, [entry({ kind: "folha", who: me.name, text: `mostrou “${was.title}”.`, paper: was.id })]);
     }
     case "folha.apagar": {
       const was = state.papers[cmd.paperId];
       if (!was) return done({});
       const { [was.id]: _, ...papers } = state.papers;
-      return done({ papers, ...keep(`“${was.title}” foi apagada.`, { kind: "folha", paper: was }) });
+      return done({ papers, ...offStage(was.id), ...keep(`“${was.title}” foi apagada.`, { kind: "folha", paper: was }) });
+    }
+    case "tela.por": {
+      const { cover = !!state.stage.cover, flat = !!state.stage.flat, paperId = state.stage.paper } = cmd;
+      if (cmd.paperId && !state.papers[cmd.paperId]?.shown) return fail("Mostre a folha na mesa antes.");
+      return done({ stage: { ...(cover ? { cover } : {}), ...(flat ? { flat } : {}), ...(paperId ? { paper: paperId } : {}) } });
     }
     case "narrar":
       return done({}, [entry({ kind: "narracao", who: me.name, text: cmd.text })]);

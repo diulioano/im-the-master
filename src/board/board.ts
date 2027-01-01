@@ -88,6 +88,9 @@ export type BoardEvents = {
   cue(cue: Cue, o?: CueOptions): void;
   frame(): void;
 };
+const nothing = () => undefined;
+/** Para um tabuleiro que só se olha: a entrada do site e a tela da mesa. */
+export const QUIET: BoardEvents = { aim: nothing, aimArea: nothing, select: nothing, move: nothing, stroke: nothing, pick: nothing, place: nothing, room: nothing, zone: nothing, zoneMove: nothing, zonePlace: nothing, signal: nothing, cue: nothing, frame: nothing };
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Drag =

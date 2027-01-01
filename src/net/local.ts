@@ -7,7 +7,7 @@ import { named } from "../../shared/items";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type LogEntry, type RoomState } from "../../shared/room";
 import { withEverySample } from "../../shared/sample";
 import { draftCharacter } from "../../shared/character";
-import { logFor, patchBetween, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
+import { asMaster, logFor, patchBetween, readerOf, signalFor, viewFor, type ServerMessage, type Signal, type StickerId, type ViewOptions } from "../../shared/view";
 import { BaseTable } from "./table";
 
 export type Cast = { id: string; name: string; label: string };
@@ -68,25 +68,25 @@ export class LocalRoom {
 }
 
 export class LocalTable extends BaseTable {
-  private opts: ViewOptions = {};
   private readonly leave: () => void;
 
   constructor(
     private readonly room: LocalRoom,
     private readonly userId: string,
+    private opts: ViewOptions = {},
   ) {
     super();
     this.leave = room.sit(this);
     this.all();
-    this.wire({ t: "presentes", online: CAST.map((c) => c.id) });
+    this.wire({ t: "presentes", online: CAST.map((c) => c.id), stage: false });
   }
 
   private wire(m: ServerMessage): void {
     this.receive(JSON.parse(JSON.stringify(m)) as ServerMessage);
   }
   private lines(entries: LogEntry[]) {
-    const gm = this.room.state.members[this.userId]?.role === "mestre" && !this.opts.asPlayer;
-    return entries.map((e) => logFor(e, gm, this.opts.asPlayer ? null : this.userId)).filter((e) => e !== null);
+    const gm = asMaster(this.room.state.members[this.userId]?.role ?? "jogador", this.opts);
+    return entries.map((e) => logFor(e, gm, readerOf(this.userId, this.opts))).filter((e) => e !== null);
   }
   get seat(): { userId: string; opts: ViewOptions } {
     return { userId: this.userId, opts: this.opts };

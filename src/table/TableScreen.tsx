@@ -38,7 +38,7 @@ import { FocusCalls } from "./Focus";
 import { NextUp, TurnCard } from "./TurnCard";
 import { giftsTo, covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
-import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut } from "./Notices";
+import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut, Ousted } from "./Notices";
 import { ToolPanel, Tools, VERBS, draws, nextShape, shaped, unpicked, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
 import { PaperCall, PaperEditor, PaperReader, useUnseen } from "./Papers";
@@ -51,7 +51,7 @@ import { SheetMaker } from "./SheetMaker";
 import { SpellPicker } from "./Spells";
 import { HandsUp, LooseStickers, useStickers } from "./Stickers";
 import { GuideNote } from "./Guide";
-import { Camera, TableActions, TopBar } from "./TopBar";
+import { Camera, OnStage, TableActions, TopBar } from "./TopBar";
 import { AskRest, RestCalls } from "./Rest";
 import { AskTrial, TrialCall, TrialNote, useTrialBell } from "./Trial";
 import { CombatButtons, Varal, hungPlayers, startOf } from "./Turn";
@@ -63,6 +63,8 @@ type Props = {
   onLeave?: () => void;
   invite?: (close: () => void) => ReactNode;
   kick?: (userId: string) => Promise<string | null>;
+  /** Abre a tela da mesa, para a TV. */
+  onStage?: () => void;
   /** Faixa extra no alto (a demonstração usa para trocar de papel). */
   banner?: ReactNode;
 };
@@ -80,25 +82,14 @@ const verbOf = (t: Tool): Verb => (t.kind === "mover" ? "mover" : t.kind === "te
 
 export function TableScreen(props: Props) {
   const snap = useSyncExternalStore(props.client.subscribe, props.client.snapshot);
-  if (snap.status === "fora")
-    return (
-      <main className="desk grid h-full place-items-center p-4">
-        <Paper seed={13} className="max-w-md p-7">
-          <h1 className="mb-2 text-3xl text-pen">Você saiu da mesa</h1>
-          <p className="mb-5">{snap.reason}</p>
-          <Btn look="main" onClick={props.onLeave}>
-            Ir para as mesas
-          </Btn>
-        </Paper>
-      </main>
-    );
+  if (snap.status === "fora") return <Ousted reason={snap.reason} onLeave={props.onLeave} />;
   if (!snap.view) return <Waiting slow="Está demorando. A mesa continua tentando sozinha; confira a internet.">Desenrolando o mapa…</Waiting>;
-  return <Open {...props} view={snap.view} log={snap.log} online={snap.online} live={snap.live} dropped={snap.status === "religando"} />;
+  return <Open {...props} view={snap.view} log={snap.log} online={snap.online} staged={snap.stage} live={snap.live} dropped={snap.status === "religando"} />;
 }
 
-type OpenProps = Props & { view: View; log: TableCtx["log"]; online: string[]; live: boolean; dropped: boolean };
+type OpenProps = Props & { view: View; log: TableCtx["log"]; online: string[]; /** A tela da mesa está aberta em algum lugar. */ staged: boolean; live: boolean; dropped: boolean };
 
-function Open({ client, onLeave, invite, kick, banner, view, log, online, live, dropped }: OpenProps) {
+function Open({ client, onLeave, invite, kick, onStage, banner, view, log, online, staged, live, dropped }: OpenProps) {
   const master = view.you.role === "mestre";
   const [peek, setPeekState] = useState(false);
   const [mapId, setMapId] = useState<string | null>(null);
@@ -945,7 +936,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     if (gm) hadRecap.current = view.recap !== null;
   }, [gm, live, view.recap]);
 
-  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage, openPaper };
+  const ctx: TableCtx = { client, view, log, online, gm, selection, select, tool, setTool, run, say, advantage: luckOf(own).advantage ?? "normal", setAdvantage, luckOf, inspiring, setInspiring, used: worn, markUsed: (tokenId, part) => setWorn((now) => toggled(now, tokenId, part)), roll, attack, preview, targetOf, dropTarget, farHurts, setFarHurts, undone, undoHp, setDoor, toggleRoom, writeTo, toSpells, letterTo, setLetterTo, stickers, askTrial, askRest, runAll, help, passTurn, read: setPage, openPaper, staged: gm && staged };
   const reader = view.papers.find((p) => p.id === leaf);
   const { unseen, seen } = useUnseen(view);
   // Aberta pelo aviso, pelo diário ou sozinha: tanto faz, já leu.
@@ -1096,7 +1087,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
         <div ref={areaRef} className={`pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-2 ${slim ? "p-2" : "p-3"}`} style={{ right }}>
           {banner}
           <div className={`relative z-20 flex items-start gap-4 ${stacked || low ? "" : "min-h-[134px]"}`}>
-            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} onFind={slim && master ? () => setFinding(true) : undefined} />
+            <TopBar onLeave={onLeave} onInvite={invite ? () => setInviting(true) : undefined} kick={kick} lookAt={lookAt} onRecap={gm && view.recap ? () => setRecapping(true) : undefined} onFind={slim && master ? () => setFinding(true) : undefined} onStage={onStage} />
             {!stacked && varal}
             <div className={`pointer-events-none flex shrink-0 flex-col items-end gap-1.5 pt-1 ${stacked ? "ml-auto" : ""}`}>
               <div className="pointer-events-auto flex items-start gap-1.5">
@@ -1156,6 +1147,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
                   A conexão caiu. Voltando para a mesa…
                 </p>
               )}
+              <OnStage />
               {peek && (
                 <p role="status" className="pointer-events-auto bg-marker px-3 py-1 font-hand font-semibold text-pen">
                   É isto que os jogadores veem.{" "}

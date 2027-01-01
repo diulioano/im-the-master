@@ -30,9 +30,13 @@ export function Leaf({ paper: p, titleId }: { paper: Draft; titleId?: string }) 
 
 /** Aberta para quem joga, a folha é só a folha. Para o mestre, vem com o que dá para fazer com ela. */
 export function PaperReader({ paper: p, onEdit, onClose }: { paper: PaperView; onEdit: () => void; onClose: () => void }) {
-  const { gm, run } = useTable();
+  const { gm, run, staged } = useTable();
   const titleId = useId();
-  const show = async (on: boolean) => (await run({ t: "folha.mostrar", paperId: p.id, on })) && on && onClose();
+  const show = async (on: boolean) => {
+    if (!(await run({ t: "folha.mostrar", paperId: p.id, on })) || !on) return;
+    if (staged) void run({ t: "tela.por", paperId: p.id });
+    onClose();
+  };
   return (
     <Modal open onClose={onClose} aria-labelledby={titleId} className="m-auto max-w-[560px]">
       <div className="animate-drop-in flex max-h-[92dvh] flex-col">

@@ -6,9 +6,9 @@ const coarse = matchMedia("(pointer: coarse)");
 export const byFinger = (): boolean => coarse.matches;
 
 /** Quem joga passa minutos só ouvindo: sem isto o celular apaga e a pessoa perde a vez. */
-export function useAwake(on: boolean): void {
+export function useAwake(on: boolean, /** Também sem toque: a TV, que ninguém mexe. */ anywhere = false): void {
   useEffect(() => {
-    if (!on || !byFinger() || !("wakeLock" in navigator)) return;
+    if (!on || !(anywhere || byFinger()) || !("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
     let gone = false;
     // O navegador solta a trava quando a aba some: pede de novo quando ela volta.
@@ -26,5 +26,5 @@ export function useAwake(on: boolean): void {
       document.removeEventListener("visibilitychange", ask);
       void lock?.release();
     };
-  }, [on]);
+  }, [on, anywhere]);
 }

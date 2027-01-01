@@ -377,6 +377,21 @@ A ideia pedia a dificuldade "segundo as regras do SRD". O SRD 5.1 traz o XP de c
 | "16 = 16" | Conta que não é conta | Um dado sem bônus mostra só o resultado |
 | Linha nova enquanto a pessoa lê mais acima | Puxar para baixo tira a leitura; calar esconde a novidade | Fica onde está, e um papel leva ao que chegou. Conta só o que o filtro mostra |
 
+## Tela da mesa
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Como a TV recebe a visão do grupo | Ela entra com a conta do mestre: se pedisse a visão de jogador depois de ligar, a primeira mensagem já traria o mapa inteiro | O pedido vai no endereço da conexão. O servidor já abre como tela, e a visão do mestre nunca chega àquele aparelho |
+| Quem pode abrir | Só o mestre obrigaria a deixar a conta dele na TV da sala | Qualquer pessoa da mesa. A tela não é de ninguém: a ficha, a vida e os bilhetes de quem entrou não aparecem, e todas mostram a mesma coisa |
+| Jogar pela TV | Ela está com a conta de alguém, e qualquer um passa na frente | A tela só mostra. O servidor recusa qualquer comando que venha dela |
+| Como o mestre comanda | Um controle remoto cheio de botões vira mais uma coisa para cuidar | Ela se arruma sozinha: segue o mapa aberto, enquadra o que já foi visto e chega perto de quem joga quando o mapa é grande. Ao mestre sobram a capa, ver de cima e a folha |
+| Onde fica o que ele mandou | Num aviso passageiro, a TV que recarrega perde | No estado da mesa. O controle só aparece com uma tela ligada |
+| Folha avulsa na TV | Ninguém está com o mouse para fechar, e ela taparia o combate | Abre quando o mestre mostra, e um aviso fica na tela dele até tirar. Recolher ou apagar também tira |
+| TV esquecida ligada | O nome de quem abriu aparece como presente | A tela não conta como gente na lista |
+| Quem está em volta da TV sem aparelho | O varal o mostraria apagado, como "fora agora" | Na tela ninguém está fora |
+| Alguém arrasta o mapa com o dedo | O mapa fica torto até o mestre levantar | Vinte segundos depois a câmera volta ao lugar |
+| Testes pedidos | O pedido na TV diria a todos quem está rolando no escuro | Não aparecem. Cada um recebe no próprio aparelho, e o resultado aberto cai na TV como qualquer dado |
+
 ## Folhas avulsas
 
 | Dúvida | Risco | Ficou |

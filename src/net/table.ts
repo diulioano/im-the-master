@@ -8,6 +8,8 @@ export type Snapshot = {
   view: View | null;
   log: LogView[];
   online: string[];
+  /** Tem uma tela da mesa aberta em algum lugar. */
+  stage: boolean;
   status: Status;
   reason?: string;
   /** false quando a tela inteira chegou de uma vez: nesse caso nada se anima. */
@@ -34,7 +36,7 @@ export interface TableClient {
 const LOG_KEPT = 400;
 
 export abstract class BaseTable implements TableClient {
-  protected snap: Snapshot = { view: null, log: [], online: [], status: "abrindo", live: false };
+  protected snap: Snapshot = { view: null, log: [], online: [], stage: false, status: "abrindo", live: false };
   private readonly fns = new Set<() => void>();
   private readonly logFns = new Set<(lines: LogView[]) => void>();
   private readonly signalFns = new Set<(s: Signal) => void>();
@@ -90,7 +92,7 @@ export abstract class BaseTable implements TableClient {
         break;
       }
       case "presentes":
-        this.set({ online: m.online });
+        this.set({ online: m.online, stage: m.stage });
         break;
       case "sinal":
         for (const fn of this.signalFns) fn(m.signal);
@@ -133,7 +135,11 @@ export class SocketTable extends BaseTable {
     if (document.visibilityState === "visible" && !this.closed && !this.ws) this.connect();
   };
 
-  constructor(private readonly tableId: string) {
+  constructor(
+    private readonly tableId: string,
+    /** Liga como a tela da mesa: só olha, e só recebe o que o grupo vê. */
+    private readonly stage = false,
+  ) {
     super();
     document.addEventListener("visibilitychange", this.wake);
     window.addEventListener("online", this.wake);
@@ -158,7 +164,7 @@ export class SocketTable extends BaseTable {
   }
 
   private open(): void {
-    const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/tables/${this.tableId}/ws`);
+    const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/tables/${this.tableId}/ws${this.stage ? "?tela" : ""}`);
     this.ws = ws;
     ws.onmessage = (e: MessageEvent<string>) => {
       clearTimeout(this.deadline);

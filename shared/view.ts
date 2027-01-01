@@ -14,7 +14,7 @@ import { FOG, cellOf, inside, type GameMap, type Room } from "./map";
 import type { Draft } from "./papers";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
-import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
+import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Stage, type Session, type Token } from "./room";
 import type { ConditionId, MonsterAttack, MonsterId, Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
 import { skyOf, type Bed, type Weather } from "./weather";
@@ -114,6 +114,8 @@ export type View = {
   zones: ZoneView[];
   /** As folhas avulsas, na ordem em que foram escritas. */
   papers: PaperView[];
+  /** O que o mestre mandou para a tela da mesa. Só ele e a própria tela recebem. */
+  stage: Stage | null;
 };
 
 export type ViewOptions = {
@@ -121,17 +123,28 @@ export type ViewOptions = {
   asPlayer?: boolean;
   /** Mapa que o mestre está editando, sem abrir para a mesa. */
   mapId?: string;
+  /** A TV no meio da mesa. Vê o que o grupo vê, de quem quer que seja a conta aberta nela. */
+  stage?: boolean;
 };
+
+/** Vê como mestre agora: nem espiando como jogador, nem na tela da mesa. */
+export const asMaster = (role: Member["role"], opts: ViewOptions): boolean => role === "mestre" && !opts.asPlayer && !opts.stage;
+/** De quem são os bilhetes que podem aparecer. Numa tela que outros olham, de ninguém. */
+export const readerOf = (userId: string, opts: ViewOptions): string | null => (opts.asPlayer || opts.stage ? null : userId);
 
 const airOf = (map: GameMap, seen?: string): Pick<MapView, "air" | "sounds"> => {
   const sky = map.weather && skyOf(map);
   return { ...(map.weather && sky ? { air: { weather: map.weather, sky: seen ? mask(sky, seen, "0") : sky } } : {}), ...(map.sounds ? { sounds: map.sounds } : {}) };
 };
 
-export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}): View | null {
-  const me = state.members[userId];
+export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = {}): View | null {
+  const me = state.members[viewerId];
   if (!me) return null;
-  const gm = me.role === "mestre" && !opts.asPlayer;
+  const gm = asMaster(me.role, opts);
+  /** Vê pelos olhos do grupo todo, e não pelos de um personagem. */
+  const party = me.role === "mestre" || opts.stage === true;
+  // A tela da mesa não é de ninguém: a ficha e a vida de quem entrou nela não aparecem por isso.
+  const userId = opts.stage ? "" : viewerId;
   const mapId = gm && opts.mapId && state.maps[opts.mapId] ? opts.mapId : state.activeMapId;
   const map = mapId ? state.maps[mapId] : undefined;
 
@@ -139,7 +152,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   for (const t of Object.values(state.tokens)) {
     if (t.mapId !== mapId) continue;
     // O mestre pensa no grupo; cada jogador só recebe o que os próprios olhos alcançam.
-    const seen = me.role === "mestre" ? tokenVisible(state, t) : tokenSeenBy(state, t, userId);
+    const seen = party ? tokenVisible(state, t) : tokenSeenBy(state, t, userId);
     if (!gm && !seen) continue;
     const sheet = t.charId ? state.sheets[t.charId] : undefined;
     const view: TokenView = {
@@ -194,7 +207,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   if (state.turn && mapId === state.activeMapId) {
     const canSee = (tokenId: string) => {
       const t = state.tokens[tokenId];
-      return gm || (t !== undefined && (me.role === "mestre" ? tokenVisible(state, t) : tokenSeenBy(state, t, userId)) && !disguised(t));
+      return gm || (t !== undefined && (party ? tokenVisible(state, t) : tokenSeenBy(state, t, userId)) && !disguised(t));
     };
     const current = state.turn.order[state.turn.at]!.tokenId;
     const { walk } = state.turn;
@@ -208,7 +221,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
   }
 
   return {
-    you: { userId, role: me.role, name: me.name },
+    you: { userId, role: opts.stage ? "jogador" : me.role, name: me.name },
     table: {
       id: state.table.id,
       name: state.table.name,
@@ -239,8 +252,8 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     tokens,
     sheets,
     turn,
-    undo: opts.asPlayer ? [] : state.recent.filter((c) => gm || c.by === userId).map((c) => c.id),
-    shade: map ? shadeFor(state, map.id, gm ? "mestre" : me.role === "mestre" ? "grupo" : { userId }) : null,
+    undo: opts.asPlayer || opts.stage ? [] : state.recent.filter((c) => gm || c.by === userId).map((c) => c.id),
+    shade: map ? shadeFor(state, map.id, gm ? "mestre" : party ? "grupo" : { userId }) : null,
     trial: trialFor(state, gm, userId),
     hands: [...state.hands],
     clocks: state.clocks.filter((c) => gm || !c.hidden).map((c) => ({ id: c.id, name: c.name, size: c.size, filled: c.filled, hidden: c.hidden })),
@@ -251,6 +264,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
       .filter((p) => gm || p.shown !== undefined)
       .sort((a, b) => a.at - b.at || a.title.localeCompare(b.title, "pt-BR"))
       .map((p) => ({ id: p.id, title: p.title, text: p.text, look: p.look, ...(p.art ? { art: p.art } : {}), ...(p.shown ? { shown: p.shown } : {}) })),
+    stage: gm || opts.stage ? { ...(state.stage.cover ? { cover: true } : {}), ...(state.stage.flat ? { flat: true } : {}), ...(state.stage.paper ? { paper: state.stage.paper } : {}) } : null,
   };
 }
 
@@ -335,8 +349,7 @@ export type Signal = { x: number; y: number; who: string; color: string | null }
 export function signalFor(state: RoomState, at: { x: number; y: number }, from: { userId: string; opts: ViewOptions }, to: { userId: string; opts: ViewOptions }): Signal | null {
   const [me, you] = [state.members[from.userId], state.members[to.userId]];
   if (!me || !you) return null;
-  const isGm = (role: Member["role"], opts: ViewOptions) => role === "mestre" && !opts.asPlayer;
-  const [mine, yours] = [isGm(me.role, from.opts), isGm(you.role, to.opts)];
+  const [mine, yours] = [asMaster(me.role, from.opts), asMaster(you.role, to.opts)];
   const mapOf = (gm: boolean, opts: ViewOptions) => (gm && opts.mapId && state.maps[opts.mapId] ? opts.mapId : state.activeMapId);
   const mapId = mapOf(mine, from.opts);
   const map = mapId ? state.maps[mapId] : undefined;
@@ -372,7 +385,8 @@ export type ServerMessage =
   | { t: "tudo"; view: View; log: LogView[]; cmdId?: string }
   | { t: "mudou"; patch?: Patch; log?: LogView[]; cmdId?: string }
   | { t: "erro"; error: string; cmdId?: string }
-  | { t: "presentes"; online: string[] }
+  /** `stage`: tem uma tela da mesa aberta em algum lugar. Ela não conta como gente. */
+  | { t: "presentes"; online: string[]; stage: boolean }
   | { t: "sinal"; signal: Signal }
   | { t: "figurinha"; userId: string; sticker: StickerId }
   | { t: "fora"; reason: string };

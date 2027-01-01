@@ -18,7 +18,7 @@ export const EmailSchema = z
 export const NameSchema = z.string().trim().min(2, "Use pelo menos 2 letras.").max(28, "Use no máximo 28 letras.");
 
 /** Destino depois do login. Só caminhos nossos, para o link não virar redirecionador. */
-export const NextSchema = z.string().regex(/^\/(convite|mesa)\/[A-Za-z0-9_-]{1,64}$/);
+export const NextSchema = z.string().regex(/^\/(convite\/[A-Za-z0-9_-]{1,64}|mesa\/[A-Za-z0-9_-]{1,64}(\/tela)?)$/);
 
 export const StartLoginSchema = z.object({ email: EmailSchema, next: NextSchema.optional() });
 export const VerifyLoginSchema = z.object({ token: z.string().min(20).max(100) });

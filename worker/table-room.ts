@@ -7,7 +7,7 @@ import { cryptoRng } from "../shared/dice";
 import { changedRows, hydrate, type Row } from "../shared/persist";
 import { CommandSchema, addMember, apply, emptyRoom, removeMember, type LogEntry, type RoomState } from "../shared/room";
 import { withEverySample } from "../shared/sample";
-import { isSticker, logFor, patchBetween, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
+import { asMaster, isSticker, logFor, patchBetween, readerOf, signalFor, viewFor, type ClientMessage, type LogView, type ServerMessage, type View, type ViewOptions } from "../shared/view";
 import { randomId } from "./crypto";
 import type { Env } from "./env";
 
@@ -77,7 +77,9 @@ export class TableRoom extends DurableObject<Env> {
 
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [userId]);
-    server.serializeAttachment({ userId, sessionId, checkedAt: Date.now(), opts: {} } satisfies Seat);
+    // Já nasce como tela: se pedisse depois, a primeira mensagem levaria à TV a visão inteira do mestre.
+    const opts: ViewOptions = new URL(request.url).searchParams.has("tela") ? { stage: true } : {};
+    server.serializeAttachment({ userId, sessionId, checkedAt: Date.now(), opts } satisfies Seat);
     this.sendAll(server);
     this.announce();
     return new Response(null, { status: 101, webSocket: client });
@@ -105,6 +107,8 @@ export class TableRoom extends DurableObject<Env> {
     // Daqui para baixo não há await: ler, aplicar e gravar acontecem de uma vez.
     const state = this.state;
     if (!state?.members[seat.userId]) return this.kick(ws, "Você não está mais nesta mesa.");
+
+    if (seat.opts.stage) return this.send(ws, { t: "erro", error: "A tela da mesa só mostra.", ...(msg.t === "cmd" ? { cmdId: msg.cmdId } : {}) });
 
     if (msg.t === "ver") {
       const opts: ViewOptions = { ...(msg.asPlayer === true ? { asPlayer: true } : {}), ...(typeof msg.mapId === "string" ? { mapId: msg.mapId } : {}) };
@@ -204,8 +208,8 @@ export class TableRoom extends DurableObject<Env> {
   }
 
   private visibleLog(entries: LogEntry[], view: View, opts: ViewOptions): LogView[] {
-    const gm = view.you.role === "mestre" && !opts.asPlayer;
-    return entries.map((e) => logFor(e, gm, opts.asPlayer ? null : view.you.userId)).filter((e) => e !== null);
+    const gm = asMaster(view.you.role, opts);
+    return entries.map((e) => logFor(e, gm, readerOf(view.you.userId, opts))).filter((e) => e !== null);
   }
 
   private sendAll(ws: WebSocket): void {
@@ -222,8 +226,9 @@ export class TableRoom extends DurableObject<Env> {
 
   private announce(leaving?: WebSocket): void {
     const sockets = this.ctx.getWebSockets().filter((ws) => ws !== leaving && ws.readyState === WebSocket.OPEN);
-    const online = [...new Set(sockets.map((ws) => (ws.deserializeAttachment() as Seat).userId))];
-    for (const ws of sockets) this.send(ws, { t: "presentes", online });
+    const seats = sockets.map((ws) => ws.deserializeAttachment() as Seat);
+    const online = [...new Set(seats.filter((s) => !s.opts.stage).map((s) => s.userId))];
+    for (const ws of sockets) this.send(ws, { t: "presentes", online, stage: seats.some((s) => s.opts.stage) });
   }
 
   private send(ws: WebSocket, msg: ServerMessage): void {

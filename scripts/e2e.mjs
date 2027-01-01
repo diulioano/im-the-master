@@ -2,7 +2,7 @@
  * Percorre o caminho real contra um `wrangler dev` já aberto: login, convite,
  * sockets, revelar, mover, rolar, desfazer, teste contra a morte, porta, bilhete,
  * sinal no mapa, figurinha, mão, teste pedido, escuridão, relógio, devolver o que
- * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, bando, mapa em arquivo, resumo, cair e voltar.
+ * saiu da mesa, reforço no combate, a vez de quem joga, gastos e descanso, tesouro, folha avulsa, tela da mesa, bando, mapa em arquivo, resumo, cair e voltar.
  *   pnpm dev:cf            (num terminal)
  *   node scripts/e2e.mjs   (em outro)
  */
@@ -25,8 +25,8 @@ async function person(name) {
   return { name, api, jar };
 }
 
-function connect(who, tableId, origin = BASE) {
-  const ws = new WebSocket(`${BASE.replace("http", "ws")}/api/tables/${tableId}/ws`, { headers: { Origin: origin, Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
+function connect(who, tableId, origin = BASE, query = "") {
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/api/tables/${tableId}/ws${query}`, { headers: { Origin: origin, Cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
   const seat = { view: null, log: [], frames: [], out: null, ws };
   const waiting = new Map();
   let opened;
@@ -356,6 +356,27 @@ await g.send({ t: "folha.mostrar", paperId: leaf.id, on: false });
 await settle();
 assert.equal(p.view.papers.length, 0, "recolhida, sai da mão");
 console.log("ok  folha avulsa");
+
+// A TV, aberta com a conta do mestre e com a de quem joga: as duas mostram a mesma coisa.
+const tv = connect(gm, table, BASE, "?tela");
+const tablet = connect(lia, table, BASE, "?tela");
+await Promise.all([tv.ready, tablet.ready]);
+await settle();
+assert.ok(!/Refeitório|Mina do Uivo|"monster"|"maxHp"/.test(JSON.stringify(tv.frames)), "nem na primeira mensagem a visão do mestre chega à TV");
+assert.ok(!JSON.stringify(tablet.frames).includes(letter), "bilhete de quem abriu a tela não aparece nela");
+assert.deepEqual({ ...tv.view, you: 0 }, { ...tablet.view, you: 0 });
+const present = g.frames.findLast((f) => f.t === "presentes");
+assert.ok(present.stage && present.online.length === 2, "a TV não conta como gente");
+assert.equal((await tv.send({ t: "tela.por", cover: true })).t, "erro", "a tela só mostra");
+await g.send({ t: "tela.por", cover: true });
+await settle();
+assert.deepEqual([tv.view.stage, tablet.view.stage, p.view.stage], [{ cover: true }, { cover: true }, null]);
+await g.send({ t: "tela.por", cover: false });
+tv.ws.close();
+tablet.ws.close();
+await settle();
+assert.equal(g.frames.findLast((f) => f.t === "presentes").stage, false);
+console.log("ok  tela da mesa");
 
 // O maior mapa que existe, para caber numa mensagem só; e um bando posto num clique.
 const big = { name: "Campo aberto", w: 60, h: 60, terrain: "g".repeat(3600), height: "0".repeat(3600), dark: "01".repeat(1800), rooms: [{ name: "Tudo", cells: [...Array(3600).keys()], notes: "n".repeat(2000) }], zones: [], pieces: Array.from({ length: 290 }, (_, i) => ({ kind: "monstro", monster: "orc", look: "orc", x: i % 60, y: Math.floor(i / 60), name: `Orc ${i + 1}`, hidden: true, ac: 14, attacks: [{ name: "Machado grande", hit: 6, dmg: "1d12+4", type: "cortante", strike: "corte" }] })) };

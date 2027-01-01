@@ -1,5 +1,5 @@
 /** Como jogar, em um minuto. O mesmo texto serve à página /comecar e ao folheto que abre dentro da mesa. */
-import { Dices, Search, Smile, type LucideIcon } from "lucide-react";
+import { Dices, Search, Smile, type LucideIcon, Tv } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CharacterSummary } from "../../shared/character";
 import { Btn, Cutout, Dialog, InkIcon } from "../ui/kit";
@@ -212,6 +212,15 @@ const STEPS: Record<Side, Step[]> = {
       text: (
         <>
           Em <On>Folhas</On>, no diário, escreva a carta do vilão ou o cartaz da taverna. <On>Mostrar na mesa</On> abre a folha na tela de todos, e ela fica guardada para quem quiser reler.
+        </>
+      ),
+    },
+    {
+      title: "Ponha o mapa na TV",
+      art: button(Tv),
+      text: (
+        <>
+          Jogando todos na mesma sala? No nome da mesa, <On>Abrir a tela</On> abre uma janela só com o que o grupo vê. De lá ninguém joga: é você que cobre, mostra folhas e revela, daqui.
         </>
       ),
     },

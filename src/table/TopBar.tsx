@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, Tv, UserPlus } from "lucide-react";
 import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
@@ -59,9 +59,11 @@ type Props = {
   onRecap?: (() => void) | undefined;
   /** No celular do mestre a busca não cabe no alto: mora aqui. */
   onFind?: (() => void) | undefined;
+  /** Abre a tela da mesa, para a TV. */
+  onStage?: (() => void) | undefined;
 };
 
-export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Props) {
+export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind, onStage }: Props) {
   const { view, gm, run, online, say, writeTo, help } = useTable();
   const calm = useCalm();
   const volume = useVolume();
@@ -188,6 +190,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                     {NOTICE === "vibra" ? "Vibrar quando me chamarem" : "Avisar também fora desta aba"}
                   </label>
                 )}
+                {gm && onStage && <StageRemote onOpen={() => (close(), onStage())} />}
                 <button type="button" className="link w-fit" onClick={() => (close(), help())}>
                   Como usar a mesa
                 </button>
@@ -308,6 +311,63 @@ function Ambience({ className = "" }: { className?: string }) {
       </label>
       {level > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume do som de fundo" min={0.1} max={1} step={0.1} value={level} onChange={(e) => setAmbience(Number(e.target.value))} />}
     </div>
+  );
+}
+
+/** O controle da TV. Só aparece inteiro com uma tela ligada: antes disso não há o que comandar. */
+function StageRemote({ onOpen }: { onOpen: () => void }) {
+  const { view, run, staged } = useTable();
+  const { cover = false, flat = false } = view.stage ?? {};
+  return (
+    <section className="border-t border-grid pt-3" aria-labelledby="tela-da-mesa">
+      <h2 id="tela-da-mesa" className="font-hand text-base font-semibold text-pen">
+        Tela da mesa {staged && <span className="marked px-1 text-sm">ligada</span>}
+      </h2>
+      <p className="mt-0.5 text-sm text-graphite">Para a TV ou o tablet que todos olham juntos: o mapa como o grupo vê, sem caderno nem ferramentas.</p>
+      {staged && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="size-4 accent-pen" checked={cover} onChange={(e) => void run({ t: "tela.por", cover: e.target.checked })} />
+            Cobrir com a capa
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="size-4 accent-pen" checked={flat} onChange={(e) => void run({ t: "tela.por", flat: e.target.checked })} />
+            Mapa visto de cima
+          </label>
+        </div>
+      )}
+      <Btn small className="mt-2" onClick={onOpen}>
+        <Tv size={16} strokeWidth={2.6} /> {staged ? "Abrir mais uma" : "Abrir a tela"}
+      </Btn>
+    </section>
+  );
+}
+
+/** O que está por cima do mapa na TV, que o mestre pode nem estar vendo de onde senta. */
+export function OnStage() {
+  const { view, gm, run, staged } = useTable();
+  const { cover, paper: paperId } = view.stage ?? {};
+  const paper = view.papers.find((p) => p.id === paperId);
+  if (!gm || !staged || !(cover || paper)) return null;
+  return (
+    <p role="status" className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 bg-marker px-3 py-1 font-hand font-semibold text-pen">
+      {paper && (
+        <span>
+          Na tela da mesa: “{paper.title}”.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => void run({ t: "tela.por", paperId: null })}>
+            Tirar
+          </button>
+        </span>
+      )}
+      {cover && (
+        <span>
+          A tela da mesa está coberta.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => void run({ t: "tela.por", cover: false })}>
+            Descobrir
+          </button>
+        </span>
+      )}
+    </p>
   );
 }
 

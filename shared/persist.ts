@@ -3,7 +3,7 @@ import { SCHEMA_VERSION, type RoomState } from "./room";
 
 export type Row = { kind: string; id: string; json: string };
 const COLLECTIONS = ["members", "maps", "tokens", "sheets", "papers"] as const;
-const SINGLES = ["schema", "table", "activeMapId", "turn", "session", "recent", "trial", "hands", "clocks", "recap", "gone", "zones"] as const;
+const SINGLES = ["schema", "table", "activeMapId", "turn", "session", "recent", "trial", "hands", "clocks", "recap", "gone", "zones", "stage"] as const;
 
 export function changedRows(prev: RoomState | null, next: RoomState): { put: Row[]; del: { kind: string; id: string }[] } {
   const put: Row[] = [];
@@ -33,5 +33,6 @@ export function hydrate(rows: Row[]): RoomState | null {
   state.recap ??= null;
   state.gone ??= [];
   state.zones ??= [];
+  state.stage ??= {};
   return state as RoomState;
 }
