@@ -553,7 +553,7 @@ describe("permissões", () => {
     const m = map().id;
     const t = foe("Goblin").id;
     return [
-      { t: "ficha.subir", sheetId: "x", to: 4, hp: "media" },
+      { t: "ficha.subir", sheetId: "x", to: 4, hp: "media" }, { t: "mapa.clima", mapId: m, weather: "neve", sounds: ["vento"] },
       { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },

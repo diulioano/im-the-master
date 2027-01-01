@@ -10,13 +10,14 @@ import { derive, summaryOf, type Character, type CharacterSummary } from "./char
 import { focusOf, type FocusDue } from "./focus";
 import type { Death } from "./life";
 import { isLamp, isLit, shadeFor, type Shade } from "./light";
-import { FOG, cellOf, inside, type Room } from "./map";
+import { FOG, cellOf, inside, type GameMap, type Room } from "./map";
 import type { Draft } from "./papers";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Session, type Token } from "./room";
 import type { ConditionId, MonsterAttack, MonsterId, Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
+import { skyOf, type Bed, type Weather } from "./weather";
 import { zoneEnd, zoneLeft, type Spot, type Zone, type ZoneEnd } from "./zones";
 
 export type TokenView = {
@@ -51,7 +52,7 @@ export type TokenView = {
   ac?: number;
   attacks?: MonsterAttack[];
 };
-export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string };
+export type MapView = { id: string; name: string; w: number; h: number; terrain: string; height: string; revealed: string; rooms: Room[]; /** Só o mestre: onde ele pintou escuro. */ dark?: string; /** O que cai, e em que quadrados. */ air?: { weather: Weather; sky: string }; sounds?: Bed[] };
 export type SheetView = { id: string; ownerId: string; owner: string; death?: Death; /** Tem Inspiração guardada. */ inspired?: true } & ({ full: true; data: Character; /** O que já foi gasto; sem o campo, nada. */ spent?: Spent } | { full: false; data: CharacterSummary });
 export type TurnView = {
   round: number;
@@ -120,6 +121,11 @@ export type ViewOptions = {
   asPlayer?: boolean;
   /** Mapa que o mestre está editando, sem abrir para a mesa. */
   mapId?: string;
+};
+
+const airOf = (map: GameMap, seen?: string): Pick<MapView, "air" | "sounds"> => {
+  const sky = map.weather && skyOf(map);
+  return { ...(map.weather && sky ? { air: { weather: map.weather, sky: seen ? mask(sky, seen, "0") : sky } } : {}), ...(map.sounds ? { sounds: map.sounds } : {}) };
 };
 
 export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}): View | null {
@@ -215,7 +221,7 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
     maps: gm ? Object.values(state.maps).map((m) => ({ id: m.id, name: m.name, active: m.id === state.activeMapId })) : [],
     map: map
       ? gm
-        ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms, ...(map.dark ? { dark: map.dark } : {}) }
+        ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms, ...(map.dark ? { dark: map.dark } : {}), ...airOf(map) }
         : {
             id: map.id,
             // O nome do mapa pode entregar a surpresa ("Covil do dragão").
@@ -226,6 +232,8 @@ export function viewFor(state: RoomState, userId: string, opts: ViewOptions = {}
             height: mask(map.height, map.revealed, "0"),
             revealed: map.revealed,
             rooms: [],
+            // Debaixo da névoa nem a neve aparece: ela diria o que é céu aberto.
+            ...airOf(map, map.revealed),
           }
       : null,
     tokens,

@@ -11,6 +11,7 @@ import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, MIN_SIDE, ROOM_NOTES_MAX, TERRAINS, TO
 import { AREA_SHAPES, MONSTER_IDS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "./srd";
 import type { Token } from "./room";
 import type { View } from "./view";
+import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
 import { ZONES_MAX, shifted, type Zone } from "./zones";
 
 export const MAP_KIND = "im-the-master/mapa";
@@ -39,6 +40,8 @@ export const MapFileSchema = z
     terrain: z.string().refine((s) => [...s].every((t) => Object.hasOwn(TERRAINS, t))),
     height: z.string().regex(new RegExp(`^[0-${MAX_HEIGHT}]*$`)),
     dark: z.string().regex(/^[01]*$/).optional(),
+    weather: z.enum(WEATHER_IDS).optional(),
+    sounds: z.array(z.enum(BED_IDS)).max(BEDS_MAX).optional(),
     rooms: z
       .array(z.object({ name: z.string().trim().min(1).max(40), cells: z.array(z.number().int().min(0)).min(1).max(MAX_SIDE ** 2), aloud: z.string().trim().max(ALOUD_MAX).optional(), notes: z.string().trim().max(ROOM_NOTES_MAX).optional() }))
       .max(ROOMS_MAX),
@@ -71,6 +74,8 @@ export function mapFileOf(view: View): MapFile | null {
     terrain: map.terrain,
     height: map.height,
     ...(map.dark?.includes("1") ? { dark: map.dark } : {}),
+    ...(map.air ? { weather: map.air.weather } : {}),
+    ...(map.sounds ? { sounds: map.sounds } : {}),
     rooms: map.rooms.map(({ name, cells, aloud, notes }) => ({ name, cells, ...(aloud ? { aloud } : {}), ...(notes ? { notes } : {}) })),
     pieces,
     // Com prazo, com dono ou colada numa peça, a área é de uma luta que já passou.
@@ -109,8 +114,8 @@ export function aboutMap(m: MapFile): string {
 
 /** Tudo com identidade nova: o mesmo arquivo pode entrar duas vezes. Nasce coberto. */
 export function unpackMap(m: MapFile, newId: () => string): { map: GameMap; tokens: Token[]; zones: Zone[] } {
-  const { name, w, h, terrain, height, dark } = m;
-  const map: GameMap = { id: newId(), name, w, h, terrain, height, revealed: "0".repeat(w * h), ...(dark ? { dark } : {}), rooms: m.rooms.map((r) => ({ id: newId(), name: r.name, cells: [...new Set(r.cells)], ...(r.aloud ? { aloud: r.aloud } : {}), ...(r.notes ? { notes: r.notes } : {}) })) };
+  const { name, w, h, terrain, height, dark, weather, sounds } = m;
+  const map: GameMap = { id: newId(), name, w, h, terrain, height, revealed: "0".repeat(w * h), ...(dark ? { dark } : {}), ...(weather ? { weather } : {}), ...(sounds?.length ? { sounds } : {}), rooms: m.rooms.map((r) => ({ id: newId(), name: r.name, cells: [...new Set(r.cells)], ...(r.aloud ? { aloud: r.aloud } : {}), ...(r.notes ? { notes: r.notes } : {}) })) };
   const tokens = m.pieces.map((p): Token => {
     const size = p.kind === "monstro" ? monsterOf(p.monster).size : 1;
     const at = { id: newId(), mapId: map.id, x: Math.min(p.x, w - size), y: Math.min(p.y, h - size), size, kind: p.kind, look: p.look, name: p.name, hidden: p.hidden ?? false, conditions: [], ...(p.lit !== undefined ? { lit: p.lit } : {}) };

@@ -4,6 +4,7 @@ import type { RoomState, Token } from "./room";
 import { PAPERS_MAX } from "./papers";
 import { LEAVES, SCRIPTS } from "./sample.text";
 import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
+import type { Bed, Weather } from "./weather";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 type Sample = {
@@ -26,6 +27,8 @@ type Sample = {
   rest?: string;
   /** Salas cobertas de céu, onde a luz do dia não entra, e os terrenos que escurecem nelas. */
   dark: { rooms: string[]; terrain: string };
+  weather: Weather;
+  sounds: Bed[];
 };
 
 const drawing = (text: string): string[] => text.trim().split("\n");
@@ -76,6 +79,8 @@ nnnnnnnnnnnnnnnnnnnnrrrrrrrr`),
     ["Lago fundo", [[19, 10, 27, 17]]],
   ],
   dark: { rooms: ["Boca da mina", "Refeitório", "Capela soterrada", "Lago fundo"], terrain: "prma" },
+  weather: "neve",
+  sounds: ["vento"],
 };
 
 /** Partido ao meio no recife: a popa ficou em cima da pedra, seca; a proa afundou mais para o lado. */
@@ -148,6 +153,8 @@ gggggggssssSSSUUAAAAaaaaaaDDDDDDDDDDDDDDDD`),
   ],
   rest: "Mar aberto",
   dark: { rooms: ["Cabine do capitão", "Porão alagado", "Alojamento", "Paiol"], terrain: "NBcAGX" },
+  weather: "chuva",
+  sounds: ["mar", "chuva"],
 };
 
 /** Palácio de mármore com jardins de rosas, espelhos d'água, salão do trono elevado, galeria, observatório e cofre real. */
@@ -276,6 +283,8 @@ VV####VVVV#####ddMMQQQZQQQMMdd#####VVVV####VV`),
   ],
   rest: "Muralhas e jardins",
   dark: { rooms: ["Salão do Trono", "Galeria dos Retratos", "Cofre da Coroa", "Aposentos Reais", "Observatório Arcano"], terrain: "QYZM=+@Xe" },
+  weather: "polen",
+  sounds: [],
 };
 
 const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE };
@@ -319,7 +328,7 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
   const open = new Set(rooms[0]!.cells);
   const inner = cellsOf(sample.dark.rooms);
   const dark = [...terrain].map((t, c) => (inner.has(c) && sample.dark.terrain.includes(t) ? "1" : "0")).join("");
-  const map: GameMap = { id: mapId, name: sample.name, w, h, terrain, height: height.join(""), revealed: [...terrain].map((_, c) => (open.has(c) ? "1" : "0")).join(""), dark, rooms };
+  const map: GameMap = { id: mapId, name: sample.name, w, h, terrain, height: height.join(""), revealed: [...terrain].map((_, c) => (open.has(c) ? "1" : "0")).join(""), dark, rooms, weather: sample.weather, ...(sample.sounds.length ? { sounds: [...sample.sounds] } : {}) };
 
   const tokens: Record<string, Token> = { ...state.tokens };
   const add = (t: Omit<Token, "id" | "mapId" | "conditions">) => {

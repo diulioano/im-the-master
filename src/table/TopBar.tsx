@@ -4,12 +4,14 @@ import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile 
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
-import type { TokenView } from "../../shared/view";
+import type { MapView, TokenView } from "../../shared/view";
+import { BEDS, BEDS_MAX, BED_IDS, WEATHERS, WEATHER_IDS, type Bed, type Weather } from "../../shared/weather";
 import type { Board } from "../board/board";
 import { Btn, Cutout, Dialog, Field, Paper } from "../ui/kit";
 import { setCalm, useCalm } from "../ui/motion";
 import { NOTICE, setNotice, useNotice } from "../ui/notice";
 import { saveFile } from "../ui/save";
+import { AMBIENCE_USUAL, setAmbience, useAmbience } from "../ui/ambience";
 import { play, setSound, setVolume, useVolume } from "../ui/sound";
 import { Reactions } from "./Stickers";
 import { useTable } from "./ctx";
@@ -179,6 +181,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                   </label>
                   {volume > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume dos sons" min={0.1} max={1} step={0.1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => play("sinal")} />}
                 </div>
+                <Ambience className="-mt-2" />
                 {NOTICE && (
                   <label className="-mt-2 flex items-center gap-2">
                     <input type="checkbox" className="size-4 accent-pen" checked={notice} onChange={(e) => void setNotice(e.target.checked).then((ok) => ok || say("O navegador bloqueou os avisos. Libere no cadeado, ao lado do endereço."))} />
@@ -223,6 +226,7 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
                     ))}
                   </ul>
                   <p className="mt-2 font-body text-sm font-normal text-graphite">Clique no nome para preparar o mapa sem ninguém ver.</p>
+                  {map && <Mood map={map} />}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <Btn small onClick={() => (close(), setMaking(true))}>
                       Folha nova
@@ -290,6 +294,51 @@ export function TopBar({ onLeave, onInvite, kick, lookAt, onRecap, onFind }: Pro
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** O fundo sonoro tem chave própria: quem quer os dados pode não querer vento na chamada de voz. */
+function Ambience({ className = "" }: { className?: string }) {
+  const level = useAmbience();
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 ${className}`}>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" className="size-4 accent-pen" checked={level > 0} onChange={(e) => setAmbience(e.target.checked ? AMBIENCE_USUAL : 0)} />
+        Som de fundo do mapa
+      </label>
+      {level > 0 && <input type="range" className="h-6 w-28 accent-pen" aria-label="Volume do som de fundo" min={0.1} max={1} step={0.1} value={level} onChange={(e) => setAmbience(Number(e.target.value))} />}
+    </div>
+  );
+}
+
+/** O clima e o som do mapa aberto. Muda na hora, para o mestre escolher vendo. */
+function Mood({ map }: { map: MapView }) {
+  const { run } = useTable();
+  const weather = map.air?.weather ?? null;
+  const sounds = map.sounds ?? [];
+  const set = (part: { weather?: Weather | null; sounds?: Bed[] }) => void run({ t: "mapa.clima", mapId: map.id, weather, sounds, ...part });
+  return (
+    <details className="mt-3 border-t border-grid pt-2.5 font-body font-normal">
+      <summary className="link w-fit text-sm">Clima e som</summary>
+      <p className="label mt-2 mb-1 text-sm">O que cai</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Clima do mapa">
+        {WEATHER_IDS.map((w) => (
+          <Btn key={w} small aria-pressed={weather === w} onClick={() => set({ weather: weather === w ? null : w })}>
+            {WEATHERS[w]}
+          </Btn>
+        ))}
+      </div>
+      <p className="label mt-2.5 mb-1 text-sm">O que se ouve</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Som de fundo do mapa">
+        {BED_IDS.map((b) => (
+          <Btn key={b} small aria-pressed={sounds.includes(b)} onClick={() => set({ sounds: sounds.includes(b) ? sounds.filter((s) => s !== b) : [...sounds, b].slice(-BEDS_MAX) })}>
+            {BEDS[b]}
+          </Btn>
+        ))}
+      </div>
+      <p className="mt-2 mb-1 text-sm text-graphite">Cada um liga o som no próprio aparelho:</p>
+      <Ambience className="text-sm" />
+    </details>
   );
 }
 

@@ -291,6 +291,20 @@ Regras do SRD 5.1 usadas: dado de vida soma CON e nunca tira PV; no descanso lon
 
 `shared/rest.ts` lista o que cada classe e raça gasta. Um teste confere que todo poder contado existe nas características daquele nível. Intervenção divina ficou de fora: quando dá certo, volta em sete dias, e não num descanso. A Canção de descanso do bardo também: quem ganha o dado extra soma em "Cura".
 
+## Clima e som de fundo
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Onde a neve cai | Nevar dentro da mina estraga a cena | Cada terreno é de dentro ou de fora, e o que o mestre pintou escuro conta como coberto. Se tudo lá fora está escuro, é noite, e continua caindo |
+| O jogador vê a neve sobre a névoa? | Ela desenharia o que é céu aberto no mapa coberto | O servidor só manda os quadrados já revelados |
+| Redesenhar o mapa a cada floco | Celular esquenta e a bateria vai embora | Uma folha transparente por cima, só com os flocos, a 30 quadros por segundo e parada em aba escondida |
+| Animações desligadas | Flocos parados no ar não dizem nada | Nada cai. O som não depende disso |
+| Som ligado de surpresa | Numa chamada de voz, o vento entra no microfone de todo mundo | Desligado até a pessoa ligar, separado dos sons de dado e golpe, com volume próprio |
+| Arquivos de áudio | Peso e licença | Tudo feito no navegador com ruído filtrado: nenhum arquivo. Os estalos e pingos caem ao acaso, para não se ouvir a repetição |
+| Volume | O fundo cobrir o aviso de que é a sua vez | Medido: cada fundo fica bem abaixo dos sons de golpe e de vez |
+| Mapas que já existem | Começar a nevar na campanha de alguém | Continuam sem clima. Só os mapas prontos novos já vêm com o deles: neve na mina, chuva no naufrágio, pólen no palácio |
+| Efeito nas regras | Chuva forte atrapalha Percepção, na regra | Só enfeite. O mestre pede o teste com desvantagem, se quiser |
+
 ## Subir de nível
 
 | Dúvida | Risco | Ficou |

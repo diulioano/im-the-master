@@ -22,6 +22,7 @@ import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
 import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
+import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
 import { ZONES_MAX, recount, shifted, since, type Spot, type Zone } from "./zones";
 
 export const SCHEMA_VERSION = 1;
@@ -190,6 +191,8 @@ export const CommandSchema = z.discriminatedUnion("t", [
   /** Um mapa que veio de um arquivo: ver map-file.ts. */
   z.object({ t: z.literal("mapa.trazer"), map: MapFileSchema }),
   z.object({ t: z.literal("mapa.editar"), mapId: id, name: mapName.optional(), w: side.optional(), h: side.optional() }),
+  /** O que cai sobre o mapa e o que se ouve nele. Cada aparelho decide se mostra e se toca. */
+  z.object({ t: z.literal("mapa.clima"), mapId: id, weather: z.enum(WEATHER_IDS).nullable(), sounds: z.array(z.enum(BED_IDS)).max(BEDS_MAX) }),
   z.object({ t: z.literal("mapa.abrir"), mapId: id }),
   z.object({ t: z.literal("mapa.apagar"), mapId: id }),
   z.object({ t: z.literal("mapa.pintar"), mapId: id, cells, terrain: terrain.optional(), height: z.number().int().min(0).max(MAX_HEIGHT).optional() }),
@@ -594,6 +597,13 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
         if (t.mapId === map.id && !inside(next, t.x, t.y)) tokens[t.id] = { ...t, x: Math.min(t.x, next.w - 1), y: Math.min(t.y, next.h - 1) };
       const cut = next.w < map.w || next.h < map.h;
       return done({ ...putMap(next), tokens, ...(cut ? { zones: state.zones.map((q) => (q.mapId === map.id ? { ...q, ...shifted(next, q, 0, 0) } : q)) } : {}) });
+    }
+    case "mapa.clima": {
+      const map = state.maps[cmd.mapId];
+      if (!map) return fail("Mapa não encontrado.");
+      const { weather: _, sounds: __, ...rest } = map;
+      const sounds = [...new Set(cmd.sounds)];
+      return done(putMap({ ...rest, ...(cmd.weather ? { weather: cmd.weather } : {}), ...(sounds.length ? { sounds } : {}) }));
     }
     case "mapa.abrir": {
       if (!state.maps[cmd.mapId]) return fail("Mapa não encontrado.");

@@ -198,6 +198,15 @@ const STEPS: Record<Side, Step[]> = {
       ),
     },
     {
+      title: "Dê o clima",
+      art: look("pinheiro"),
+      text: (
+        <>
+          No nome do mapa, <On>Clima e som</On> faz nevar, chover ou subir brasa, e põe vento, mar ou fogueira no fundo. Cada pessoa liga o som no próprio aparelho.
+        </>
+      ),
+    },
+    {
       title: "Mostre a carta",
       art: icon("livro"),
       text: (

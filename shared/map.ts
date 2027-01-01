@@ -1,4 +1,5 @@
 /** Grade única do mapa. Cada camada é uma string com um caractere por tile. */
+import type { Bed, Weather } from "./weather";
 
 export const TERRAINS = {
   ".": { id: "vazio", name: "Vazio", height: 0 },
@@ -110,6 +111,8 @@ export type GameMap = {
   /** "1" = sem luz própria. Sem o campo, o mapa inteiro é claro. */
   dark?: string;
   rooms: Room[];
+  weather?: Weather;
+  sounds?: Bed[];
 };
 
 export const cellOf = (m: { w: number }, x: number, y: number): number => y * m.w + x;

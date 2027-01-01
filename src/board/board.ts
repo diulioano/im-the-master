@@ -22,6 +22,7 @@ import { DICE_MS, FLOAT_MS, HURT_MS, STILL_MS, attackerPose, dodgePose, hurtPose
 import { isCalm } from "../ui/motion";
 import { byFinger } from "../ui/touch";
 import type { Cue, CueOptions } from "../ui/sound";
+import type { Lens } from "./weather";
 import { TEX, animSideTexture, animTexture, blast, danger, gloom, scribble, sideTexture, terrainFrame, topTexture, vellum, zoneTexture } from "./textures";
 
 /** `brush`: o lado do pincel. `shape`: o que o arrasto marca; sem ele, a pincelada. */
@@ -275,6 +276,12 @@ export class Board {
     this.flush();
     for (const t of this.timers) clearTimeout(t);
     cancelAnimationFrame(this.raf);
+  }
+
+  /** Por onde a tela está olhando, para o clima cair no lugar certo sem redesenhar o mapa. */
+  lens(): Lens | null {
+    const { map } = this;
+    return map && this.width ? { b: this.basis(), map, width: this.width, height: this.height, floor: (c) => this.groundAt(map, c) } : null;
   }
 
   /** Menos movimento: os números e o resultado continuam, o resto fica parado. */

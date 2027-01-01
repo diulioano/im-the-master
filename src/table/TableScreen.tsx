@@ -15,6 +15,7 @@ import { Board, naturalHeight, type Aim, type BoardEvents, type Tool } from "../
 import type { TableClient } from "../net/table";
 import { Btn, Paper } from "../ui/kit";
 import { useCalm } from "../ui/motion";
+import { Sky } from "./Sky";
 import { useCall } from "../ui/notice";
 import { play } from "../ui/sound";
 import { byFinger, useAwake } from "../ui/touch";
@@ -1088,6 +1089,7 @@ function Open({ client, onLeave, invite, kick, banner, view, log, online, live, 
     <Ctx.Provider value={ctx}>
       <main className="relative h-full overflow-hidden bg-desk">
         <canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" role="img" aria-label={view.map ? "Mapa da mesa. Arraste para mover a vista; as peças também estão no varal e no caderno." : "Tapete vazio"} />
+        <Sky board={() => board.current} />
 
         <div aria-hidden className="lamp pointer-events-none absolute inset-0" />
 
