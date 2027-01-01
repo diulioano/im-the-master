@@ -290,7 +290,13 @@ Doze terrenos (convés, tábuas podres, casco de navio, mar fundo, ondas, redemo
 | Trazer o mapa e já abrir para todos | Interrompe a cena em que o grupo está | Os jogadores continuam onde estão até o mestre pôr na mesa |
 | Mar inteiro em movimento | Cada quadrado vivo repintava os vizinhos vivos da frente, e o naufrágio travava a tela do mestre a cada passo da animação | Quem também se mexe fica para a própria vez, em `paintAnimated` |
 
-Sobram cinco letras maiúsculas para terreno: I, J, Q, Y e Z. Depois delas, a camada precisa de outro formato.
+## Palácio, corte e símbolos de terreno
+
+Doze terrenos novos (xadrez real, mosaico dourado, parede de mármore, vitral, tapete real, parquet, azulejo, grade de ferro, espelho d'água, jardim real, telhado real e escadaria) e 26 objetos em `src/ink/palace.ts`, no grupo "Palácio e corte" da gaveta. Parede de mármore, vitral, grade de ferro e telhado são paredes; mosaico dourado, vitral e espelho d'água são animados, e o espelho d'água escorre em cascata quando erguido. Candelabro, braseiro real e lustre de cristal iluminam e tremeluzem como a tocha e o lampião, cada um com versão apagada.
+
+As cinco últimas letras maiúsculas (`I`, `J`, `Q`, `Y`, `Z`) entraram aqui; depois delas, a camada segue com um caractere por quadrado usando símbolos ASCII imprimíveis (`=`, `+`, `#`, `*`, `~`, `^`, `@`), sem dígitos `0`–`9` (que o JavaScript puxaria para o início de `Object.keys`, tirando "Apagar" da primeira casa da paleta) nem `.` ou `?`. Assim todos os mapas já gravados continuam válidos sem migração.
+
+O **Palácio da Rosa Dourada** (45 por 30, 11 áreas) junta todos os terrenos e objetos novos: começa revelado nos jardins da entrada, já mostrando a fachada de mármore e vitrais, traz emboscadas disfarçadas (`armadura`, `panoplia`, `leao` e `bau`) e alterna salões ensolarados com salas escuras à luz de candelabros e braseiros.
 
 ## Login: diferença em relação ao briefing
 

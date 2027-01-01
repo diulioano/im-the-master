@@ -18,7 +18,7 @@ export type Paths = { w: number; who: Body; steps: Int16Array; prev: Int32Array;
 
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 /** O que nem de raspão se atravessa. O resto da mobília se contorna ou se pula. */
-const SOLID = new Set<string>(["coluna", "casa", "arvore", "pinheiro", "estante", "estatua", "poco", "fonte", "lareira", "jaula", "mastro", "coqueiro"]);
+const SOLID = new Set<string>(["coluna", "casa", "arvore", "pinheiro", "estante", "estatua", "poco", "fonte", "lareira", "jaula", "mastro", "coqueiro", "colunareal", "camadossel", "espelho", "relogio", "globo", "topiaria", "leao", "armadura"]);
 /** Subir ou descer isto de uma vez não é andar: é a altura de uma parede. */
 const CLIFF = 2;
 const [FREE, CROWDED, SHUT, HARD] = [0, 1, 2, 3];

@@ -167,16 +167,17 @@ Com a ferramenta Luz, o mestre escurece uma sala por clique, com o pincel, ou o 
 - Monstro no breu some da tela de quem não o enxerga. Os colegas aparecem sempre.
 - Ao rolar a iniciativa, só entra quem o grupo vê. Se alguém já mostrado ficou no breu, o mestre recebe um papel com o nome dele e o botão para pôr no combate.
 
-A mina que vem de exemplo já é escura, e o porão do navio naufragado também.
+A mina que vem de exemplo já é escura, o porão do navio naufragado também, e os salões internos do palácio jogam com candelabros e braseiros acesos e apagados.
 
 ## Mapas prontos
 
-São dois, com salas marcadas, objetos no lugar e monstros escondidos:
+São três, com salas marcadas, objetos no lugar e monstros escondidos:
 
 - **Mina do Uivo:** uma trilha na neve e a mina embaixo dela.
 - **Naufrágio da Andorinha:** um navio partido ao meio no recife. O grupo começa na praia e chega à cabine do capitão, ao porão alagado, ao alojamento e ao paiol.
+- **Palácio da Rosa Dourada:** um palácio de mármore com jardins de rosas e espelhos d'água, saguão, salão do trono em desnível, salão de banquetes, galeria de retratos, jardim de inverno, câmara do conselho, aposentos reais, observatório arcano e cofre da coroa.
 
-A mesa nova já vem com os dois, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
+A mesa nova já vem com os três, se a caixa "Começar com mapas prontos" estiver marcada. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
 Eles ficam em `shared/sample.ts`, desenhados com uma letra por quadrado. `pnpm test` confere se dá para chegar a pé a todas as salas.
 

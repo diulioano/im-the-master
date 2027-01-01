@@ -58,10 +58,22 @@ const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
   H: { top: "#c3bbaa", side: "#8f8675", tint: 0.5 },
   L: { top: "#8f9f86", side: "#6f7c6c", tint: 0.56 },
   X: { top: "#efbf35", side: "#b0801f", tint: 0.66 },
+  Q: { top: "#ebe7df", side: "#c4c2cf", tint: 0.36 },
+  Y: { top: "#e8ca76", side: "#bf9748", tint: 0.54 },
+  I: { top: "#eeeae0", side: "#dcd6c8", tint: 0.4 },
+  J: { top: "#8d96ad", side: "#cbd3e0", tint: 0.52 },
+  Z: { top: "#6e3f99", side: "#4e2a70", tint: 0.64 },
+  "=": { top: "#c6894b", side: "#8f5b2d", tint: 0.55 },
+  "+": { top: "#f2f6ff", side: "#c4d2eb", tint: 0.32 },
+  "#": { top: "#b5bcc9", side: "#cfd4df", tint: 0.42 },
+  "*": { top: "#60c4cf", side: "#3a94a6", tint: 0.5 },
+  "~": { top: "#63ab58", side: "#9e988d", tint: 0.5 },
+  "^": { top: "#3b5b8c", side: "#6b7794", tint: 0.68 },
+  "@": { top: "#e8e2d6", side: "#c4bdb0", tint: 0.42 },
 };
 
 /** Água de todo tipo: o lápis corre deitado no topo e escorre em pé na lateral. */
-const WATER = new Set<Terrain>(["a", "o", "A", "D", "U", "W", "G"]);
+const WATER = new Set<Terrain>(["a", "o", "A", "D", "U", "W", "G", "*"]);
 
 /** A cor chapada do terreno, para a planta em miniatura. */
 export const terrainColor = (t: Terrain): string => COLORS[t].top;
@@ -73,7 +85,7 @@ export function terrainFrame(t: Terrain, x: number, y: number, tick: number): nu
   if (t === "h" || t === "y") return mod(tick + Math.floor((x + y) / 2));
   if (t === "w") return mod(tick - Math.floor(x / 2) + (y % 2));
   // Ondas do mar e algas vão juntas: cada quadrado por si pareceria chuva.
-  if (t === "D" || t === "U" || t === "G") return mod(tick + Math.floor((x + 2 * y) / 3));
+  if (t === "D" || t === "U" || t === "G" || t === "*") return mod(tick + Math.floor((x + 2 * y) / 3));
   return mod(tick + (hash("af", x, y) % ANIM_FRAMES));
 }
 
@@ -485,6 +497,197 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
         pen(line(x - 9, y - 3, x + 9, y - 3), 1.4);
       }
       break;
+    case "Q": {
+      // Xadrez real de mármore claro e ardósia-marinho, com veio fino nas casas brancas.
+      for (const [qx, qy] of [[2, 2], [64, 64]] as const) {
+        pencil(ctx, poly(qx, qy, qx + 62, qy, qx + 62, qy + 62, qx, qy + 62), { color: "#3d4663", seed: hash(seed, qx), gap: 3.4, tint: 0.78 });
+        pen(line(qx + 10, qy + 52, qx + 26, qy + 36), 1.8, "#7e89ab", 0.55);
+      }
+      for (const [qx, qy] of [[64, 2], [2, 64]] as const) {
+        pencil(ctx, poly(qx, qy, qx + 62, qy, qx + 62, qy + 62, qx, qy + 62), { color: "#ffffff", seed: hash(seed, qy), gap: 5, tint: 0.55 });
+        pen(p(`M${qx + 8 + v * 3} ${qy + 12} Q${qx + 32} ${qy + 28 + v * 2} ${qx + 52} ${qy + 50}`), 1.4, "#9ea4b8", 0.55);
+        pen(line(qx + 42, qy + 10, qx + 54, qy + 22), 2.2, "#ffffff", 0.85);
+      }
+      pen(line(64, 2, 64, 126), 2.1, "#4d536b", 0.72);
+      pen(line(2, 64, 126, 64), 2.1, "#4d536b", 0.72);
+      if (v === 2) pencil(ctx, poly(64, 57, 71, 64, 64, 71, 57, 64), { color: "#f2c230", seed, gap: 2, tint: 0.95 });
+      break;
+    }
+    case "Y": {
+      // Mosaico dourado de salão real: moldura lápis-lazúli, roseta solar e pontas rubi.
+      pencil(ctx, poly(8, 8, 120, 8, 120, 120, 8, 120), { color: "#2d569e", seed, gap: 4, tint: 0.6 });
+      pencil(ctx, poly(20, 20, 108, 20, 108, 108, 20, 108), { color: "#f2cf68", seed: seed + 1, gap: 3.4, tint: 0.82 });
+      pen(poly(8, 8, 120, 8, 120, 120, 8, 120), 2.2, "#1e3a73", 0.8);
+      pen(poly(20, 20, 108, 20, 108, 108, 20, 108), 1.9, "#8a621a", 0.75);
+      for (const [cx, cy] of [[14, 14], [114, 14], [114, 114], [14, 114]] as const) {
+        pencil(ctx, poly(cx, cy - 5, cx + 5, cy, cx, cy + 5, cx - 5, cy), { color: "#d8444a", seed: hash(seed, cx, cy), gap: 2, tint: 0.9 });
+      }
+      const star = Array.from({ length: 17 }, (_, i) => {
+        const a = (i * Math.PI) / 8;
+        const q = i % 2 ? 18 : 37;
+        return [64 + Math.cos(a) * q, 64 + Math.sin(a) * q] as const;
+      });
+      pencil(ctx, star, { color: "#fff1a8", seed: seed + 2, gap: 2.6, tint: 0.9 });
+      pen(star, 2, "#8a5c14", 0.82);
+      pencil(ctx, ellipse(64, 64, 12), { color: "#2d569e", seed: seed + 3, gap: 2.4, tint: 0.85 });
+      pen(ellipse(64, 64, 12), 1.9, "#1e3a73", 0.85);
+      pencil(ctx, ellipse(64, 64, 5), { color: "#f7d454", seed: seed + 4, tint: 1 });
+      break;
+    }
+    case "I":
+      // Topo de parede de mármore com cornija dupla e filete dourado.
+      pen(poly(10, 10, 118, 10, 118, 118, 10, 118), 2.4, "#8a8376", 0.65);
+      pen(poly(18, 18, 110, 18, 110, 110, 18, 110), 2.2, "#e0b238", 0.88);
+      pen(line(64 + (v - 2) * 8, 10, 64 + (v - 2) * 8, 118), 1.7, "#9e9688", 0.55);
+      pen(p(`M24 ${36 + v * 6} Q54 ${48 + v * 4} 96 ${34 + v * 7}`), 1.5, "#aba496", 0.55);
+      pen(line(92, 22, 106, 36), 2.4, "#ffffff", 0.88);
+      break;
+    case "J": {
+      // Topo de muro com vitral: pedra nos lados e faixa de vidro colorido com chumbo.
+      pencil(ctx, poly(6, 38, 122, 38, 122, 90, 6, 90), { color: "#2f344a", seed, gap: 3, tint: 0.72 });
+      const panes = ["#d93b4b", "#3872c8", "#f5c53b", "#3aa068", "#8c58c4"] as const;
+      for (let i = 0; i < 4; i++) {
+        const px = 12 + i * 26;
+        pencil(ctx, poly(px, 44, px + 24, 44, px + 24, 84, px, 84), { color: panes[(i + v) % panes.length]!, seed: hash(seed, i), gap: 2.6, tint: 0.88 });
+        pen(poly(px, 44, px + 24, 44, px + 24, 84, px, 84), 2.2, "#24283d", 0.9);
+      }
+      pen(line(4, 38, 124, 38), 2.4, "#5c6278", 0.78);
+      pen(line(4, 90, 124, 90), 2.4, "#5c6278", 0.78);
+      break;
+    }
+    case "Z": {
+      // Tapete real púrpura com bordado dourado e flor-de-lis no miolo.
+      pen(poly(12, 12, 116, 12, 116, 116, 12, 116), 2.6, "#f2c230", 0.92);
+      pen(poly(22, 22, 106, 22, 106, 106, 22, 106), 1.6, "#3b1d5e", 0.75);
+      pencil(ctx, poly(64, 30, 98, 64, 64, 98, 30, 64), { color: "#8c55b8", seed, gap: 4, tint: 0.5 });
+      pen(poly(64, 30, 98, 64, 64, 98, 30, 64), 2.1, "#f2c230", 0.9);
+      // Flor-de-lis estilizada no centro.
+      const fleur = p("M64 42 C58 52 58 64 64 78 C70 64 70 52 64 42 Z");
+      pencil(ctx, fleur, { color: "#f7d454", seed: seed + 1, gap: 2, tint: 0.95 });
+      pen(fleur, 1.8, "#f7d454", 0.95);
+      pen(p("M64 66 C52 52 44 56 48 68 C52 72 58 68 64 66"), 2.4, "#f7d454", 0.92);
+      pen(p("M64 66 C76 52 84 56 80 68 C76 72 70 68 64 66"), 2.4, "#f7d454", 0.92);
+      pen(line(52, 74, 76, 74), 2.2, "#f7d454", 0.92);
+      break;
+    }
+    case "=": {
+      // Parquet em espinha de peixe, alternando mel claro e nogueira.
+      for (let col = 0; col < 4; col++) {
+        const x0 = col * 32;
+        const up = col % 2 === 0;
+        for (let row = -1; row < 5; row++) {
+          const y0 = row * 28 + (up ? 0 : 14);
+          const slat = up
+            ? poly(x0, y0, x0 + 32, y0 - 16, x0 + 32, y0 + 12, x0, y0 + 28)
+            : poly(x0, y0 - 16, x0 + 32, y0, x0 + 32, y0 + 28, x0, y0 + 12);
+          const tone = (col + row + v) % 3 === 0 ? "#dfa764" : (col + row + v) % 3 === 1 ? "#a66734" : "#c48446";
+          pencil(ctx, slat, { color: tone, seed: hash(seed, col, row), gap: 3.4, angle: up ? -0.45 : 0.45, tint: 0.58 });
+          pen(slat, 1.6, "#663c1c", 0.68);
+        }
+      }
+      if (v % 2 === 0) pen(line(20 + v * 8, 16, 48 + v * 8, 44), 2.4, "#ffffff", 0.45);
+      break;
+    }
+    case "+": {
+      // Azulejo azul-cobalto pintado à mão sobre porcelana branca.
+      pen(line(64, 2, 64, 126), 1.8, "#8fa8d6", 0.65);
+      pen(line(2, 64, 126, 64), 1.8, "#8fa8d6", 0.65);
+      for (const [qx, qy] of [[0, 0], [64, 0], [0, 64], [64, 64]] as const) {
+        const [cx, cy] = [qx + 32, qy + 32];
+        const dia = poly(cx, cy - 16, cx + 16, cy, cx, cy + 16, cx - 16, cy);
+        pencil(ctx, dia, { color: "#588be0", seed: hash(seed, qx, qy), gap: 2.8, tint: 0.55 });
+        pen(dia, 1.8, "#2959b5", 0.85);
+        for (const [dx, dy] of [[0, -10], [10, 0], [0, 10], [-10, 0]] as const) pencil(ctx, ellipse(cx + dx, cy + dy, 4.4), { color: "#2959b5", seed: hash(seed, cx + dx, cy + dy), gap: 2, tint: 0.82 });
+        pencil(ctx, ellipse(cx, cy, 4.2), { color: "#ffffff", seed, tint: 1 });
+        pen(ellipse(cx, cy, 4.2), 1.5, "#2959b5", 0.85);
+      }
+      // Rosetas nos quatro cantos da lajota.
+      for (const [cx, cy] of [[8, 8], [120, 8], [120, 120], [8, 120], [64, 64]] as const) {
+        pencil(ctx, ellipse(cx, cy, 7), { color: "#2959b5", seed: hash(seed, cx, cy), gap: 2.4, tint: 0.72 });
+      }
+      break;
+    }
+    case "#": {
+      // Topo de grade de ferro: mureta clara com travessa de ferro forjado e pontas douradas.
+      pencil(ctx, poly(6, 48, 122, 48, 122, 80, 6, 80), { color: "#2d3345", seed, gap: 3, tint: 0.78 });
+      pen(poly(6, 48, 122, 48, 122, 80, 6, 80), 2.2, "#1c202e", 0.88);
+      for (const x of [24, 64, 104]) {
+        const finial = poly(x, 42, x + 9, 64, x, 86, x - 9, 64);
+        pencil(ctx, finial, { color: "#f2c230", seed: hash(seed, x), gap: 2, tint: 0.92 });
+        pen(finial, 2, "#1c202e", 0.88);
+      }
+      pen(line(4, 24, 124, 24), 1.6, "#7e8599", 0.55);
+      pen(line(4, 104, 124, 104), 1.6, "#7e8599", 0.55);
+      break;
+    }
+    case "*": {
+      // Espelho d'água: tanque turquesa de palácio, com mosaico no fundo, carpa ou lótus.
+      pen(poly(8, 8, 120, 8, 120, 120, 8, 120), 2, "#e8f8fa", 0.7);
+      pencil(ctx, ellipse(64, 64, 34, 24), { color: "#8ce0e8", seed, gap: 4.4, angle: 0.05, tint: 0.4 });
+      if (v === 1 || v === 3) {
+        // Carpa ornamental nadando logo abaixo da superfície.
+        const [kx, ky] = v === 1 ? ([56, 62] as const) : ([72, 68] as const);
+        const koi = p(`M${kx - 20} ${ky + 4} Q${kx} ${ky - 14} ${kx + 20} ${ky - 2} Q${kx} ${ky + 12} ${kx - 20} ${ky + 4} Z`);
+        pencil(ctx, koi, { color: "#f27430", seed, gap: 2.2, tint: 0.88 });
+        pen(koi, 1.8, "#a83c18", 0.78);
+        pencil(ctx, ellipse(kx + 4, ky - 1, 6, 4), { color: "#ffffff", seed: seed + 1, tint: 0.9 });
+        pen(p(`M${kx - 20} ${ky + 4} L${kx - 30} ${ky - 4} L${kx - 27} ${ky + 11} Z`), 1.8, "#f27430", 0.85);
+      } else if (v === 2 || v === 4) {
+        // Flor de lótus rosa numa vitória-régia pequena.
+        const [lx, ly] = v === 2 ? ([80, 48] as const) : ([44, 82] as const);
+        pencil(ctx, ellipse(lx, ly, 15, 12, 0.35, Math.PI * 1.9), { color: "#3f9b5a", seed, gap: 2.6, tint: 0.78 });
+        pen(ellipse(lx, ly, 15, 12, 0.35, Math.PI * 1.9), 1.8, "#225c34", 0.8);
+        for (let k = 0; k < 5; k++) {
+          const a = (k * Math.PI * 2) / 5;
+          pencil(ctx, ellipse(lx + Math.cos(a) * 5.5, ly + Math.sin(a) * 5.5, 4.4), { color: "#f7a6bc", seed: hash(seed, k), tint: 0.95 });
+        }
+        pencil(ctx, ellipse(lx, ly, 3.2), { color: "#f7d454", seed, tint: 1 });
+      }
+      break;
+    }
+    case "~": {
+      // Jardim real podado: contorno de cascalho claro, buxinho quadrado e canteiro de rosas.
+      pencil(ctx, poly(6, 6, 122, 6, 122, 122, 6, 122), { color: "#ede6d6", seed, gap: 4.5, tint: 0.55 });
+      pencil(ctx, poly(18, 18, 110, 18, 110, 110, 18, 110), { color: "#2b753b", seed: seed + 1, gap: 3, tint: 0.75 });
+      pen(poly(18, 18, 110, 18, 110, 110, 18, 110), 2.2, "#194f26", 0.82);
+      pencil(ctx, poly(32, 32, 96, 32, 96, 96, 32, 96), { color: "#72b85e", seed: seed + 2, gap: 3.4, tint: 0.65 });
+      pen(poly(32, 32, 96, 32, 96, 96, 32, 96), 1.7, "#194f26", 0.65);
+      const roses = [[46, 46], [82, 46], [64, 64], [46, 82], [82, 82]] as const;
+      const tints = ["#de3d52", "#f59ab0", "#f7c948", "#fff5e6"] as const;
+      roses.forEach(([rx, ry], i) => {
+        const col = tints[(i + v) % tints.length]!;
+        pencil(ctx, ellipse(rx, ry, 8), { color: col, seed: hash(seed, i), gap: 2.2, tint: 0.95 });
+        pen(ellipse(rx, ry, 8), 1.6, "#8a2234", 0.72);
+        pen(ellipse(rx, ry, 3.6), 1.3, "#8a2234", 0.65);
+      });
+      break;
+    }
+    case "^": {
+      // Telhado real em escamas azul-ardósia com reflexos claros e arremate dourado.
+      for (const [row, y] of [24, 52, 80, 108].entries()) {
+        const off = (row % 2) * 18;
+        for (let col = -1; col < 5; col++) {
+          const cx = col * 36 + off + 18;
+          const scale = p(`M${cx - 18} ${y - 16} L${cx - 18} ${y} Q${cx} ${y + 18} ${cx + 18} ${y} L${cx + 18} ${y - 16}`);
+          if ((row + col + v) % 3 === 0) pencil(ctx, scale, { color: "#6086bd", seed: hash(seed, row, col), gap: 3, tint: 0.5 });
+          pen(scale, 2, "#1c2d4f", 0.78);
+        }
+      }
+      if (v === 0) pen(line(6, 12, 122, 12), 3.4, "#f2c230", 0.88);
+      break;
+    }
+    case "@": {
+      // Escadaria de mármore com degraus sombreados e passadeira carmesim de friso dourado.
+      for (const y of [32, 64, 96]) {
+        pencil(ctx, poly(2, y - 8, 126, y - 8, 126, y, 2, y), { color: "#b5aea0", seed: hash(seed, y), gap: 3, tint: 0.55 });
+        pen(line(2, y, 126, y), 2.4, "#6f695e", 0.78);
+      }
+      pencil(ctx, poly(34, 2, 94, 2, 94, 126, 34, 126), { color: "#c8424a", seed, gap: 3.4, tint: 0.72 });
+      pen(line(38, 2, 38, 126), 2.4, "#f2c230", 0.92);
+      pen(line(90, 2, 90, 126), 2.4, "#f2c230", 0.92);
+      for (const y of [32, 64, 96]) pen(line(32, y - 2, 96, y - 2), 2.6, "#f2c230", 0.9);
+      break;
+    }
   }
 }
 
@@ -509,7 +712,7 @@ export function paintTerrainTop(ctx: CanvasRenderingContext2D, t: Terrain, v: nu
   pencil(ctx, full, { color: top, seed: hash(t, v), gap: 6, width: 4.2, tint, alpha: 0.5, angle: flatStroke ? 0.05 : -0.85 });
   detail(ctx, t, hash("d", t, v) - (hash("d", t, v) % VARIANTS) + v);
   // Quadrícula a lápis: dá para contar quadrados sem poluir.
-  ctx.strokeStyle = t === "x" || t === "D" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
+  ctx.strokeStyle = t === "x" || t === "D" || t === "^" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
   ctx.lineWidth = 3.4;
   ctx.strokeRect(0, 0, TEX, TEX);
 }
@@ -541,8 +744,9 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     for (const x of [32, 68, 102]) ink(ctx, line(x, 2, x, 34), { color: "#5e584f", width: 2.2, seed: x, alpha: 0.52 });
   } else if (t === "m") {
     for (const y of [42, 86]) ink(ctx, line(0, y, TEX, y + 1), { color: "#5e3b1f", width: 2.6, seed: y, alpha: 0.55 });
-  } else if (t === "c") {
-    ink(ctx, line(0, 22, TEX, 22), { color: "#f2c230", width: 3.4, seed: 12, alpha: 0.85 });
+  } else if (t === "c" || t === "Z") {
+    ink(ctx, line(0, 22, TEX, 22), { color: "#f2c230", width: 3.4, seed: 12, alpha: 0.88 });
+    if (t === "Z") ink(ctx, line(0, 36, TEX, 36), { color: "#f2c230", width: 2, seed: 13, alpha: 0.72 });
   } else if (t === "j") {
     ink(ctx, line(18, 0, 56, TEX), { color: "#ffffff", width: 2.6, seed: 14, alpha: 0.72 });
     ink(ctx, line(78, 0, 106, TEX), { color: "#24678f", width: 2.4, seed: 15, alpha: 0.6 });
@@ -572,6 +776,78 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
   } else if (t === "H" || t === "X") {
     const color = t === "X" ? "#7d5510" : "#5f594d";
     for (const [x, y] of [[20, 22], [58, 34], [98, 18], [34, 66], [80, 74], [112, 98], [22, 104], [62, 112]] as const) ink(ctx, ellipse(x, y, 11, 7), { color, width: 2.2, seed: x + y, alpha: 0.6 });
+  } else if (t === "I") {
+    // Fachada de mármore real com friso dourado no alto e silhares bem cortados.
+    pencil(ctx, poly(0, 12, TEX, 12, TEX, 26, 0, 26), { color: "#e8bd3c", seed: 41, gap: 2.8, tint: 0.78 });
+    ink(ctx, line(0, 12, TEX, 12), { color: "#8a621a", width: 2.2, seed: 42, alpha: 0.7 });
+    ink(ctx, line(0, 26, TEX, 26), { color: "#8a621a", width: 2.4, seed: 43, alpha: 0.72 });
+    for (const x of [16, 40, 64, 88, 112]) ink(ctx, line(x, 14, x, 24), { color: "#8a621a", width: 1.8, seed: x, alpha: 0.6 });
+    for (const y of [68, 104]) ink(ctx, line(0, y, TEX, y), { color: "#8a8376", width: 2.4, seed: y, alpha: 0.58 });
+    ink(ctx, line(shade ? 42 : 84, 26, shade ? 42 : 84, 68), { color: "#8a8376", width: 2.2, seed: 44, alpha: 0.55 });
+    ink(ctx, line(shade ? 94 : 34, 68, shade ? 94 : 34, 104), { color: "#8a8376", width: 2.2, seed: 45, alpha: 0.55 });
+  } else if (t === "J") {
+    // Vitral em arco ogival com pedras laterais e vidros em joia.
+    const arch = p("M20 124 L20 52 C20 14 108 14 108 52 L108 124 Z");
+    pencil(ctx, arch, { color: "#284c94", seed: 51, gap: 3.4, tint: 0.72 });
+    pencil(ctx, poly(22, 54, 64, 54, 64, 92, 22, 92), { color: "#d93b4b", seed: 52, gap: 3, tint: 0.85 });
+    pencil(ctx, poly(64, 54, 106, 54, 106, 92, 64, 92), { color: "#3aa068", seed: 53, gap: 3, tint: 0.82 });
+    pencil(ctx, poly(22, 92, 64, 92, 64, 124, 22, 124), { color: "#3872c8", seed: 54, gap: 3, tint: 0.85 });
+    pencil(ctx, poly(64, 92, 106, 92, 106, 124, 64, 124), { color: "#8c58c4", seed: 55, gap: 3, tint: 0.82 });
+    pencil(ctx, ellipse(64, 38, 17), { color: "#f5c53b", seed: 56, gap: 2.4, tint: 0.92 });
+    ink(ctx, arch, { color: "#24283d", width: 3.2, seed: 57, alpha: 0.9 });
+    ink(ctx, ellipse(64, 38, 17), { color: "#24283d", width: 2.4, seed: 58, alpha: 0.88 });
+    ink(ctx, line(64, 54, 64, 124), { color: "#24283d", width: 2.6, seed: 59, alpha: 0.88 });
+    ink(ctx, line(20, 54, 108, 54), { color: "#24283d", width: 2.4, seed: 60, alpha: 0.88 });
+    ink(ctx, line(20, 92, 108, 92), { color: "#24283d", width: 2.4, seed: 61, alpha: 0.88 });
+    ink(ctx, line(22, 54, 106, 124), { color: "#24283d", width: 1.5, seed: 62, alpha: 0.6 });
+    ink(ctx, line(106, 54, 22, 124), { color: "#24283d", width: 1.5, seed: 63, alpha: 0.6 });
+  } else if (t === "#") {
+    // Grade de ferro forjado com lanças douradas sobre base de pedra.
+    pencil(ctx, poly(0, 96, TEX, 96, TEX, TEX, 0, TEX), { color: "#a5aab8", seed: 71, gap: 3.4, tint: 0.65 });
+    ink(ctx, line(0, 96, TEX, 96), { color: "#52586b", width: 3, seed: 72, alpha: 0.8 });
+    ink(ctx, line(0, 28, TEX, 28), { color: "#262b3b", width: 4, seed: 73, alpha: 0.9 });
+    ink(ctx, line(0, 88, TEX, 88), { color: "#262b3b", width: 4, seed: 74, alpha: 0.9 });
+    for (const x of [16, 40, 64, 88, 112]) {
+      ink(ctx, line(x, 12, x, 96), { color: "#262b3b", width: 4.4, seed: x, alpha: 0.92 });
+      const spear = poly(x, 2, x + 5, 14, x, 19, x - 5, 14);
+      pencil(ctx, spear, { color: "#f2c230", seed: x + 1, gap: 2, tint: 0.95 });
+      ink(ctx, spear, { color: "#262b3b", width: 1.6, seed: x + 2, alpha: 0.85 });
+    }
+    for (const x of [28, 76]) ink(ctx, ellipse(x, 58, 9, 14), { color: "#262b3b", width: 2.2, seed: x + 9, alpha: 0.78 });
+  } else if (t === "^") {
+    // Beiral de telhado azul-ardósia com mísulas de pedra por baixo.
+    pencil(ctx, poly(0, 0, TEX, 0, TEX, 40, 0, 40), { color: "#345280", seed: 81, gap: 3.2, tint: 0.85 });
+    for (const x of [16, 48, 80, 112]) ink(ctx, p(`M${x - 16} 34 Q${x} 48 ${x + 16} 34`), { color: "#1c2d4f", width: 2.4, seed: x, alpha: 0.82 });
+    ink(ctx, line(0, 6, TEX, 6), { color: "#e8bd3c", width: 3, seed: 82, alpha: 0.88 });
+    pencil(ctx, poly(0, 44, TEX, 44, TEX, TEX, 0, TEX), { color: "#dad4c8", seed: 83, gap: 4, tint: 0.65 });
+    for (const x of [24, 64, 104]) ink(ctx, poly(x - 7, 44, x + 7, 44, x + 5, 68, x - 5, 68), { color: "#7a7468", width: 2.2, seed: x + 8, alpha: 0.65 });
+  } else if (t === "Q") {
+    pencil(ctx, poly(0, 0, 64, 0, 64, TEX, 0, TEX), { color: shade ? "#3d4663" : "#ebe7df", seed: 91, gap: 4, tint: 0.65 });
+    pencil(ctx, poly(64, 0, TEX, 0, TEX, TEX, 64, TEX), { color: shade ? "#ebe7df" : "#3d4663", seed: 92, gap: 4, tint: 0.65 });
+    ink(ctx, line(64, 0, 64, TEX), { color: "#4d536b", width: 2.4, seed: 93, alpha: 0.7 });
+    ink(ctx, line(0, 18, TEX, 18), { color: "#e0b238", width: 2.4, seed: 94, alpha: 0.78 });
+  } else if (t === "Y") {
+    ink(ctx, line(0, 22, TEX, 22), { color: "#7d5510", width: 2.4, seed: 95, alpha: 0.7 });
+    ink(ctx, line(0, 56, TEX, 56), { color: "#7d5510", width: 2.4, seed: 96, alpha: 0.7 });
+    for (const x of [20, 52, 84, 116]) {
+      const dia = poly(x, 26, x + 10, 39, x, 52, x - 10, 39);
+      pencil(ctx, dia, { color: "#2d569e", seed: x, gap: 2.4, tint: 0.75 });
+      ink(ctx, dia, { color: "#7d5510", width: 1.8, seed: x + 3, alpha: 0.75 });
+    }
+  } else if (t === "=") {
+    for (const y of [20, 108]) ink(ctx, line(0, y, TEX, y), { color: "#5e3b1f", width: 2.6, seed: y, alpha: 0.68 });
+    for (const x of [14, 70]) ink(ctx, poly(x, 32, x + 44, 32, x + 44, 96, x, 96), { color: "#5e3b1f", width: 2.2, seed: x, alpha: 0.62 });
+  } else if (t === "+") {
+    ink(ctx, line(0, 24, TEX, 24), { color: "#2959b5", width: 2.8, seed: 97, alpha: 0.78 });
+    ink(ctx, line(0, 54, TEX, 54), { color: "#2959b5", width: 2.2, seed: 98, alpha: 0.7 });
+    for (const x of [22, 64, 106]) pencil(ctx, poly(x, 28, x + 10, 39, x, 50, x - 10, 39), { color: "#2959b5", seed: x, gap: 2.4, tint: 0.7 });
+  } else if (t === "~") {
+    ink(ctx, line(0, 46, TEX, 46), { color: "#6e685e", width: 2.4, seed: 99, alpha: 0.6 });
+    ink(ctx, line(shade ? 44 : 84, 46, shade ? 44 : 84, TEX), { color: "#6e685e", width: 2.2, seed: 100, alpha: 0.55 });
+    for (const [x, y] of [[8, 30], [50, 24], [92, 34]] as const) pencil(ctx, p(`M${x} 0 L${x + 32} 0 Q${x + 26} ${y} ${x + 16} ${y - 4} Q${x + 8} ${y + 8} ${x} 0 Z`), { color: "#2b753b", seed: x, gap: 2.6, tint: 0.78 });
+  } else if (t === "@") {
+    for (const y of [32, 64, 96]) ink(ctx, line(0, y, TEX, y), { color: "#6f695e", width: 2.6, seed: y, alpha: 0.68 });
+    ink(ctx, line(36, 0, 36, 32, 68, 32, 68, 64, 100, 64, 100, 96), { color: "#6f695e", width: 2.4, seed: 101, alpha: 0.7 });
   } else if (t !== "G" && WATER.has(t)) {
     for (const x of [28, 64, 98]) ink(ctx, line(x, 0, x + 2, TEX), { color: "#ffffff", width: 2.4, seed: x, alpha: 0.45 });
   } else if (t === "G") {
@@ -862,6 +1138,31 @@ export function paintTerrainAnim(ctx: CanvasRenderingContext2D, t: Terrain, fram
       pen(line(x - 10, y, x + 10, y), 2.8, "#ffffff", 0.95, 1);
       pen(line(x, y - 10, x, y + 10), 2.8, "#ffffff", 0.95, 2);
       pen(line(x - 4, y - 4, x + 4, y + 4), 1.8, "#fff4b0", 0.95, 3);
+      return;
+    }
+    case "Y": {
+      // Brilhos discretos passando pelas pontas douradas do mosaico.
+      const spots = [[64, 28], [94, 48], [90, 88], [64, 100], [36, 86], [38, 42]] as const;
+      const [sx, sy] = spots[f]!;
+      pen(line(sx - 8, sy, sx + 8, sy), 2.4, "#ffffff", 0.92, 1);
+      pen(line(sx, sy - 8, sx, sy + 8), 2.4, "#ffffff", 0.92, 2);
+      pen(line(sx - 4, sy - 4, sx + 4, sy + 4), 1.6, "#fff1a8", 0.88, 3);
+      return;
+    }
+    case "J": {
+      // Reflexo de sol correndo pelos vidros coloridos do vitral.
+      const sx = 20 + f * 17;
+      pen(line(sx, 48, sx + 12, 80), 3.4, "#ffffff", 0.85, 1);
+      pen(line(sx + 6, 48, sx + 14, 70), 2, "#fff1a8", 0.78, 2);
+      return;
+    }
+    case "*": {
+      // Ondinhas calmas e brilho solar no espelho d'água.
+      const shift = Math.sin(phase) * 7;
+      pen(p(`M${20 + shift} 36 Q${38 + shift} 29 ${56 + shift} 36 Q${74 + shift} 42 ${92 + shift} 35`), 2.2, "#ffffff", 0.85, 1);
+      pen(p(`M${38 - shift} 92 Q${56 - shift} 85 ${74 - shift} 92 Q${92 - shift} 98 ${108 - shift} 91`), 2.2, "#e8fbff", 0.82, 2);
+      const r = 6 + (f / ANIM_FRAMES) * 16;
+      pen(ellipse(64, 64, r, r * 0.65), 1.8, "#ffffff", 0.82 - f * 0.11, 3);
       return;
     }
     default:

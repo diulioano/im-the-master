@@ -76,6 +76,12 @@ describe("alcance a pé", () => {
     }
     const open = row("pdchbouejw", "1111001111");
     expect(stopsWithin(from(open, piece("a", 0, 0)), 30).size).toBe(9);
+    for (const wall of ["I", "J", "#", "^"] as const) {
+      const m = row(`p${wall}p`, "131");
+      expect(stopsWithin(from(m, piece("a", 0, 0)), 30).size, wall).toBe(0);
+    }
+    const palaceOpen = row("pQYZ=+*~@", "111111011");
+    expect(stopsWithin(from(palaceOpen, piece("a", 0, 0)), 30).size).toBe(8);
   });
 });
 
