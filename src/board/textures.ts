@@ -86,16 +86,16 @@ const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
   ";": { top: "#6f7487", side: "#4e5366", tint: 0.62 },
   "-": { top: "#d9b062", side: "#a8803c", tint: 0.62 },
   // Casa assombrada e o que há embaixo dela
-  "|": { top: "#7a4a33", side: "#8a5038", tint: 0.66 },
-  ",": { top: "#a89a8c", side: "#75675c", tint: 0.5 },
-  "{": { top: "#6b5238", side: "#7a5c3d", tint: 0.66 },
-  "}": { top: "#b48f66", side: "#8a6844", tint: 0.5 },
-  ">": { top: "#5f7f72", side: "#4b685e", tint: 0.64 },
-  "'": { top: "#cfd6e2", side: "#b3bccd", tint: 0.4 },
+  "à": { top: "#7a4a33", side: "#8a5038", tint: 0.66 },
+  "è": { top: "#a89a8c", side: "#75675c", tint: 0.5 },
+  "ì": { top: "#6b5238", side: "#7a5c3d", tint: 0.66 },
+  "í": { top: "#b48f66", side: "#8a6844", tint: 0.5 },
+  "ó": { top: "#5f7f72", side: "#4b685e", tint: 0.64 },
+  "ô": { top: "#cfd6e2", side: "#b3bccd", tint: 0.4 },
 };
 
 /** Água de todo tipo: o lápis corre deitado no topo e escorre em pé na lateral. */
-const WATER = new Set<Terrain>(["a", "o", "A", "D", "U", "W", "G", "*", ">"]);
+const WATER = new Set<Terrain>(["a", "o", "A", "D", "U", "W", "G", "*", "ó"]);
 
 /** A cor chapada do terreno, para a planta em miniatura. */
 export const terrainColor = (t: Terrain): string => COLORS[t].top;
@@ -107,7 +107,7 @@ export function terrainFrame(t: Terrain, x: number, y: number, tick: number): nu
   if (t === "h" || t === "y") return mod(tick + Math.floor((x + y) / 2));
   if (t === "w") return mod(tick - Math.floor(x / 2) + (y % 2));
   // Ondas do mar e algas vão juntas: cada quadrado por si pareceria chuva.
-  if (t === "D" || t === "U" || t === "G" || t === "*" || t === ">" || t === "'") return mod(tick + Math.floor((x + 2 * y) / 3));
+  if (t === "D" || t === "U" || t === "G" || t === "*" || t === "ó" || t === "ô") return mod(tick + Math.floor((x + 2 * y) / 3));
   return mod(tick + (hash("af", x, y) % ANIM_FRAMES));
 }
 
@@ -857,7 +857,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       pen(ellipse(64, 64, 28, 20, 3.4, 5.9), 2, "#6e4e1c", 0.78);
       break;
     }
-    case "|": {
+    case "à": {
       // Topo de parede forrada: tijolo no miolo e a cimalha de mogno dos dois lados.
       pencil(ctx, poly(0, 34, 128, 34, 128, 94, 0, 94), { color: "#5a3324", seed, gap: 3.6, tint: 0.6 });
       for (const y of [6, 34, 94, 122]) pen(line(0, y, 128, y), 2.6, "#3a1f16", 0.82);
@@ -866,7 +866,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       pen(line(0, 108, 128, 108), 1.6, "#c98a5e", 0.7);
       break;
     }
-    case ",": {
+    case "è": {
       // Tábuas largas que ninguém encera faz tempo: o veio some debaixo do pó.
       for (const y of [32, 64, 96]) pen(line(2, y, 126, y + 1), 2, "#5c4c42", 0.7);
       for (const [i, y] of [16, 48, 80, 112].entries()) pen(line(24 + ((i * 53 + v * 29) % 84), y - 14, 24 + ((i * 53 + v * 29) % 84), y + 14), 1.8, "#5c4c42", 0.62);
@@ -880,7 +880,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       if (v === 3) for (const [x, y] of [[44, 82], [58, 62], [76, 46]] as const) pencil(ctx, ellipse(x, y, 4, 6.5), { color: "#6d5c50", seed: x, gap: 2.4, tint: 0.6 });
       break;
     }
-    case "{": {
+    case "ì": {
       // Barro cortado a pá, com a viga que segura o teto atravessada por cima.
       for (let i = 0; i < 4; i++) pencil(ctx, ellipse(at(), at(), 11, 7), { color: i % 2 ? "#8a6d4c" : "#4a3724", seed: hash(seed, i), gap: 3, tint: 0.6 });
       if (v < 2) {
@@ -891,7 +891,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       } else for (let i = 0; i < 3; i++) pen(ellipse(at(), at(), 6, 4), 1.9, "#2e2012", 0.7);
       break;
     }
-    case "}": {
+    case "í": {
       // Chão pisado por muita gente, faz muito tempo.
       for (let i = 0; i < 3; i++) pen(ellipse(at(), at(), 3.4, 2.4), 1.7, "#7c5a37", 0.7);
       if (v % 2 === 0) {
@@ -904,7 +904,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       } else pen(p("M12 74 Q46 62 72 76 Q96 88 118 78"), 1.8, "#7c5a37", 0.6);
       break;
     }
-    case ">": {
+    case "ó": {
       // Água parada: limo em manchas e coisa pálida boiando.
       pencil(ctx, ellipse(44 + v * 8, 52, 32, 18), { color: "#3d5a4c", seed, gap: 3.6, tint: 0.55 });
       pencil(ctx, ellipse(84 - v * 7, 96, 24, 13), { color: "#87a05a", seed: seed + 1, gap: 3.6, tint: 0.5 });
@@ -912,7 +912,7 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       if (v === 3) pen(ellipse(92, 40, 7, 5), 2, "#33493d", 0.7);
       break;
     }
-    case "'": {
+    case "ô": {
       // Bruma cerrada; os fiapos que correm ficam na camada animada.
       pencil(ctx, ellipse(40 + v * 6, 40, 40, 20), { color: "#ffffff", seed, gap: 3.2, angle: 0.05, tint: 0.85 });
       pencil(ctx, ellipse(90 - v * 6, 88, 42, 21), { color: "#aab4c8", seed: seed + 1, gap: 3.8, angle: 0.05, tint: 0.5 });
@@ -939,11 +939,11 @@ export function paintTerrainTop(ctx: CanvasRenderingContext2D, t: Terrain, v: nu
   const { top, tint } = COLORS[t];
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, TEX, TEX);
-  const flatStroke = WATER.has(t) || t === "i" || t === "w" || t === "z" || t === "S" || t === "-" || t === "'";
+  const flatStroke = WATER.has(t) || t === "i" || t === "w" || t === "z" || t === "S" || t === "-" || t === "ô";
   pencil(ctx, full, { color: top, seed: hash(t, v), gap: 6, width: 4.2, tint, alpha: 0.5, angle: flatStroke ? 0.05 : -0.85 });
   detail(ctx, t, hash("d", t, v) - (hash("d", t, v) % VARIANTS) + v);
   // Quadrícula a lápis: dá para contar quadrados sem poluir.
-  ctx.strokeStyle = t === "x" || t === "D" || t === "^" || t === "[" || t === "]" || t === "&" || t === "!" || t === ";" || t === "{" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
+  ctx.strokeStyle = t === "x" || t === "D" || t === "^" || t === "[" || t === "]" || t === "&" || t === "!" || t === ";" || t === "ì" ? "rgb(142 156 214 / 0.34)" : "rgb(27 47 143 / 0.34)";
   ctx.lineWidth = 3.4;
   ctx.strokeRect(0, 0, TEX, TEX);
 }
@@ -1163,7 +1163,7 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     // Camadas escuras de areia úmida.
     for (const y of [28, 62, 98]) ink(ctx, p(`M0 ${y} Q48 ${y + 8} ${TEX} ${y - 4}`), { color: "#7a5720", width: 2.6, seed: y, alpha: 0.65 });
   }
-  if (t === "|") {
+  if (t === "à") {
     // Almofadas entalhadas com ramagens; olhando bem, uma das folhas tem dentes.
     for (const y of [10, 22, 112]) ink(ctx, line(0, y, TEX, y), { color: "#3a1f16", width: 2.8, seed: y, alpha: 0.82 });
     ink(ctx, line(0, 16, TEX, 16), { color: "#d39a6b", width: 2, seed: 281, alpha: 0.75 });
@@ -1175,7 +1175,7 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     }
     const at = shade ? 88 : 26;
     for (const d of [-4, 4]) ink(ctx, ellipse(at + 8 + d, 88, 1.8), { color: "#1e0f0a", width: 2, seed: at + d, alpha: 0.85 });
-  } else if (t === "{") {
+  } else if (t === "ì") {
     // Parede de terra entre dois esteios, com a travessa no alto.
     for (const [x, y] of [[34, 52], [72, 40], [88, 84], [46, 96], [64, 70]] as const) ink(ctx, ellipse(x, y, 7, 4.6), { color: "#3f2d1a", width: 2, seed: x, alpha: 0.6 });
     const timber = (l: Line, seed: number) => {
@@ -1186,11 +1186,11 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     timber(poly(108, 20, 124, 20, 124, TEX, 108, TEX), 293);
     timber(poly(0, 4, TEX, 4, TEX, 22, 0, 22), 295);
     for (const x of [12, 116]) pencil(ctx, ellipse(x, 13, 3), { color: "#35230f", seed: x, gap: 2, tint: 1 });
-  } else if (t === "}") {
+  } else if (t === "í") {
     for (const y of [38, 82]) ink(ctx, p(`M0 ${y} Q40 ${y + 7} 78 ${y - 2} Q104 ${y - 6} ${TEX} ${y + 3}`), { color: "#5a4023", width: 2.4, seed: y, alpha: 0.6 });
-  } else if (t === ",") {
+  } else if (t === "è") {
     for (const y of [42, 86]) ink(ctx, line(0, y, TEX, y + 1), { color: "#43362d", width: 2.6, seed: y, alpha: 0.6 });
-  } else if (t === "'") {
+  } else if (t === "ô") {
     for (const y of [30, 70, 104]) ink(ctx, p(`M0 ${y} Q34 ${y - 12} 66 ${y} Q98 ${y + 12} ${TEX} ${y - 2}`), { color: "#ffffff", width: 4, seed: y, alpha: 0.85 });
   }
   if (t === "L") for (const [x, y] of [[4, 34], [46, 26], [88, 40]] as const) pencil(ctx, p(`M${x} 0 L${x + 38} 0 Q${x + 34} ${y - 6} ${x + 24} ${y - 4} Q${x + 18} ${y + 16} ${x + 10} ${y} Q${x + 2} ${y - 8} ${x} 0 Z`), { color: "#5e9444", seed: x, gap: 2.8, tint: 0.7 });
@@ -1543,7 +1543,7 @@ export function paintTerrainAnim(ctx: CanvasRenderingContext2D, t: Terrain, fram
       }
       return;
     }
-    case ">": {
+    case "ó": {
       // Quase não se mexe: um risco que escorrega e uma bolha que sobe e estoura.
       const shift = Math.sin(phase) * 6;
       pen(p(`M${18 + shift} 44 Q${36 + shift} 37 ${54 + shift} 44 Q${72 + shift} 50 ${88 + shift} 43`), 2.4, "#c3d2b4", 0.72, 1);
@@ -1551,7 +1551,7 @@ export function paintTerrainAnim(ctx: CanvasRenderingContext2D, t: Terrain, fram
       if (f < 4) pen(ellipse(86, 66, 3 + f * 2, 2.4 + f * 1.4), 1.8, "#dfe8cf", 0.9 - f * 0.17, 3);
       return;
     }
-    case "'": {
+    case "ô": {
       // Dois fiapos que correm para lados contrários.
       const dx = Math.sin(phase) * 14;
       const dy = Math.cos(phase) * 3;

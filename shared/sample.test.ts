@@ -224,7 +224,7 @@ describe("casa do penhor", () => {
       }
       for (const t of tokens) looks.add(t.look);
     }
-    for (const t of ["|", ",", "{", "}", ">", "'"]) expect(ground, t).toContain(t);
+    for (const t of ["à", "è", "ì", "í", "ó", "ô"]) expect(ground, t).toContain(t);
     for (const p of PROP_IDS.filter(isHauntedProp)) expect(looks, p).toContain(p);
     for (const n of NPC_IDS.slice(NPC_IDS.indexOf("menina"))) expect(looks, n).toContain(n);
   });
@@ -261,9 +261,9 @@ describe("casa do penhor", () => {
     const secret = tokens.find((t) => t.name === "Tábua solta")!;
     const at = cellOf(map, secret.x, secret.y);
     const before = asPlayer(attic);
-    expect([map.terrain[at], before.map!.terrain[at], before.map!.height[at]]).toEqual([",", "|", "3"]);
+    expect([map.terrain[at], before.map!.terrain[at], before.map!.height[at]]).toEqual(["è", "à", "3"]);
     expect(before.tokens.some((t) => t.id === secret.id)).toBe(false);
-    expect(viewFor(attic, "g")!.map!.terrain[at]).toBe(",");
+    expect(viewFor(attic, "g")!.map!.terrain[at]).toBe("è");
     // No escuro também: um quadrado de breu no meio da parede entregaria o segredo.
     expect([before.shade![at], before.shade![at - map.w]]).toEqual(["0", "0"]);
     const r = apply(attic, "g", { t: "porta", tokenId: secret.id, open: true }, { now: 1, rng: () => 1, newId: () => crypto.randomUUID() });
@@ -272,7 +272,7 @@ describe("casa do penhor", () => {
     // Com luz, a porta aberta aparece.
     const { dark: _, ...bright } = r.state.maps[map.id]!;
     const after = asPlayer({ ...r.state, maps: { [map.id]: bright } });
-    expect(after.map!.terrain[at]).toBe(",");
+    expect(after.map!.terrain[at]).toBe("è");
     expect(after.tokens.find((t) => t.id === secret.id)).toMatchObject({ open: true });
   });
   it("laje de cripta e levadiça abrem como porta", () => {

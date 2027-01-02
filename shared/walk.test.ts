@@ -101,7 +101,7 @@ describe("alcance a pé", () => {
     }
     const newOpen = row("p%_[&(;p", "11111111");
     expect(stopsWithin(from(newOpen, piece("a", 0, 0)), 30).size).toBe(7);
-    for (const wall of ["|", "{"] as const) expect(stopsWithin(from(row(`p${wall}p`, "131"), piece("a", 0, 0)), 30).size, wall).toBe(0);
+    for (const wall of ["à", "ì"] as const) expect(stopsWithin(from(row(`p${wall}p`, "131"), piece("a", 0, 0)), 30).size, wall).toBe(0);
     expect(stopsWithin(from(row("p'p", "111"), piece("a", 0, 0)), 30).size, "névoa").toBe(0);
     expect(stopsWithin(from(row("p,}}>", "11110"), piece("a", 0, 0)), 30).size).toBe(4);
     // Objetos sólidos barram o caminho; os baixos ou planos, não.
