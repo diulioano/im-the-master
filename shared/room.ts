@@ -16,10 +16,11 @@ import { TOP_LEVEL, bumpAt, grow, hitDieOf } from "./levelup";
 import { inPitch, isLamp, isLit } from "./light";
 import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, METERS_PER_TILE, MIN_SIDE, ROOM_NOTES_MAX, TERRAIN_KEYS, TOKENS_MAX, blankMap, cellOf, formatMeters, inside, metersBetween, resizeMap, setCells, xyOf, type GameMap, type Room } from "./map";
 import { MapFileSchema, unpackMap } from "./map-file";
+import { ADVENTURE_IDS, adventureInfo, papersFit, withAdventure } from "./adventure";
 import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
-import { ADVENTURE_IDS, SAMPLE_IDS, adventureOf, withAdventure, withSampleMap } from "./sample";
+import { SAMPLE_IDS, withSampleMap } from "./sample";
 import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, isDoor, isStair, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { besideStair, exitOf, stairUnder, waitsAt, wentBy } from "./stairs";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
@@ -196,6 +197,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sessao.encerrar") }),
   z.object({ t: z.literal("mapa.criar"), name: mapName, w: side, h: side, fill: terrain }),
   z.object({ t: z.literal("mapa.pronto"), sample: z.enum(SAMPLE_IDS) }),
+  /** Os mapas, as folhas e o relógio de uma aventura inteira. */
   z.object({ t: z.literal("aventura.pronta"), adventure: z.enum(ADVENTURE_IDS) }),
   /** Um mapa que veio de um arquivo: ver map-file.ts. */
   z.object({ t: z.literal("mapa.trazer"), map: MapFileSchema }),
@@ -604,9 +606,10 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ maps, tokens, activeMapId, papers });
     }
     case "aventura.pronta": {
-      if (Object.keys(state.maps).length + adventureOf(cmd.adventure).maps.length > MAPS_MAX) return fail(MAPS_FULL);
-      const { maps, tokens, activeMapId, papers } = withAdventure(state, ctx.newId, cmd.adventure);
-      return done({ maps, tokens, activeMapId, papers });
+      if (Object.keys(state.maps).length + adventureInfo(cmd.adventure).maps.length > MAPS_MAX) return fail(MAPS_FULL);
+      if (!papersFit(state, cmd.adventure)) return fail(`Não cabe: a mesa vai até ${PAPERS_MAX} folhas.`);
+      const { maps, tokens, activeMapId, papers, clocks } = withAdventure(state, ctx.newId, cmd.adventure, CLOCKS_MAX);
+      return done({ maps, tokens, activeMapId, papers, clocks });
     }
     case "mapa.trazer": {
       if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);

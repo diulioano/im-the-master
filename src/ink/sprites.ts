@@ -10,6 +10,9 @@ import { SEA_ART } from "./sea";
 import { STRANGE_ART } from "./strange";
 import { TAVERN_ART } from "./tavern";
 import { TEMPLE_ART } from "./temple";
+import { COAST_ART } from "./coast";
+import { HARBOR_ART } from "./harbor";
+import { STORM_ART } from "./storm";
 import { PEOPLE_ART } from "./people";
 import { C } from "./colors";
 import { POSES, folk } from "./folk";
@@ -576,7 +579,7 @@ const PROP_ART: Record<string, () => Sprite> = {
   cogumelo: () => ({ w: 116, h: 128, shapes: [f(p("M46 122 C52 100 50 80 46 60 L72 60 C68 80 68 100 76 122 Q60 128 46 122 Z"), K.bone), f(p("M4 62 C2 22 34 4 60 4 C88 4 116 24 112 62 C92 74 24 74 4 62 Z"), "#9a5fd0", { gap: 3.6 }), s(p("M8 64 Q58 52 108 64"), 2), ...[[34, 32, 8], [66, 22, 9], [90, 42, 7], [54, 48, 6]].map(([x, y, q]) => f(el(x!, y!, q!, q! * 0.8), "#8fe6dc", { ink: 1.8 })), f(p("M18 124 C20 114 20 108 18 102 L28 102 C27 108 28 116 31 124 Z"), K.bone, { ink: 2 }), f(p("M6 104 C6 88 40 88 40 104 Q23 110 6 104 Z"), "#44c2c2", { ink: 2.2 })] }),
 };
 
-const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...BEAST_ART, ...ANIMAL_ART, ...PEOPLE_ART, ...DRAGON_ART, ...STRANGE_ART, ...NPC_ART, ...PROP_ART, ...SEA_ART, ...PALACE_ART, ...TAVERN_ART, ...FORGE_ART, ...TEMPLE_ART, ...HAUNTED_ART, ...HAUNTED_PEOPLE };
+const ART: Record<string, () => Sprite> = { ...MONSTER_ART, urso: MONSTER_ART.ursocoruja!, ...BEAST_ART, ...ANIMAL_ART, ...PEOPLE_ART, ...DRAGON_ART, ...STRANGE_ART, ...NPC_ART, ...PROP_ART, ...SEA_ART, ...PALACE_ART, ...TAVERN_ART, ...FORGE_ART, ...TEMPLE_ART, ...COAST_ART, ...HARBOR_ART, ...STORM_ART, ...HAUNTED_ART, ...HAUNTED_PEOPLE };
 export const hasArt = (look: string): boolean => look in ART;
 /** Cada desenho é montado uma vez só: o tabuleiro pede o mesmo a cada quadro. */
 const drawn = new Map<string, Sprite>();

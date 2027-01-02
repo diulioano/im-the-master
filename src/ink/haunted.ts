@@ -224,18 +224,6 @@ export const HAUNTED_ART: Record<string, () => Sprite> = {
       s(p("M98 60 C100 76 102 88 100 100"), 1.6, K.stone),
     ],
   }),
-  escrivaninha: () => ({
-    w: 122, h: 100,
-    shapes: [
-      f(poly(8, 42, 114, 42, 114, 52, 8, 52), MAHOGANY),
-      f(poly(12, 52, 42, 52, 42, 92, 12, 92), MAHOGANY, { gap: 3 }), f(poly(80, 52, 110, 52, 110, 92, 80, 92), MAHOGANY, { gap: 3 }),
-      ...[64, 78].flatMap((y) => [s(line(14, y, 40, y), 1.8, K.dark), s(line(82, y, 108, y), 1.8, K.dark), dot(27, y - 5, 2, K.gold), dot(95, y - 5, 2, K.gold)]),
-      // Papéis, pena no tinteiro e uma vela pela metade.
-      f(poly(44, 34, 74, 32, 78, 42, 42, 42), K.bone, { ink: 1.8 }), s(line(50, 37, 68, 36), 1.3),
-      f(poly(88, 32, 98, 32, 100, 42, 86, 42), K.black, { ink: 1.8 }), s(p("M93 32 C96 20 104 12 112 8"), 2.6, K.snow), s(p("M93 32 C96 20 104 12 112 8"), 1.1),
-      f(poly(20, 26, 28, 26, 28, 42, 20, 42), K.bone, { ink: 1.8 }), s(line(24, 26, 24, 20), 1.6),
-    ],
-  }),
   ossinhos: () => ({
     w: 112, h: 76,
     shapes: [

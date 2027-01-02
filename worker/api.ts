@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { ADVENTURE_IDS, adventureInfo } from "../shared/adventure";
 import { EmailSchema, NameSchema, type InviteDTO, type TableDTO } from "../shared/auth";
-import { ADVENTURE_IDS, adventureOf } from "../shared/sample";
 import { authFromRequest, handleAuth, type Auth } from "./auth";
 import { randomId, randomInviteCode } from "./crypto";
 import { inviteEmail, type EmailSender } from "./email";
@@ -15,7 +15,7 @@ const CreateTableSchema = z.object({
   name: z.string().trim().min(1, "A mesa precisa de um nome.").max(60, "Nome longo demais."),
   campaign: z.string().trim().max(120).default(""),
   sample: z.boolean().default(false),
-  /** Uma aventura pronta no lugar dos mapas soltos. */
+  /** Uma aventura inteira no lugar dos mapas avulsos. */
   adventure: z.enum(ADVENTURE_IDS).optional(),
 });
 
@@ -150,7 +150,7 @@ async function createTable(request: Request, env: Env, auth: Auth, myName: strin
   if ((owned?.n ?? 0) >= MAX_TABLES) return fail(409, "LIMIT", `Você já tem ${MAX_TABLES} mesas.`);
   const id = randomId("m_");
   const { name, sample, adventure } = parsed.data;
-  const campaign = parsed.data.campaign || (adventure ? adventureOf(adventure).name : "");
+  const campaign = parsed.data.campaign || (adventure ? adventureInfo(adventure).name : "");
   await env.TABLE.get(env.TABLE.idFromName(id)).create(id, name, campaign, { userId: auth.user.id, name: myName }, adventure ?? sample);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO tables (id, name, campaign, master_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)").bind(id, name, campaign, auth.user.id, now),

@@ -1,6 +1,6 @@
 /** Cliente da API. Sessão vencida é renovada uma vez, sem a tela perceber. */
+import type { AdventureId } from "../../shared/adventure";
 import type { ApiErrorDTO, InviteDTO, SessionDTO, StartLoginDTO, TableDTO, UserDTO } from "../../shared/auth";
-import type { AdventureId } from "../../shared/sample";
 
 export class ApiError extends Error {
   constructor(

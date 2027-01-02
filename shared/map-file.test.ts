@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { draftCharacter } from "./character";
 import { MapFileSchema, aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "./map-file";
 import { CommandSchema, addMember, apply, emptyRoom, type Command, type RoomState } from "./room";
-import { EVERY_MAP, withSampleMap } from "./sample";
+import { EVERY_MAP, withDrawnMap } from "./every-map";
+import { withSampleMap } from "./sample";
 import { viewFor } from "./view";
 
 const [GM, LIA] = ["mestra", "lia"];
@@ -34,7 +35,7 @@ beforeEach(() => {
 describe("mapa em arquivo", () => {
   it("todos os mapas prontos vão e voltam iguais, em outra mesa", () => {
     for (const id of EVERY_MAP) {
-      state = withSampleMap(start(), ctx.newId, id);
+      state = withDrawnMap(start(), ctx.newId, id);
       const out = fileNow();
       expect(out.pieces.length, id).toBe(Object.keys(state.tokens).length);
       state = start();

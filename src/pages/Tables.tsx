@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import type { TableDTO } from "../../shared/auth";
-import { ADVENTURE_IDS, adventureOf, type AdventureId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import { A, go, useMe } from "../app";
 import { api } from "../net/api";
@@ -197,10 +196,19 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
   );
 }
 
+/** O que já vem na mesa. Os textos moram aqui: esta página não precisa carregar os mapas. */
+const STARTS = {
+  coro: { name: "Aventura: O Coro do Trovão", about: "Para 4 ou 5 personagens de nível 7: cinco mapas na ordem, com gente, monstros, roteiro de cada sala, cartas e o guia de quem mestra." },
+  penhor: { name: "Aventura: A Casa do Penhor", about: "Para personagens de nível 1 a 3: a vila, uma casa de penhores de quatro andares e o subsolo, com gente, monstros, roteiro de cada sala e folhas." },
+  mapas: { name: "Mapas prontos", about: "Seis cenários avulsos: mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto, com salas marcadas e monstros escondidos." },
+  vazia: { name: "Mesa vazia", about: "Você desenha tudo. Mapas e aventura também dá para trazer depois." },
+} as const;
+type Start = keyof typeof STARTS;
+
 function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [campaign, setCampaign] = useState("");
-  const [start, setStart] = useState<"mapas" | "vazia" | AdventureId>("mapas");
+  const [start, setStart] = useState<Start>("mapas");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const create = async (e: FormEvent) => {
@@ -208,21 +216,12 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (!name.trim()) return setError("A mesa precisa de um nome.");
     setBusy(true);
     try {
-      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start !== "mapas" && start !== "vazia" ? { adventure: start } : {}) })).id}`);
+      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start === "coro" || start === "penhor" ? { adventure: start } : {}) })).id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
-  const option = (value: typeof start, title: string, text: string) => (
-    <label key={value} className="flex cursor-pointer items-start gap-3">
-      <input type="radio" name="comeco" className="mt-1 size-5 shrink-0 accent-pen" value={value} checked={start === value} onChange={() => setStart(value)} />
-      <span>
-        <span className="label block">{title}</span>
-        <span className="block text-sm text-graphite">{text}</span>
-      </span>
-    </label>
-  );
   return (
     <Dialog open={open} onClose={onClose} title="Nova mesa">
       <form onSubmit={(e) => void create(e)} noValidate className="flex flex-col gap-4">
@@ -230,12 +229,15 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Field label="Campanha (opcional)" maxLength={120} value={campaign} onChange={(e) => setCampaign(e.target.value)} />
         <fieldset className="flex flex-col gap-3">
           <legend className="label mb-2">Começar com</legend>
-          {option("mapas", "Mapas prontos", "Seis cenários soltos — mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto — com salas marcadas e monstros escondidos.")}
-          {ADVENTURE_IDS.map((id) => {
-            const { name: title, about, levels } = adventureOf(id);
-            return option(id, `Aventura: ${title}`, `${about} Níveis ${levels}.`);
-          })}
-          {option("vazia", "Mesa vazia", "Você desenha tudo. Os mapas prontos continuam em “Folha nova”.")}
+          {(Object.keys(STARTS) as Start[]).map((s) => (
+            <label key={s} className="flex cursor-pointer items-start gap-3">
+              <input type="radio" name="comeco" className="mt-1 size-5 shrink-0 accent-pen" checked={start === s} onChange={() => setStart(s)} />
+              <span>
+                <span className="label block">{STARTS[s].name}</span>
+                <span className="text-sm text-graphite">{STARTS[s].about}</span>
+              </span>
+            </label>
+          ))}
         </fieldset>
         <Btn type="submit" look="main" className="self-start" disabled={busy}>
           {busy ? "Abrindo…" : "Criar mesa"}

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import beastFile from "./beasts.gen.json";
 import { monsterIn, topicsOf, type Beast, type Rule } from "./book";
+import own, { averageOf } from "./own.sheets";
 import ruleFile from "./rules.gen.json";
 import { MONSTER_IDS, monsterOf } from "./srd";
 
-const beasts = beastFile as unknown as Beast[];
+const beasts = [...(beastFile as unknown as Beast[]), ...own];
 const rules = ruleFile as Rule[];
 
 describe("as fichas inteiras", () => {
@@ -16,6 +17,20 @@ describe("as fichas inteiras", () => {
       expect(b.hp.startsWith(`${m.hp} (`), b.en).toBe(true);
       expect(b.scores, b.en).toHaveLength(6);
       expect(b.facts.find(([k]) => k === "Desafio")![1], b.en).toContain(`${m.cr} (`);
+    }
+  });
+  it("os inventados aqui fecham a conta: vida pelos dados, acerto e CD pelo atributo e pelo ND", () => {
+    for (const b of own) {
+      const m = monsterOf(monsterIn(b)!);
+      const [, , dice] = /^(\d+) \((.+)\)$/.exec(b.hp)!;
+      expect(averageOf(dice!), b.en).toBe(m.hp);
+      const mods = b.scores.map((n) => Math.floor((n - 10) / 2));
+      const skill = Math.max(2, 2 + Math.floor((Number(m.cr.includes("/") ? 0 : m.cr) - 1) / 4));
+      expect(Number(/d\d+\+(\d+)$/.exec(dice!)?.[1] ?? 0), b.en).toBe(Number(/^\d+/.exec(dice!)![0]) * mods[2]!);
+      expect(m.dex, b.en).toBe(mods[1]);
+      m.saves!.forEach((v, i) => expect([mods[i], mods[i]! + skill], `${b.en}: resistência ${i}`).toContain(v));
+      for (const k of m.attacks) if (k.hit !== undefined) expect(mods.map((n) => n + skill), `${b.en}: ${k.name}`).toContain(k.hit);
+      for (const k of m.attacks) if (k.save) expect(mods.map((n) => 8 + n + skill), `${b.en}: ${k.name}`).toContain(k.save.dc);
     }
   });
   it("diz quantas vezes e quando recarrega", () => {

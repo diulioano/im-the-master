@@ -3,7 +3,7 @@
  * Andar e nível dividem a mesma folha porque só um mapa fica aberto para a mesa, e este grupo se separa.
  * História, nomes e plantas inventados aqui. Os monstros são os do SRD 5.1.
  */
-import { HOUSE_LEAVES, HOUSE_SCRIPT, UNDER_LEAVES, UNDER_SCRIPT, VILLAGE_SCRIPT } from "./haunted.text";
+import { HOUSE_SCRIPT, UNDER_SCRIPT, VILLAGE_SCRIPT } from "./haunted.text";
 import type { Own, Sample } from "./sample";
 
 const drawing = (text: string): string[] => text.trim().split("\n");
@@ -74,7 +74,6 @@ const VILLAGE: Sample = {
   weather: "folhas",
   sounds: ["vento"],
   script: VILLAGE_SCRIPT,
-  leaves: [],
 };
 
 /** Em cima, o terceiro andar e o sótão; embaixo, o térreo e o segundo, como num corte da casa. */
@@ -253,7 +252,6 @@ kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
   },
   sounds: ["vento"],
   script: HOUSE_SCRIPT,
-  leaves: HOUSE_LEAVES,
 };
 
 /** Os dois níveis na mesma folha: o de baixo fica no canto esquerdo, depois da escada comprida. */
@@ -401,7 +399,6 @@ const UNDER: Sample = {
   },
   sounds: ["caverna"],
   script: UNDER_SCRIPT,
-  leaves: UNDER_LEAVES,
 };
 
 export const HAUNTED = { "penhor-vila": VILLAGE, "penhor-casa": HOUSE, "penhor-subsolo": UNDER } satisfies Record<string, Sample>;

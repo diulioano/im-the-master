@@ -59,7 +59,8 @@ describe("segredos do mestre", () => {
       { t: "concentrar", tokenId: foe("Orc").id, spell: "Escuridão" },
       { t: "peca.tirar", tokenIds: [foe("Lobo").id] },
       { t: "mapa.criar", name: "Covil do dragão", w: 10, h: 10, fill: "n" },
-      { t: "mapa.pronto", sample: "naufragio" }, { t: "aventura.pronta", adventure: "penhor" },
+      { t: "mapa.pronto", sample: "naufragio" },
+      { t: "aventura.pronta", adventure: "coro" },
       { t: "mapa.trazer", map: mapFileOf(viewFor(base, GM)!)! },
       { t: "mapa.editar", mapId: m.id, name: "Emboscada" },
       { t: "area.por", mapId: m.id, name: "Armadilha de gás", kind: "veneno", area: { shape: "circulo", size: 3, x: 8, y: 8 }, hidden: true },
@@ -554,7 +555,7 @@ describe("permissões", () => {
     const t = foe("Goblin").id;
     return [
       { t: "ficha.subir", sheetId: "x", to: 4, hp: "media" }, { t: "mapa.clima", mapId: m, weather: "neve", sounds: ["vento"] },
-      { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" }, { t: "aventura.pronta", adventure: "penhor" },
+      { t: "mesa.editar", name: "x" }, { t: "sessao.abrir" }, { t: "sessao.encerrar" }, { t: "mapa.criar", name: "x", w: 10, h: 10, fill: "g" }, { t: "mapa.pronto", sample: "naufragio" }, { t: "aventura.pronta", adventure: "coro" },
       { t: "mapa.editar", mapId: m, name: "x" }, { t: "mapa.abrir", mapId: m }, { t: "mapa.apagar", mapId: m }, { t: "mapa.pintar", mapId: m, cells: [1], terrain: "g" },
       { t: "nevoa", mapId: m, cells: [1], revealed: true }, { t: "sala.salvar", mapId: m, name: "x", cells: [1] }, { t: "sala.apagar", mapId: m, roomId: "x" }, { t: "sala.anotar", mapId: m, roomId: "x", notes: "y" },
       { t: "folha.salvar", draft: { title: "x", text: "y", look: "carta" } }, { t: "folha.mostrar", paperId: "x", on: true }, { t: "folha.apagar", paperId: "x" }, { t: "tela.por", cover: true },

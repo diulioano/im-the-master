@@ -18,9 +18,9 @@ export type Viewer = "mestre" | "grupo" | { userId: string };
 type Scene = Pick<RoomState, "maps" | "tokens" | "sheets">;
 type Lampish = { look: string; lit?: boolean };
 
-const LAMPS = new Set(["tocha", "fogueira", "lanterna", "lareira", "lampiao", "candelabro", "braseiro", "lustre", "fogao", "castical", "fornalha", "cadinho", "runa", "pira", "incensario"]);
+const LAMPS = new Set(["tocha", "fogueira", "lanterna", "lareira", "lampiao", "candelabro", "braseiro", "lustre", "fogao", "castical", "fornalha", "cadinho", "runa", "pira", "incensario", "fogareu", "lentefarol", "pararaios"]);
 export const isLamp = (look: string): boolean => LAMPS.has(look);
-/** Tocha, fogueira, lanterna, lareira, lampião, candelabro, braseiro, lustre, fogão, castiçal, fornalha, cadinho, runa, pira e incensário nascem acesos; criatura, só se alguém acender. Vale pelo que aparece: mímico com cara de tocha também ilumina. */
+/** Tocha, fogueira, lanterna, lareira, lampião, candelabro, braseiro, lustre, fogão, castiçal, fornalha, cadinho, runa, pira, incensário, fogaréu, lente de farol e para-raios nascem acesos; criatura, só se alguém acender. Vale pelo que aparece: mímico com cara de tocha também ilumina. */
 export const isLit = (t: Lampish): boolean => t.lit ?? isLamp(t.look);
 export const hasDark = (m: { dark?: string }): boolean => m.dark?.includes("1") ?? false;
 

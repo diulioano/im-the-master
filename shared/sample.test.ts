@@ -4,7 +4,9 @@ import { closedDoors } from "./aim";
 import { isLit } from "./light";
 import { FOG, TERRAINS, cellOf, isHazard, isWall, setCells } from "./map";
 import { CommandSchema, apply, emptyRoom, type RoomState, type Token } from "./room";
-import { ADVENTURE_IDS, EVERY_MAP, SAMPLE_IDS, adventureOf, sampleInfo, stairsOf, withAdventure, withEverySample, withSampleMap, type SampleId } from "./sample";
+import { adventureInfo, withAdventure } from "./adventure";
+import { EVERY_MAP, drawnInfo, stairsOf, withDrawnMap, type DrawnId } from "./every-map";
+import { SAMPLE_IDS, withEverySample, withSampleMap, type SampleId } from "./sample";
 import { NPC_IDS, PROP_IDS, isDoor, isForgeProp, isHauntedProp, isPalaceProp, isStair, isTavernProp, isTempleProp, monsterOf } from "./srd";
 import { besideStair, exitOf } from "./stairs";
 import { viewFor } from "./view";
@@ -15,8 +17,8 @@ const ids = () => {
   return () => `id${++n}`;
 };
 const empty = () => emptyRoom("t", "Mesa", "", { userId: "g", name: "G" });
-const lay = (id: SampleId) => {
-  const state = withSampleMap(empty(), ids(), id);
+const lay = (id: DrawnId) => {
+  const state = withDrawnMap(empty(), ids(), id);
   return { state, map: state.maps[state.activeMapId!]!, tokens: Object.values(state.tokens) };
 };
 
@@ -26,7 +28,7 @@ describe.each(EVERY_MAP)("mapa pronto: %s", (id) => {
   it("as camadas têm o tamanho do mapa e só usam terreno que existe", () => {
     for (const layer of [map.terrain, map.height, map.revealed, map.dark!]) expect(layer).toHaveLength(map.w * map.h);
     for (const t of new Set(map.terrain)) expect(t !== FOG && t in TERRAINS, t).toBe(true);
-    expect(sampleInfo(id)).toMatchObject({ name: map.name, w: map.w, h: map.h, rooms: map.rooms.length });
+    expect(drawnInfo(id)).toMatchObject({ name: map.name, w: map.w, h: map.h, rooms: map.rooms.length });
   });
   it("cada peça cabe no mapa, sem dividir quadrado, e ninguém nasce num perigo", () => {
     const taken = new Set<number>();
@@ -210,7 +212,7 @@ describe("templo", () => {
 });
 
 describe("casa do penhor", () => {
-  const [village, house, under] = adventureOf("penhor").maps.map(lay) as [ReturnType<typeof lay>, ReturnType<typeof lay>, ReturnType<typeof lay>];
+  const [village, house, under] = (["penhor-vila", "penhor-casa", "penhor-subsolo"] as const).map(lay) as [ReturnType<typeof lay>, ReturnType<typeof lay>, ReturnType<typeof lay>];
   const room = (at: ReturnType<typeof lay>, name: string) => at.map.rooms.find((r) => r.name.startsWith(name))!;
   const asPlayer = (state: RoomState) => viewFor({ ...state, members: { ...state.members, lia: { userId: "lia", name: "Lia", role: "jogador" } } }, "lia")!;
 
@@ -226,7 +228,7 @@ describe("casa do penhor", () => {
     }
     for (const t of ["à", "è", "ì", "í", "ó", "ô"]) expect(ground, t).toContain(t);
     for (const p of PROP_IDS.filter(isHauntedProp)) expect(looks, p).toContain(p);
-    for (const n of NPC_IDS.slice(NPC_IDS.indexOf("menina"))) expect(looks, n).toContain(n);
+    for (const n of NPC_IDS.slice(NPC_IDS.indexOf("menina"), NPC_IDS.indexOf("mestraobras"))) expect(looks, n).toContain(n);
   });
   it("traz os inimigos da história, escondidos ou disfarçados", () => {
     const foes = [house, under].flatMap(({ tokens }) => tokens.filter((t) => t.kind === "monstro"));
@@ -286,13 +288,13 @@ describe("casa do penhor", () => {
   });
 });
 
-describe.each(ADVENTURE_IDS)("aventura pronta: %s", (adventure) => {
-  const { maps } = adventureOf(adventure);
+describe.each(["penhor"] as const)("aventura pronta: %s", (adventure) => {
+  const { maps } = adventureInfo(adventure);
   const ctx = { now: 1, rng: () => 1, newId: () => crypto.randomUUID() };
   it("em mesa nova abre no começo, com os outros mapas e as folhas esperando", () => {
     const state = withAdventure(empty(), ids(), adventure);
-    expect(Object.values(state.maps).map((m) => m.name)).toEqual(maps.map((m) => sampleInfo(m).name));
-    expect(state.maps[state.activeMapId!]!.name).toBe(sampleInfo(maps[0]).name);
+    expect(Object.values(state.maps).map((m) => m.name)).toEqual(maps);
+    expect(state.maps[state.activeMapId!]!.name).toBe(maps[0]);
     expect(Object.values(state.papers).length).toBeGreaterThan(0);
     for (const p of Object.values(state.papers)) expect(CommandSchema.safeParse({ t: "folha.criar", ...p }).success || p.title.length <= 60, p.title).toBe(true);
   });

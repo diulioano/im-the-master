@@ -208,9 +208,18 @@ São seis, com salas marcadas, objetos no lugar e monstros escondidos:
 - **Forja de Cinza e Ferro:** uma forja anã escavada em basalto e obsidiana, com trilhos, casa das engrenagens, salão das bigornas, ponte sobre magma, câmara de fundição e cofre das runas.
 - **Santuário das Areias Esquecidas:** um santuário de arenito cercado por oásis e dunas, com pátio de obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário e cripta do faraó.
 
-A mesa nova já vem com os seis, se "Mapas prontos" estiver marcado em "Começar com". Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha em "Começar com". Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
+### Aventuras prontas
 
-### Aventura pronta: A Casa do Penhor
+São duas, trazidas do mesmo jeito.
+
+
+**O Coro do Trovão**, para 4 ou 5 personagens de nível 7, tem de três a cinco sessões. Uma vila se reergue depois da enchente, mas roubaram o badalo do sino que acalmava o mar. São cinco mapas na ordem de jogo: a vila em obras, a estalagem da encruzilhada, a torre do mago, o charco e as grutas da maré. Chegam junto o roteiro de cada sala, as cartas para mostrar na hora, o guia do mestre (em Folhas, e só você vê) e um relógio escondido para o perigo que corre por fora.
+
+### Como trazer
+
+Ao criar a mesa, escolha em "Começar com": a aventura, os seis mapas prontos ou a mesa vazia. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha na lista um mapa ou a aventura inteira. Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
+
+### A Casa do Penhor
 
 Três mapas que se seguem, para personagens de nível 1 a 3, com roteiro em todas as salas, inimigos, gente e folhas avulsas. A história é nossa: uma casa de penhores que abre uma noite por ano e guarda coisas que ninguém devia ter vendido, como uma voz, um sono ou o caminho de casa.
 
@@ -218,13 +227,13 @@ Três mapas que se seguem, para personagens de nível 1 a 3, com roteiro em toda
 - **Os quatro andares:** loja, sala de leilão, quartos e sótão, lado a lado na mesma folha.
 - **O subsolo:** a cadeia dos devedores, os treze penhores e a câmara da balança, com três finais.
 
-Escolha em "Nova mesa", em "Começar com", ou numa mesa que já existe em "Folha nova". As escadas já vêm ligadas, inclusive as que descem da casa ao subsolo.
+As escadas já vêm ligadas, inclusive as que descem da casa ao subsolo.
 
 ### Levar um mapa a outra mesa
 
 No nome do mapa, "Baixar" guarda num arquivo o desenho, as alturas, a luz, as salas com o roteiro, as peças e as áreas sem prazo. Para trazer, "Folha nova" e "Trazer de um arquivo". O mapa chega coberto, com os monstros escondidos e de vida cheia: personagens, névoa aberta, dano e condições ficam na mesa de onde ele saiu.
 
-Os prontos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. Os da aventura ficam em `shared/haunted.ts` e `shared/haunted.text.ts`. `pnpm test` confere se dá para chegar a pé, ou pelas escadas, a todas as salas.
+A aventura fica em `shared/adventure.ts` e o texto dela em `shared/adventure.text.ts`. Os mapas avulsos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas. A Casa do Penhor fica em `shared/haunted.ts` e `shared/haunted.text.ts`.
 
 ## Onde fica cada coisa
 
@@ -236,4 +245,4 @@ Os prontos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e
 
 ## Licença do conteúdo
 
-Raças, classes e monstros vêm do System Reference Document 5.1 (Wizards of the Coast, CC BY 4.0). O site não traz texto nem mapa de livro ou campanha oficial.
+Raças, classes e monstros vêm do System Reference Document 5.1 (Wizards of the Coast, CC BY 4.0). Os 22 monstros de `shared/own.ts`, a aventura e todos os mapas são criação própria. O site não traz texto nem mapa de livro ou campanha oficial.

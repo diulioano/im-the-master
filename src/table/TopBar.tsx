@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, Tv, UserPlus } from "lucide-react";
 import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
-import { ADVENTURE_IDS, SAMPLE_IDS, adventureOf, sampleInfo, type AdventureId, type SampleId } from "../../shared/sample";
+import { ADVENTURE_IDS, adventureInfo, type AdventureId } from "../../shared/adventure";
+import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { MapView, TokenView } from "../../shared/view";
 import { BEDS, BEDS_MAX, BED_IDS, WEATHERS, WEATHER_IDS, type Bed, type Weather } from "../../shared/weather";
@@ -402,21 +403,21 @@ function Mood({ map }: { map: MapView }) {
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "í", "è", "ó", "e", "j", "w", "ô"];
+const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w", "$", ",", "<", ">", "{", "ã", "ê", "ç", "è", "í", "ó", "ô"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run, view } = useTable();
   const [name, setName] = useState(current?.name ?? "");
   const [w, setW] = useState(String(current?.w ?? 24));
   const [h, setH] = useState(String(current?.h ?? 16));
-  /** Um chão para a folha lisa, ou o nome de um mapa ou aventura pronta. */
+  /** Um chão para a folha lisa, ou o nome de um mapa pronto ou de uma aventura. */
   const [start, setStart] = useState<Terrain | SampleId | AdventureId>("g");
   /** O mapa que veio de um arquivo, já lido: falta só a pessoa confirmar. */
   const [file, setFile] = useState<MapFile | null>(null);
   const ready = SAMPLE_IDS.find((s) => s === start);
   const info = ready && sampleInfo(ready);
-  const quest = ADVENTURE_IDS.find((a) => a === start);
-  const tale = quest && adventureOf(quest);
+  const adventure = ADVENTURE_IDS.find((a) => a === start);
+  const tale = adventure && adventureInfo(adventure);
   const [error, setError] = useState<string | null>(null);
   const size = (v: string) => {
     const n = Math.round(Number(v));
@@ -431,9 +432,9 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (file || ready || quest) {
+    if (file || ready || adventure) {
       const had = view.maps.map((m) => m.id);
-      if (await run(file ? { t: "mapa.trazer", map: file } : quest ? { t: "aventura.pronta", adventure: quest } : { t: "mapa.pronto", sample: ready as (typeof SAMPLE_IDS)[number] })) {
+      if (await run(file ? { t: "mapa.trazer", map: file } : adventure ? { t: "aventura.pronta", adventure } : { t: "mapa.pronto", sample: ready! })) {
         onBrought?.(had);
         onClose();
       }
@@ -466,7 +467,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         {!current && !file && (
           <label>
             <span className="label mb-1 block">Começar com</span>
-            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as typeof start), setError(null))}>
+            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId | AdventureId), setError(null))}>
               <optgroup label="Folha lisa">
                 {FILLS.map((t) => (
                   <option key={t} value={t}>
@@ -474,17 +475,17 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Aventura pronta">
-                {ADVENTURE_IDS.map((a) => (
-                  <option key={a} value={a}>
-                    {adventureOf(a).name}
-                  </option>
-                ))}
-              </optgroup>
               <optgroup label="Mapa pronto">
                 {SAMPLE_IDS.map((s) => (
                   <option key={s} value={s}>
                     {sampleInfo(s).name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Aventura pronta">
+                {ADVENTURE_IDS.map((a) => (
+                  <option key={a} value={a}>
+                    {adventureInfo(a).name}
                   </option>
                 ))}
               </optgroup>
@@ -497,11 +498,9 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
           </p>
         )}
         {tale && !file && (
-          <>
-            <p className="text-sm text-graphite">
-              {tale.about} Para personagens de nível {tale.levels}. Entram {tale.maps.length} mapas ({new Intl.ListFormat("pt-BR").format(tale.maps.map((m) => sampleInfo(m).name))}) e as folhas avulsas. Os jogadores continuam no mapa em que estão.
-            </p>
-          </>
+          <p className="text-sm text-graphite">
+            {tale.about} Para {tale.party}. Chegam {tale.maps.length} mapas na ordem, {tale.leaves} folhas guardadas{tale.clock ? " (o guia do mestre está entre elas) e um relógio escondido" : ""}. Os jogadores continuam no mapa em que estão.
+          </p>
         )}
         {current && <p className="text-sm text-graphite">Diminuir corta a direita e a parte de baixo.</p>}
         {error && (
@@ -511,7 +510,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Btn type="submit" look="main">
-            {current ? "Salvar" : quest && !file ? "Trazer a aventura" : ready || file ? "Trazer este mapa" : "Criar mapa"}
+            {current ? "Salvar" : adventure && !file ? "Trazer a aventura" : ready || file ? "Trazer este mapa" : "Criar mapa"}
           </Btn>
           {!current && (
             <label className="link cursor-pointer focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-pen">

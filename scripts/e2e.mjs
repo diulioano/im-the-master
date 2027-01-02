@@ -51,6 +51,17 @@ const settle = () => new Promise((r) => setTimeout(r, 120));
 const gm = await person("Mestra");
 const lia = await person("Lia");
 const table = (await gm.api("POST", "/api/tables", { name: "Teste", sample: true })).data.id;
+
+// Mesa que já nasce com a aventura inteira.
+{
+  const made = await gm.api("POST", "/api/tables", { name: "Aventura", adventure: "coro" });
+  const seat = connect(gm, made.data.id);
+  await seat.ready;
+  assert.equal(seat.view.maps.length, 5, "a aventura chega com os cinco mapas");
+  assert.equal(seat.view.papers.length, 7, "e com as sete folhas");
+  assert.equal(seat.view.clocks[0].hidden, true, "o relógio dela nasce escondido");
+  seat.ws.close();
+}
 const { code } = (await gm.api("POST", `/api/tables/${table}/invites`, {})).data;
 await assert.rejects(connect(lia, table).ready, "quem não foi convidado não conecta");
 await lia.api("POST", `/api/invites/${code}/accept`);

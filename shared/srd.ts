@@ -4,6 +4,7 @@
  */
 
 import { SRD_MONSTERS, type SrdMonsterId } from "./monsters.gen";
+import { OWN_MONSTERS, type OwnMonsterId } from "./own";
 
 export const SRD_ATTRIBUTION =
   "Este site usa material do System Reference Document 5.1, da Wizards of the Coast LLC, disponível em dnd.wizards.com/resources/systems-reference-document sob a licença Creative Commons Attribution 4.0 International. Tradução e adaptação nossas.";
@@ -785,8 +786,8 @@ const FIRST = {
   dragao: { name: "Dragão branco jovem", en: "Young White Dragon", kind: "dragao", ac: 17, hp: 133, size: 2, speed: "12 m, voo 24 m", cr: "6", dex: 0, attacks: [{ name: "Mordida", hit: 7, dmg: "2d10+4", type: "perfurante", strike: "mordida", reach: 3 }, { name: "Garra", hit: 7, dmg: "2d6+4", type: "cortante", strike: "garra" }, { name: "Sopro de gelo", dmg: "10d8", type: "frio, metade se resistir", strike: "sopro", area: { shape: "cone", size: 9 }, save: { ability: "con", dc: 15 } }], note: "O sopro recarrega com 5 ou 6 no d6." },
 } as const satisfies Record<string, Monster>;
 export type FirstMonsterId = keyof typeof FIRST;
-export type MonsterId = FirstMonsterId | SrdMonsterId;
-export const MONSTERS: Record<MonsterId, Monster> = { ...FIRST, ...SRD_MONSTERS };
+export type MonsterId = FirstMonsterId | SrdMonsterId | OwnMonsterId;
+export const MONSTERS: Record<MonsterId, Monster> = { ...FIRST, ...SRD_MONSTERS, ...OWN_MONSTERS };
 export const MONSTER_IDS = Object.keys(MONSTERS) as MonsterId[];
 export const monsterOf = (id: MonsterId): Monster => MONSTERS[id];
 /** Arco não bate de perto; o resto alcança 1,5 m se não disser outra coisa. */
@@ -838,43 +839,52 @@ export const NPCS = {
   senhora: "Senhora decaída",
   cavalheiro: "Cavalheiro de cartola",
   vulto: "Vulto de capuz",
+  // Gente de costa, estrada e obra
+  mestraobras: "Mestra de obras anã",
+  barqueira: "Barqueira anã",
+  sargento: "Sargento",
+  soldado: "Soldado",
+  prefeito: "Prefeito",
+  ferreira: "Ferreira",
+  pescador: "Pescador",
+  crianca: "Criança",
+  estalajadeira: "Dona de estalagem",
+  veterana: "Veterana de guerra",
+  capita: "Capitã de navio",
+  exilado: "Exilado drow",
+  criada: "Criada élfica",
+  escriba: "Mago escriba élfico",
+  clerigo: "Clérigo halfling",
+  barda: "Barda halfling",
+  corsario: "Corsário draconato",
+  acolita: "Acólita draconata",
+  aprendiz: "Aprendiz gnoma",
+  pastor: "Pastor de cabras gnomo",
+  quituteira: "Quituteira gnoma",
+  fiscal: "Fiscal da pesca meio-elfa",
+  copeiro: "Copeiro meio-elfo",
+  pedreira: "Pedreira meio-orca",
+  antiquario: "Antiquário tiefling",
+  espia: "Espiã tiefling",
 } as const;
 export type NpcId = keyof typeof NPCS;
 export const NPC_IDS = Object.keys(NPCS) as NpcId[];
 
-export const NPC_RACE: Record<NpcId, RaceId> = {
-  aldeao: "humano",
-  taverneira: "humano",
-  guarda: "humano",
-  anciao: "humano",
-  mercador: "humano",
-  nobre: "humano",
-  ferreiro: "anao",
-  mineira: "anao",
-  sabio: "elfo",
-  batedora: "elfo",
-  cozinheiro: "halfling",
-  mensageira: "halfling",
-  capitao: "draconato",
-  sacerdotisa: "draconato",
-  engenhoqueiro: "gnomo",
-  alquimista: "gnomo",
-  menestrel: "meioelfo",
-  diplomata: "meioelfo",
-  estalajadeiro: "meioorc",
-  capataz: "meioorc",
-  cartomante: "tiefling",
-  comerciante: "tiefling",
-  menina: "humano",
-  menino: "humano",
-  meninafantasma: "humano",
-  meninofantasma: "humano",
-  ama: "humano",
-  senhor: "humano",
-  senhora: "humano",
-  cavalheiro: "humano",
-  vulto: "humano",
-};
+/** Quem é de cada raça. Uma lista por raça, para não repetir os nomes de cima um a um. */
+const FOLK_OF = {
+  humano: ["aldeao", "taverneira", "guarda", "anciao", "mercador", "nobre", "sargento", "soldado", "prefeito", "ferreira", "pescador", "crianca", "estalajadeira", "veterana", "capita", "menina", "menino", "meninafantasma", "meninofantasma", "ama", "senhor", "senhora", "cavalheiro", "vulto"],
+  anao: ["ferreiro", "mineira", "mestraobras", "barqueira"],
+  elfo: ["sabio", "batedora", "exilado", "criada", "escriba"],
+  halfling: ["cozinheiro", "mensageira", "clerigo", "barda"],
+  draconato: ["capitao", "sacerdotisa", "corsario", "acolita"],
+  gnomo: ["engenhoqueiro", "alquimista", "aprendiz", "pastor", "quituteira"],
+  meioelfo: ["menestrel", "diplomata", "fiscal", "copeiro"],
+  meioorc: ["estalajadeiro", "capataz", "pedreira"],
+  tiefling: ["cartomante", "comerciante", "antiquario", "espia"],
+} as const satisfies Record<RaceId, readonly NpcId[]>;
+type Placed = (typeof FOLK_OF)[RaceId][number];
+/** Se faltar alguém em FOLK_OF, a compilação para aqui. */
+export const NPC_RACE: Record<NpcId, RaceId> = Object.fromEntries(Object.entries(FOLK_OF).flatMap(([race, folk]) => folk.map((npc) => [npc, race]))) as Record<Placed, RaceId>;
 
 /** O que sobra de um navio, e o que o mar põe em volta. */
 const SEA_PROPS = {
@@ -992,7 +1002,6 @@ const TEMPLE_PROPS = {
 /** A mobília de uma família rica, o que ficou no sótão dela e o que há embaixo do porão. */
 const HAUNTED_PROPS = {
   cravo: "Cravo",
-  escrivaninha: "Escrivaninha",
   loboempalhado: "Lobo empalhado",
   montacargas: "Monta-cargas",
   banheira: "Banheira",
@@ -1016,6 +1025,34 @@ const HAUNTED_PROPS = {
   foices: "Lâminas no vão",
   portaoferro: "Portão de ferro",
   arvoremorta: "Árvore morta",
+} as const;
+
+/** O que há numa vila em obras, no charco ao lado e nas grutas de maré. */
+const COAST_PROPS = {
+  andaime: "Andaime",
+  guincho: "Guincho",
+  escadamao: "Escada de mão",
+  toras: "Pilha de toras",
+  estacas: "Estacas afiadas",
+  monteentulho: "Monte de entulho",
+  torresino: "Torre do sino",
+  banca: "Banca de mercado",
+  barcaca: "Barcaça",
+  treno: "Trenó de carga",
+  gaiolamadeira: "Gaiola de madeira",
+  beliche: "Beliche",
+  escrivaninha: "Escrivaninha",
+  caixarunica: "Caixa rúnica",
+  estatuaquebrada: "Estátua quebrada",
+  estatuatormenta: "Estátua da tormenta",
+  tridente: "Tridente cravado",
+  pararaios: "Para-raios",
+  lentefarol: "Lente de farol",
+  fogareu: "Fogaréu de praia",
+  fioalarme: "Fio de alarme",
+  portalagua: "Portal de água",
+  ninho: "Ninho de serpentes",
+  totemosso: "Totem de ossos",
 } as const;
 
 export const PROPS = {
@@ -1062,6 +1099,7 @@ export const PROPS = {
   ...FORGE_PROPS,
   ...TEMPLE_PROPS,
   ...HAUNTED_PROPS,
+  ...COAST_PROPS,
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];
@@ -1070,11 +1108,12 @@ export const isPalaceProp = (p: PropId): boolean => p in PALACE_PROPS;
 export const isTavernProp = (p: PropId): boolean => p in TAVERN_PROPS;
 export const isForgeProp = (p: PropId): boolean => p in FORGE_PROPS;
 export const isTempleProp = (p: PropId): boolean => p in TEMPLE_PROPS;
+export const isCoastProp = (p: PropId): boolean => p in COAST_PROPS;
 export const isHauntedProp = (p: PropId): boolean => p in HAUNTED_PROPS;
 
 /** O que abre e fecha: fechado, tampa a passagem, a mira e a luz. Cada um tem o desenho aberto, `…Aberta`. */
 const DOORS = new Set<string>(["porta", "portaoferro", "levadica", "lajecripta"] satisfies PropId[]);
 export const isDoor = (look: string): boolean => DOORS.has(look);
 /** O que leva a outro lugar, se o mestre ligar a outra ponta: ver stairs.ts. */
-const STAIRS = new Set<string>(["escadasobe", "escadadesce", "caracol", "escada", "alcapao"] satisfies PropId[]);
+const STAIRS = new Set<string>(["escadasobe", "escadadesce", "caracol", "escada", "escadamao", "alcapao"] satisfies PropId[]);
 export const isStair = (look: string): boolean => STAIRS.has(look);
