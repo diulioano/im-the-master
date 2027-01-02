@@ -861,56 +861,21 @@ export const NPCS = {
 export type NpcId = keyof typeof NPCS;
 export const NPC_IDS = Object.keys(NPCS) as NpcId[];
 
-export const NPC_RACE: Record<NpcId, RaceId> = {
-  aldeao: "humano",
-  taverneira: "humano",
-  guarda: "humano",
-  anciao: "humano",
-  mercador: "humano",
-  nobre: "humano",
-  ferreiro: "anao",
-  mineira: "anao",
-  sabio: "elfo",
-  batedora: "elfo",
-  cozinheiro: "halfling",
-  mensageira: "halfling",
-  capitao: "draconato",
-  sacerdotisa: "draconato",
-  engenhoqueiro: "gnomo",
-  alquimista: "gnomo",
-  menestrel: "meioelfo",
-  diplomata: "meioelfo",
-  estalajadeiro: "meioorc",
-  capataz: "meioorc",
-  cartomante: "tiefling",
-  comerciante: "tiefling",
-  mestraobras: "anao",
-  barqueira: "anao",
-  sargento: "humano",
-  soldado: "humano",
-  prefeito: "humano",
-  ferreira: "humano",
-  pescador: "humano",
-  crianca: "humano",
-  estalajadeira: "humano",
-  veterana: "humano",
-  capita: "humano",
-  exilado: "elfo",
-  criada: "elfo",
-  escriba: "elfo",
-  clerigo: "halfling",
-  barda: "halfling",
-  corsario: "draconato",
-  acolita: "draconato",
-  aprendiz: "gnomo",
-  pastor: "gnomo",
-  quituteira: "gnomo",
-  fiscal: "meioelfo",
-  copeiro: "meioelfo",
-  pedreira: "meioorc",
-  antiquario: "tiefling",
-  espia: "tiefling",
-};
+/** Quem é de cada raça. Uma lista por raça, para não repetir os nomes de cima um a um. */
+const FOLK_OF = {
+  humano: ["aldeao", "taverneira", "guarda", "anciao", "mercador", "nobre", "sargento", "soldado", "prefeito", "ferreira", "pescador", "crianca", "estalajadeira", "veterana", "capita"],
+  anao: ["ferreiro", "mineira", "mestraobras", "barqueira"],
+  elfo: ["sabio", "batedora", "exilado", "criada", "escriba"],
+  halfling: ["cozinheiro", "mensageira", "clerigo", "barda"],
+  draconato: ["capitao", "sacerdotisa", "corsario", "acolita"],
+  gnomo: ["engenhoqueiro", "alquimista", "aprendiz", "pastor", "quituteira"],
+  meioelfo: ["menestrel", "diplomata", "fiscal", "copeiro"],
+  meioorc: ["estalajadeiro", "capataz", "pedreira"],
+  tiefling: ["cartomante", "comerciante", "antiquario", "espia"],
+} as const satisfies Record<RaceId, readonly NpcId[]>;
+type Placed = (typeof FOLK_OF)[RaceId][number];
+/** Se faltar alguém em FOLK_OF, a compilação para aqui. */
+export const NPC_RACE: Record<NpcId, RaceId> = Object.fromEntries(Object.entries(FOLK_OF).flatMap(([race, folk]) => folk.map((npc) => [npc, race]))) as Record<Placed, RaceId>;
 
 /** O que sobra de um navio, e o que o mar põe em volta. */
 const SEA_PROPS = {

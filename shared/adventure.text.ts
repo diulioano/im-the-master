@@ -1,11 +1,9 @@
 import type { Draft } from "./papers";
 
-/**
- * O roteiro das aventuras, no mesmo trato dos mapas prontos: primeiro o que se lê em voz alta, sem
- * entregar quem está escondido; depois o que só o mestre sabe.
- */
-export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: string]> = {
-  /* ---------- 1. Vila de Pedramarga ---------- */
+type Scripts = Record<string, readonly [aloud: string, notes: string]>;
+
+/* ---------- 1. Vila de Pedramarga ---------- */
+const VILLAGE: Scripts = {
   "Praça e Cais": [
     "Martelo, gaivota, chuva fina. Metade da vila é parede nova e a outra metade é marca d'água na altura do ombro. No meio da praça há uma torre de sino, e todo mundo que passa por ela olha para cima e depois para o mar. O sino está lá. O badalo, não.",
     "O prefeito Anselmo contrata o grupo: 200 po por cabeça para trazer o badalo. Sem ele o sino não toca, e sem o sino o mar sobe um palmo por noite.\nNina viu \"gente de capuz azul com um trenó\" sair pela estrada do norte. Ganha a confiança dela quem perguntar da pipa.\nA capitã Lourdes leva o grupo de barco até a torre, se alguém vencer a teimosia dela (Persuasão CD 14) ou pagar 20 po.\nO relógio \"A tormenta acorda\" anda 1 a cada descanso longo.",
@@ -34,8 +32,10 @@ export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: s
     "Troncos apontados para o céu, um barranco de terra socada e, no canto nordeste, um buraco por onde passa uma carroça. Uma anã de capacete amarelo olha o buraco, olha a planta, e dobra a planta com muita calma.",
     "Dorna precisa de mais um dia. Se o grupo não ajudar, na primeira noite os dois homens-gaivota guiam um bando de quatro cultistas pelo buraco (use os do mapa 5). Com a obra pronta, eles desistem.\nSobrevivência CD 12: sulcos de trenó, fundos na ida e rasos na volta, rumo à encruzilhada.\nBelmiro cede dois soldados a quem devolver o respeito dele: basta pedir o plano em vez de dar ordens.",
   ],
+};
 
-  /* ---------- 2. Estalagem do Galo Molhado ---------- */
+/* ---------- 2. Estalagem do Galo Molhado ---------- */
+const CROSSING: Scripts = {
   Encruzilhada: [
     "Duas estradas se cruzam na lama. A placa aponta para quatro lados e três deles foram riscados. Logo adiante, uma casa grande de janelas acesas, com um galo de ferro no telhado que gira devagar. Não há vento nenhum.",
     "O galo gira por causa do altar no porão: aponta para onde está o badalo. Natureza CD 13 percebe que ele não segue o vento.\nJuvenal, o carteiro, espera a chuva passar e avisa: à noite, a estalagem troveja por baixo.\nO trenó largado na beira da estrada tem marcas de cobre e um guizo cortado.\nDaqui, o norte leva à torre e o leste ao charco, um dia de viagem cada.",
@@ -72,8 +72,10 @@ export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: s
     "Um poço, toras empilhadas, roupa esquecida no varal. Um portão lateral bate, bate, e para no meio.",
     "Dois bandidos esperam na horta do sul para roubar quem sair bêbado. Correm se um cair.\nO poço desce até um cano que dá na adega: Atletismo CD 14, e chega-se atrás do arqueiro.",
   ],
+};
 
-  /* ---------- 3. Torre do Vidro Partido ---------- */
+/* ---------- 3. Torre do Vidro Partido ---------- */
+const TOWER: Scripts = {
   Promontório: [
     "A terra acaba e a torre continua, rachada ao meio como um copo. Andaimes sobem por um lado. O mar bate lá embaixo e a espuma chega aqui em cima. Ao lado de uma fogueira teimosa, uma gnoma de cabelo rosa segura dois livros e nenhuma esperança.",
     "Pipa era aprendiz de Oriel, o mago que fez a caixa de runas. Ele subiu para apagar o farol há quatro dias. Ela sabe a senha dos livros: \"com licença\".\nO homem-gaivota só observa. Avisa o Coro, a menos que receba algo brilhante.\nEscalar a falésia por fora: Atletismo CD 16, queda de 9 m.\nA lente do farol, acesa, mostra o caminho até as grutas.",
@@ -98,8 +100,10 @@ export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: s
     "Três celas tão inclinadas que tudo o que havia nelas escorregou para o mesmo canto. Numa, ossos. Na outra, um elfo de óculos tortos que levanta um dedo e diz: \"Já vou atender.\"",
     "Oriel foi trancado pelo Coro depois de terminar a caixa. Está arrependido e faminto.\nConta que o ídolo precisa do badalo e de três cantores; calar dois deles atrasa o ritual.\nO espectro na cela ao lado é o carcereiro antigo. Só aparece se abrirem a porta à força; com chave ou gazua (CD 15) ele deixa passar.",
   ],
+};
 
-  /* ---------- 4. Charco dos Afogados ---------- */
+/* ---------- 4. Charco dos Afogados ---------- */
+const MARSH: Scripts = {
   "Trilha dos Trenós": [
     "A estrada vira trilha e a trilha vira dois sulcos cheios de água. Névoa na altura da cintura. Num pedaço de chão firme, um drow de capuz assa um sapo e não parece surpreso. \"Mais gente atrás do trenó. Sentem. Falem baixo.\"",
     "Ilvaris deixou o povo dele quando a Fenda se aliou ao Coro. Guia o grupo se prometerem poupar os lagartos, que foram enganados.\nEle sabe: o cacique recebeu moedas e a promessa de que a água nunca mais baixaria.\nFora dos sulcos o pântano é terreno difícil, e a cada hora: Constituição CD 11 ou um nível de exaustão.",
@@ -124,8 +128,10 @@ export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: s
     "Árvores sem casca, água sem peixe. De vez em quando alguma coisa grande se acomoda no lodo, e as rãs param. Depois recomeçam, uma por uma.",
     "O troll de lodo dorme no poço do sul. Mexer nos restos perto dele acha um anel de proteção e acorda o dono.\nO crocodilo gigante patrulha o oeste e prefere quem anda sozinho.\nCogumelos do sudeste: Natureza CD 13 colhe três antídotos.",
   ],
+};
 
-  /* ---------- 5. Grutas da Maré Trovejante ---------- */
+/* ---------- 5. Grutas da Maré Trovejante ---------- */
+const CAVES: Scripts = {
   "Praia da Maré": [
     "A maré baixou e deixou uma praia que não existe nos mapas. Um fogareiro aceso, pegadas, um bote virado. Da falésia sai um canto de muitas vozes, e entre um verso e outro o trovão responde do lado certo.",
     "A maré volta em quatro horas e cobre a praia e o túnel. Ande 1 no relógio quando isso acontecer.\nO bandido de vigia puxa o fio de guizos da entrada leste se vir o grupo. Os caranguejos atacam quem chutar pedra.\nVovó Bruna espera no bote o quanto der. Se o relógio encher, ela é a única saída.\nDois caminhos: o túnel ao norte (molhado, sem vigia) e o corredor a leste (seco, vigiado).",
@@ -167,6 +173,12 @@ export const ADVENTURE_SCRIPTS: Record<string, readonly [aloud: string, notes: s
     "Cada dez minutos de descanso aqui: 1d6, e com 1 passa uma patrulha de dois cultistas.\nPercepção CD 13 ouve por onde o canto vem e mostra o santuário.\nFugindo da maré: três testes de Atletismo CD 12 até o alojamento, que fica acima da água.",
   ],
 };
+
+/**
+ * O roteiro das aventuras, no mesmo trato dos mapas prontos: primeiro o que se lê em voz alta, sem
+ * entregar quem está escondido; depois o que só o mestre sabe.
+ */
+export const ADVENTURE_SCRIPTS: Scripts = { ...VILLAGE, ...CROSSING, ...TOWER, ...MARSH, ...CAVES };
 
 export const ADVENTURE_LEAVES: Record<"coro", readonly Draft[]> = {
   coro: [
