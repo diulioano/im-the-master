@@ -19,8 +19,8 @@ import { MapFileSchema, unpackMap } from "./map-file";
 import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
-import { SAMPLE_IDS, withSampleMap } from "./sample";
-import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { ADVENTURE_IDS, SAMPLE_IDS, adventureOf, withAdventure, withSampleMap } from "./sample";
+import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, isDoor, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
 import { ZONES_MAX, recount, shifted, since, type Spot, type Zone } from "./zones";
@@ -193,6 +193,7 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sessao.encerrar") }),
   z.object({ t: z.literal("mapa.criar"), name: mapName, w: side, h: side, fill: terrain }),
   z.object({ t: z.literal("mapa.pronto"), sample: z.enum(SAMPLE_IDS) }),
+  z.object({ t: z.literal("aventura.pronta"), adventure: z.enum(ADVENTURE_IDS) }),
   /** Um mapa que veio de um arquivo: ver map-file.ts. */
   z.object({ t: z.literal("mapa.trazer"), map: MapFileSchema }),
   z.object({ t: z.literal("mapa.editar"), mapId: id, name: mapName.optional(), w: side.optional(), h: side.optional() }),
@@ -595,6 +596,11 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       const { maps, tokens, activeMapId, papers } = withSampleMap(state, ctx.newId, cmd.sample);
       return done({ maps, tokens, activeMapId, papers });
     }
+    case "aventura.pronta": {
+      if (Object.keys(state.maps).length + adventureOf(cmd.adventure).maps.length > MAPS_MAX) return fail(MAPS_FULL);
+      const { maps, tokens, activeMapId, papers } = withAdventure(state, ctx.newId, cmd.adventure);
+      return done({ maps, tokens, activeMapId, papers });
+    }
     case "mapa.trazer": {
       if (Object.keys(state.maps).length >= MAPS_MAX) return fail(MAPS_FULL);
       const { map, tokens, zones } = unpackMap(cmd.map, ctx.newId);
@@ -848,10 +854,11 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
 
     case "porta": {
       const t = state.tokens[cmd.tokenId];
-      if (t?.kind !== "objeto" || t.look !== "porta") return fail("Isso não é uma porta.");
+      if (t?.kind !== "objeto" || !isDoor(t.look)) return fail("Isso não é uma porta.");
       if (cmd.open === (t.open === true)) return done({});
       const { open: _, ...shut } = t;
-      return done({ tokens: { ...state.tokens, [t.id]: cmd.open ? { ...shut, open: true } : shut } });
+      // Porta secreta aberta deixa de ser secreta.
+      return done({ tokens: { ...state.tokens, [t.id]: cmd.open ? { ...shut, open: true, hidden: false } : shut } });
     }
 
     case "tocha": {

@@ -9,7 +9,7 @@ import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
-import type { Area, Size } from "../../shared/srd";
+import { isDoor, type Area, type Size } from "../../shared/srd";
 import type { LogView, MapView, Signal, TokenView, ZoneView } from "../../shared/view";
 import { metersNear, metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
 import { shifted, zoneCells } from "../../shared/zones";
@@ -152,7 +152,7 @@ type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolea
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
 /** Qual desenho a peça usa agora: a porta tem dois. */
-export const artOf = (t: Pick<TokenView, "look" | "open" | "lit">): string => (t.open ? "portaAberta" : t.lit === false && isLamp(t.look) ? `${t.look}Apagada` : t.look);
+export const artOf = (t: Pick<TokenView, "look" | "open" | "lit">): string => (t.open ? `${t.look}Aberta` : t.lit === false && isLamp(t.look) ? `${t.look}Apagada` : t.look);
 const lookKey = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : artOf(t));
 export const spriteFor = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): Sprite => (t.doll ? doll(t.doll) : spriteOf(artOf(t)));
 
@@ -1300,7 +1300,7 @@ export class Board {
       const room = this.tool.kind !== "terreno" && this.tool.kind !== "altura";
       const was = this.poured;
       if (was?.map === map && was.tokens === this.tokens && was.cell === cell && was.room === room) return was.cells;
-      const doors = () => new Set(this.tokens.flatMap((t) => (t.look === "porta" && t.kind === "objeto" ? [t.y * map.w + t.x] : [])));
+      const doors = () => new Set(this.tokens.flatMap((t) => (isDoor(t.look) && t.kind === "objeto" ? [t.y * map.w + t.x] : [])));
       const cells = room ? enclosed(map, cell, doors()) : sameGround(map, cell);
       this.poured = { map, tokens: this.tokens, cell, room, cells };
       return cells;

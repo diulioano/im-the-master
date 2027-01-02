@@ -5,7 +5,7 @@ import { acOf } from "../../shared/foes";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
-import { PROPS, PROP_IDS, classOf, monsterOf, raceOf } from "../../shared/srd";
+import { PROPS, PROP_IDS, classOf, isDoor, monsterOf, raceOf } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { artOf } from "../board/board";
@@ -496,10 +496,10 @@ function Piece({ t }: { t: TokenView }) {
           )}
         </div>
       </div>
-      {t.kind === "objeto" && t.look === "porta" && (
+      {t.kind === "objeto" && isDoor(t.look) && (
         <div className="mt-5">
           <Btn look="main" onClick={() => setDoor(t, !t.open)}>
-            {t.open ? "Fechar a porta" : "Abrir a porta"}
+            {t.open ? "Fechar" : "Abrir"}{t.look === "porta" ? " a porta" : ""}
           </Btn>
           <p className="mt-2 text-sm text-graphite">Fechada, ela segura a mira e as explosões como uma parede. Ao abrir, o site oferece revelar a sala do outro lado.</p>
         </div>

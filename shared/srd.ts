@@ -829,6 +829,15 @@ export const NPCS = {
   capataz: "Capataz meio-orca",
   cartomante: "Cartomante tiefling",
   comerciante: "Comerciante tiefling",
+  menina: "Menina de tranças",
+  menino: "Menino de boina",
+  meninafantasma: "Fantasma de menina",
+  meninofantasma: "Fantasma de menino",
+  ama: "Ama sem voz",
+  senhor: "Senhor decaído",
+  senhora: "Senhora decaída",
+  cavalheiro: "Cavalheiro de cartola",
+  vulto: "Vulto de capuz",
 } as const;
 export type NpcId = keyof typeof NPCS;
 export const NPC_IDS = Object.keys(NPCS) as NpcId[];
@@ -856,6 +865,15 @@ export const NPC_RACE: Record<NpcId, RaceId> = {
   capataz: "meioorc",
   cartomante: "tiefling",
   comerciante: "tiefling",
+  menina: "humano",
+  menino: "humano",
+  meninafantasma: "humano",
+  meninofantasma: "humano",
+  ama: "humano",
+  senhor: "humano",
+  senhora: "humano",
+  cavalheiro: "humano",
+  vulto: "humano",
 };
 
 /** O que sobra de um navio, e o que o mar põe em volta. */
@@ -971,6 +989,35 @@ const TEMPLE_PROPS = {
   estatuacobra: "Estátua de serpente",
 } as const;
 
+/** A mobília de uma família rica, o que ficou no sótão dela e o que há embaixo do porão. */
+const HAUNTED_PROPS = {
+  cravo: "Cravo",
+  escrivaninha: "Escrivaninha",
+  loboempalhado: "Lobo empalhado",
+  montacargas: "Monta-cargas",
+  banheira: "Banheira",
+  berco: "Berço com véu",
+  casadeboneca: "Casa de boneca",
+  baubrinquedos: "Baú de brinquedos",
+  ossinhos: "Cachorrinho de ossos",
+  vassoura: "Vassoura",
+  manequim: "Manequim de costura",
+  moveiscobertos: "Móvel coberto",
+  caracol: "Escada em caracol",
+  catre: "Catre de palha",
+  lajecripta: "Laje de cripta",
+  nicho: "Nicho com vidro",
+  grilhoes: "Grilhões",
+  estatuabalanca: "Estátua com balança",
+  altarsangue: "Altar manchado",
+  levadica: "Levadiça",
+  rodadeferro: "Roda da levadiça",
+  monturo: "Monturo",
+  foices: "Lâminas no vão",
+  portaoferro: "Portão de ferro",
+  arvoremorta: "Árvore morta",
+} as const;
+
 export const PROPS = {
   pinheiro: "Pinheiro",
   arvore: "Árvore",
@@ -1012,6 +1059,7 @@ export const PROPS = {
   ...TAVERN_PROPS,
   ...FORGE_PROPS,
   ...TEMPLE_PROPS,
+  ...HAUNTED_PROPS,
 } as const;
 export type PropId = keyof typeof PROPS;
 export const PROP_IDS = Object.keys(PROPS) as PropId[];
@@ -1020,3 +1068,8 @@ export const isPalaceProp = (p: PropId): boolean => p in PALACE_PROPS;
 export const isTavernProp = (p: PropId): boolean => p in TAVERN_PROPS;
 export const isForgeProp = (p: PropId): boolean => p in FORGE_PROPS;
 export const isTempleProp = (p: PropId): boolean => p in TEMPLE_PROPS;
+export const isHauntedProp = (p: PropId): boolean => p in HAUNTED_PROPS;
+
+/** O que abre e fecha: fechado, tampa a passagem, a mira e a luz. Cada um tem o desenho aberto, `…Aberta`. */
+const DOORS = new Set<string>(["porta", "portaoferro", "levadica", "lajecripta"] satisfies PropId[]);
+export const isDoor = (look: string): boolean => DOORS.has(look);

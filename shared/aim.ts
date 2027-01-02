@@ -4,7 +4,7 @@
  * e longo (com desvantagem); a largura do cone é igual à distância da origem.
  */
 import { FOG, METERS_PER_TILE, cellOf, formatMeters, inside } from "./map";
-import type { Area } from "./srd";
+import { isDoor, type Area } from "./srd";
 
 export type Body = { x: number; y: number; size: number };
 export type Field = { w: number; h: number; terrain: string; height: string; /** Quadrados com porta fechada: tampam como parede. */ doors?: ReadonlySet<number> };
@@ -39,7 +39,7 @@ const heightAt = (m: Field, x: number, y: number): number => {
 };
 
 /** Baú que é mímico só é objeto para quem não sabe: cada tela usa o que vê. */
-export const closedDoors = (m: { w: number }, tokens: readonly { x: number; y: number; kind: string; look: string; open?: boolean }[]): Set<number> => new Set(tokens.filter((t) => t.kind === "objeto" && t.look === "porta" && !t.open).map((t) => cellOf(m, t.x, t.y)));
+export const closedDoors = (m: { w: number }, tokens: readonly { x: number; y: number; kind: string; look: string; open?: boolean }[]): Set<number> => new Set(tokens.filter((t) => t.kind === "objeto" && isDoor(t.look) && !t.open).map((t) => cellOf(m, t.x, t.y)));
 
 /** Dois níveis acima dos dois lados já tampa: é a altura de uma parede sobre o piso. */
 function blocked(m: Field, a: Point, b: Point, skip: (x: number, y: number) => boolean): boolean {

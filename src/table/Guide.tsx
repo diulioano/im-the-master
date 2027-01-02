@@ -112,7 +112,7 @@ const STEPS: Record<Side, Step[]> = {
       art: look("dragao"),
       text: (
         <>
-          Em <On>Nova mesa</On>, deixe marcado o mapa pronto: ele vem com cinco salas e monstros escondidos, bom para a primeira noite.
+          Em <On>Nova mesa</On>, deixe marcado “Mapas prontos”, com salas e monstros escondidos, ou comece por uma aventura inteira, com roteiro de sala em sala.
         </>
       ),
     },

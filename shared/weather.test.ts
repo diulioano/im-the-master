@@ -23,6 +23,7 @@ describe("clima do mapa", () => {
   it("cai só a céu aberto: nem no piso da sala, nem no que foi pintado escuro", () => {
     expect(skyOf({ terrain: "gpna", weather: "neve" })).toBe("1011");
     expect(skyOf({ terrain: "gpna", dark: "0001", weather: "neve" })).toBe("1010");
+    expect(skyOf({ terrain: "',|{}<", weather: "neve" })).toBe("100000");
   });
   it("noite não é teto: se tudo lá fora está escuro, continua caindo", () => {
     expect(skyOf({ terrain: "gpna", dark: "1111", weather: "chuva" })).toBe("1011");

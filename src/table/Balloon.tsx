@@ -21,7 +21,7 @@ export const PropBalloon = forwardRef<HTMLDivElement, { prop: TokenView }>(funct
           </Btn>
         ) : (
           <Btn small look="main" onClick={() => setDoor(t, !t.open)}>
-            {t.open ? "Fechar a porta" : "Abrir a porta"}
+            {t.open ? "Fechar" : "Abrir"}{t.look === "porta" ? " a porta" : ""}
           </Btn>
         )}
       </Paper>

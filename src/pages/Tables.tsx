@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import type { TableDTO } from "../../shared/auth";
+import { ADVENTURE_IDS, adventureOf, type AdventureId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import { A, go, useMe } from "../app";
 import { api } from "../net/api";
@@ -199,7 +200,7 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
 function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [campaign, setCampaign] = useState("");
-  const [sample, setSample] = useState(true);
+  const [start, setStart] = useState<"mapas" | "vazia" | AdventureId>("mapas");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const create = async (e: FormEvent) => {
@@ -207,24 +208,35 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (!name.trim()) return setError("A mesa precisa de um nome.");
     setBusy(true);
     try {
-      go(`/mesa/${(await api.createTable({ name, campaign, sample })).id}`);
+      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start !== "mapas" && start !== "vazia" ? { adventure: start } : {}) })).id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
+  const option = (value: typeof start, title: string, text: string) => (
+    <label key={value} className="flex cursor-pointer items-start gap-3">
+      <input type="radio" name="comeco" className="mt-1 size-5 shrink-0 accent-pen" value={value} checked={start === value} onChange={() => setStart(value)} />
+      <span>
+        <span className="label block">{title}</span>
+        <span className="block text-sm text-graphite">{text}</span>
+      </span>
+    </label>
+  );
   return (
     <Dialog open={open} onClose={onClose} title="Nova mesa">
       <form onSubmit={(e) => void create(e)} noValidate className="flex flex-col gap-4">
         <Field label="Nome da mesa" autoFocus maxLength={60} placeholder="Quinta à noite" value={name} onChange={(e) => (setName(e.target.value), setError(null))} error={error} />
         <Field label="Campanha (opcional)" maxLength={120} value={campaign} onChange={(e) => setCampaign(e.target.value)} />
-        <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" className="mt-1 size-5 accent-pen" checked={sample} onChange={(e) => setSample(e.target.checked)} />
-          <span>
-            <span className="label block">Começar com mapas prontos</span>
-            <span className="text-sm text-graphite">Seis cenários prontos — mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto — com salas marcadas e monstros escondidos. Dá para apagar depois.</span>
-          </span>
-        </label>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="label mb-2">Começar com</legend>
+          {option("mapas", "Mapas prontos", "Seis cenários soltos — mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto — com salas marcadas e monstros escondidos.")}
+          {ADVENTURE_IDS.map((id) => {
+            const { name: title, about, levels } = adventureOf(id);
+            return option(id, `Aventura: ${title}`, `${about} Níveis ${levels}.`);
+          })}
+          {option("vazia", "Mesa vazia", "Você desenha tudo. Os mapas prontos continuam em “Folha nova”.")}
+        </fieldset>
         <Btn type="submit" look="main" className="self-start" disabled={busy}>
           {busy ? "Abrindo…" : "Criar mesa"}
         </Btn>

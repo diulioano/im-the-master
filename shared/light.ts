@@ -3,9 +3,9 @@
  * círculo, e quem enxerga no escuro vê além dele. Medidas do SRD 5.1: tocha dá
  * luz até 6 m e penumbra até 12 m; visão no escuro vai a 18 m.
  */
-import { METERS_PER_TILE, cellOf, inside, type GameMap } from "./map";
+import { METERS_PER_TILE, cellOf, inside, isWall, setCells, type GameMap } from "./map";
 import type { RoomState, Token } from "./room";
-import { raceOf } from "./srd";
+import { isDoor, raceOf } from "./srd";
 
 /** Por quadrado: "0" claro, "1" penumbra, "2" só quem enxerga no escuro vê, "3" breu. */
 export type Shade = string;
@@ -50,6 +50,25 @@ function spread(m: GameMap, open: (cell: number) => boolean, doors: ReadonlySet<
     }
 }
 
+/**
+ * Porta que o mestre escondeu é porta secreta: para quem joga, a parede continua por cima dela, no
+ * desenho, na altura e na luz. Sem parede de um dos lados não há o que imitar, e o vão aparece como está.
+ */
+export function withSecretDoors(map: GameMap, tokens: readonly Token[]): GameMap {
+  let { terrain, height, dark } = map;
+  for (const t of tokens) {
+    if (t.mapId !== map.id || !t.hidden || t.kind !== "objeto" || !isDoor(t.look) || !inside(map, t.x, t.y)) continue;
+    const beside = [[-1, 0], [1, 0], [0, -1], [0, 1]].flatMap(([dx, dy]) => (inside(map, t.x + dx!, t.y + dy!) ? [cellOf(map, t.x + dx!, t.y + dy!)] : []));
+    const wall = beside.find((c) => isWall(map.terrain[c]!));
+    if (wall === undefined) continue;
+    const at = [cellOf(map, t.x, t.y)];
+    terrain = setCells(terrain, at, map.terrain[wall]!);
+    height = setCells(height, at, map.height[wall]!);
+    if (dark) dark = setCells(dark, at, map.dark![wall]!);
+  }
+  return { ...map, terrain, height, ...(dark ? { dark } : {}) };
+}
+
 const cache = new WeakMap<object, Map<string, Shade>>();
 
 /**
@@ -57,8 +76,8 @@ const cache = new WeakMap<object, Map<string, Shade>>();
  * recebe pista do que está coberto: lampião e parede debaixo da névoa não contam.
  */
 export function shadeFor(state: Scene, mapId: string, viewer: Viewer): Shade | null {
-  const map = state.maps[mapId];
-  if (!map || !hasDark(map)) return null;
+  const drawn = state.maps[mapId];
+  if (!drawn || !hasDark(drawn)) return null;
   const key = `${mapId}|${typeof viewer === "string" ? viewer : `@${viewer.userId}`}`;
   let mine = cache.get(state);
   if (!mine) cache.set(state, (mine = new Map()));
@@ -66,12 +85,13 @@ export function shadeFor(state: Scene, mapId: string, viewer: Viewer): Shade | n
   if (known !== undefined) return known;
 
   const gm = viewer === "mestre";
+  const map = gm ? drawn : withSecretDoors(drawn, Object.values(state.tokens));
   const open = (c: number): boolean => gm || map.revealed[c] === "1";
   const here = Object.values(state.tokens).filter((t) => t.mapId === mapId && inside(map, t.x, t.y));
   // Antes de ver o primeiro canto escuro, ninguém sabe que este mapa tem escuridão.
   if (!gm && ![...map.dark!].some((d, c) => d === "1" && open(c))) return null;
   const shown = here.filter((t) => t.kind === "personagem" || gm || (!t.hidden && open(cellOf(map, t.x, t.y))));
-  const doors = new Set(shown.filter((t) => t.kind === "objeto" && t.look === "porta" && !t.open).map((t) => cellOf(map, t.x, t.y)));
+  const doors = new Set(shown.filter((t) => t.kind === "objeto" && isDoor(t.look) && !t.open).map((t) => cellOf(map, t.x, t.y)));
 
   const light = new Uint8Array(map.w * map.h);
   for (const t of shown) if (isLit(t)) spread(map, open, doors, t, LAMP.dim, (c, m) => (light[c] = Math.max(light[c]!, m <= LAMP.bright ? 2 : 1)));

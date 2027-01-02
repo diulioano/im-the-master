@@ -509,6 +509,20 @@ Os três novos mapas prontos fecham o conjunto com seis cenários:
 - **Forja de Cinza e Ferro** (38 por 26, 8 áreas, clima `brasas`, sons `caverna` e `fogueira`): patamar das cinzas, galeria dos trilhos, casa das engrenagens, salão das bigornas, ponte sobre o magma, câmara de fundição, cofre das runas e fendas de obsidiana.
 - **Santuário das Areias Esquecidas** (40 por 26, 8 áreas, clima `polen`, sons `vento` e `caverna`): oásis da caravana, pátio dos obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário soterrado, cripta do faraó e dunas com espinheiros.
 
+## Casa assombrada e aventura pronta
+
+Sete terrenos novos: parede de lambri (`|`), assoalho empoeirado (`,`), degraus de mármore rubro (`<`), terra escorada (`{`), barro batido (`}`), água turva (`>`) e névoa (`'`). Lambri e terra escorada são paredes; a névoa é perigo, e conta como céu aberto. Mais 25 objetos e 9 tipos de gente, em `src/ink/haunted.ts`, no grupo "Casa assombrada" da gaveta.
+
+**A Casa do Penhor** usa tudo isso em três mapas. O gênero é o da casa mal-assombrada; história, nomes, plantas e textos são nossos, e os monstros são os do SRD 5.1. Aventura publicada não vira modelo aqui, nem com os nomes trocados: quem tem o livro joga com ele do lado e monta os mapas com as mesmas peças.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um mapa por andar | Só um mapa fica na mesa, e numa casa o grupo se separa | Os andares dividem a mesma folha, ligados por `stairs`, que o teste usa para conferir o caminho |
+| Aventura junto dos mapas soltos | Mesa nova com nove mapas, e três deles sem sentido fora da ordem | Escolha à parte, na mesa nova e em "Folha nova". O comando é `aventura.pronta` |
+| Porta secreta | Um vão na parede já conta o segredo | Porta escondida vira parede para quem joga: desenho, altura e luz, em `withSecretDoors`. O mestre vê a porta |
+| Porta secreta em sala escura | O quadrado dela continuava breu no meio de uma parede clara, e a tocha passava | A escuridão também é copiada da parede vizinha |
+| Portão, levadiça e laje | Seriam enfeite, e a mira atravessaria | `isDoor` vale para os quatro. O mímico com cara de porta continua sem contar |
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

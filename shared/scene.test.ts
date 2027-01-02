@@ -470,6 +470,19 @@ describe("luz e escuridão", () => {
     act(LIA, { t: "peca.mover", tokenId: lia, x: 29, y: 8 });
     expect(sees(TEO, lia)).toBe(true);
   });
+  it("porta secreta segura a luz de quem joga como a parede em volta, e deixa passar quando abre", () => {
+    const column = [...Array(9).keys()].map((y) => y * W + 5);
+    const m = state.maps.m!;
+    state = { ...state, maps: { m: { ...m, terrain: setCells(m.terrain, column.filter((c) => c !== 4 * W + 5), "r"), height: setCells(m.height, column.filter((c) => c !== 4 * W + 5), "3") } } };
+    darken();
+    put(3, 4, { kind: "objeto", prop: "tocha" });
+    const door = put(5, 4, { kind: "objeto", prop: "porta" }, true);
+    const at = (who: string, x: number) => viewFor(state, who)!.shade![cellOf({ w: W }, x, 4)];
+    expect(viewFor(state, TEO)!.map!.terrain[cellOf({ w: W }, 5, 4)]).toBe("r");
+    expect([at(TEO, 4), at(TEO, 7)]).toEqual(["0", PITCH]);
+    act(GM, { t: "porta", tokenId: door, open: true });
+    expect([at(TEO, 4), at(TEO, 7)]).toEqual(["0", "0"]);
+  });
   it("parede e porta fechada seguram a luz", () => {
     act(GM, { t: "mapa.pintar", mapId: "m", cells: Array.from({ length: 9 }, (_, y) => y * W + 5).filter((c) => c !== 4 * W + 5), terrain: "r", height: 3 });
     const door = put(5, 4, { kind: "objeto", prop: "porta" });

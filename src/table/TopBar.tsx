@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, Tv, UserPlus } from "lucide-react";
 import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
-import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
+import { ADVENTURE_IDS, SAMPLE_IDS, adventureOf, sampleInfo, type AdventureId, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { MapView, TokenView } from "../../shared/view";
 import { BEDS, BEDS_MAX, BED_IDS, WEATHERS, WEATHER_IDS, type Bed, type Weather } from "../../shared/weather";
@@ -402,19 +402,21 @@ function Mood({ map }: { map: MapView }) {
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w"];
+const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "}", ",", ">", "e", "j", "w", "'"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run, view } = useTable();
   const [name, setName] = useState(current?.name ?? "");
   const [w, setW] = useState(String(current?.w ?? 24));
   const [h, setH] = useState(String(current?.h ?? 16));
-  /** Um chão para a folha lisa, ou o nome de um mapa pronto. */
-  const [start, setStart] = useState<Terrain | SampleId>("g");
+  /** Um chão para a folha lisa, ou o nome de um mapa ou aventura pronta. */
+  const [start, setStart] = useState<Terrain | SampleId | AdventureId>("g");
   /** O mapa que veio de um arquivo, já lido: falta só a pessoa confirmar. */
   const [file, setFile] = useState<MapFile | null>(null);
   const ready = SAMPLE_IDS.find((s) => s === start);
   const info = ready && sampleInfo(ready);
+  const quest = ADVENTURE_IDS.find((a) => a === start);
+  const tale = quest && adventureOf(quest);
   const [error, setError] = useState<string | null>(null);
   const size = (v: string) => {
     const n = Math.round(Number(v));
@@ -429,9 +431,9 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (file || ready) {
+    if (file || ready || quest) {
       const had = view.maps.map((m) => m.id);
-      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) {
+      if (await run(file ? { t: "mapa.trazer", map: file } : quest ? { t: "aventura.pronta", adventure: quest } : { t: "mapa.pronto", sample: ready as (typeof SAMPLE_IDS)[number] })) {
         onBrought?.(had);
         onClose();
       }
@@ -452,7 +454,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             <span className="mt-2 block text-sm text-graphite">Chega coberto, e os jogadores continuam no mapa em que estão.</span>
           </p>
         )}
-        {!info && !file && (
+        {!info && !tale && !file && (
           <>
             <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
             <div className="flex gap-4">
@@ -464,11 +466,18 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         {!current && !file && (
           <label>
             <span className="label mb-1 block">Começar com</span>
-            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId), setError(null))}>
+            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as typeof start), setError(null))}>
               <optgroup label="Folha lisa">
                 {FILLS.map((t) => (
                   <option key={t} value={t}>
                     {t === "." ? "Papel em branco" : TERRAINS[t].name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Aventura pronta">
+                {ADVENTURE_IDS.map((a) => (
+                  <option key={a} value={a}>
+                    {adventureOf(a).name}
                   </option>
                 ))}
               </optgroup>
@@ -487,6 +496,13 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             {info.about} São {info.rooms} salas em {info.w} por {info.h} quadrados, com objetos no lugar e monstros escondidos. Os jogadores continuam no mapa em que estão.
           </p>
         )}
+        {tale && !file && (
+          <>
+            <p className="text-sm text-graphite">
+              {tale.about} Para personagens de nível {tale.levels}. Entram {tale.maps.length} mapas ({new Intl.ListFormat("pt-BR").format(tale.maps.map((m) => sampleInfo(m).name))}) e as folhas avulsas. Os jogadores continuam no mapa em que estão.
+            </p>
+          </>
+        )}
         {current && <p className="text-sm text-graphite">Diminuir corta a direita e a parte de baixo.</p>}
         {error && (
           <p role="alert" className="text-sm font-semibold text-red">
@@ -495,7 +511,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Btn type="submit" look="main">
-            {current ? "Salvar" : ready || file ? "Trazer este mapa" : "Criar mapa"}
+            {current ? "Salvar" : quest && !file ? "Trazer a aventura" : ready || file ? "Trazer este mapa" : "Criar mapa"}
           </Btn>
           {!current && (
             <label className="link cursor-pointer focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-pen">

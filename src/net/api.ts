@@ -1,5 +1,6 @@
 /** Cliente da API. Sessão vencida é renovada uma vez, sem a tela perceber. */
 import type { ApiErrorDTO, InviteDTO, SessionDTO, StartLoginDTO, TableDTO, UserDTO } from "../../shared/auth";
+import type { AdventureId } from "../../shared/sample";
 
 export class ApiError extends Error {
   constructor(
@@ -40,7 +41,7 @@ export const api = {
   logout: () => call<unknown>("POST", "/api/auth/logout"),
   rename: (name: string) => call<{ user: UserDTO }>("PUT", "/api/me", { name }),
   tables: () => call<{ tables: TableDTO[] }>("GET", "/api/tables"),
-  createTable: (t: { name: string; campaign: string; sample: boolean }) => call<{ id: string }>("POST", "/api/tables", t),
+  createTable: (t: { name: string; campaign: string; sample: boolean; adventure?: AdventureId }) => call<{ id: string }>("POST", "/api/tables", t),
   deleteTable: (id: string) => call<unknown>("DELETE", `/api/tables/${id}`),
   leave: (id: string, userId: string) => call<unknown>("DELETE", `/api/tables/${id}/members/${userId}`),
   invite: (id: string, o: { email?: string; renew?: boolean } = {}) => call<{ code: string; sent: boolean }>("POST", `/api/tables/${id}/invites`, o),

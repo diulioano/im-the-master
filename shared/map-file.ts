@@ -8,7 +8,7 @@ import { FOE_AC_MAX, FOE_ATTACKS_MAX, FOE_HP_MAX, FoeAttackSchema } from "./foes
 import { EFFECT_KINDS } from "./effects";
 import { slug } from "./import";
 import { ALOUD_MAX, MAX_HEIGHT, MAX_SIDE, MIN_SIDE, ROOM_NOTES_MAX, TERRAINS, TOKENS_MAX, type GameMap } from "./map";
-import { AREA_SHAPES, MONSTER_IDS, NPC_IDS, PROPS, PROP_IDS, monsterOf } from "./srd";
+import { AREA_SHAPES, MONSTER_IDS, NPC_IDS, PROPS, PROP_IDS, isDoor, monsterOf } from "./srd";
 import type { Token } from "./room";
 import type { View } from "./view";
 import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
@@ -119,7 +119,7 @@ export function unpackMap(m: MapFile, newId: () => string): { map: GameMap; toke
   const tokens = m.pieces.map((p): Token => {
     const size = p.kind === "monstro" ? monsterOf(p.monster).size : 1;
     const at = { id: newId(), mapId: map.id, x: Math.min(p.x, w - size), y: Math.min(p.y, h - size), size, kind: p.kind, look: p.look, name: p.name, hidden: p.hidden ?? false, conditions: [], ...(p.lit !== undefined ? { lit: p.lit } : {}) };
-    if (p.kind === "objeto") return { ...at, ...(p.open && p.look === "porta" ? { open: true } : {}) };
+    if (p.kind === "objeto") return { ...at, ...(p.open && isDoor(p.look) ? { open: true } : {}) };
     const hp = p.maxHp ?? (p.kind === "monstro" ? monsterOf(p.monster).hp : 4);
     return { ...at, ...(p.kind === "monstro" ? { monster: p.monster } : {}), hp, maxHp: hp, ...(p.ac !== undefined ? { ac: p.ac } : {}), ...(p.attacks ? { attacks: p.attacks } : {}) };
   });
