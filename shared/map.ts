@@ -79,25 +79,42 @@ export const TERRAINS = {
   ")": { id: "muroarenito", name: "Muro de arenito", height: 3 },
   ";": { id: "catacumba", name: "Laje de cripta", height: 1 },
   "-": { id: "areiamovedica", name: "Areia movediça", height: 0 },
+  // Costa em obras, charco e grutas. Os símbolos também acabaram: daqui em diante, letra com acento.
+  $: { id: "entulho", name: "Entulho", height: 1 },
+  ",": { id: "pantanomorto", name: "Pântano morto", height: 0 },
+  "|": { id: "palicada", name: "Paliçada", height: 3 },
+  "<": { id: "andaimechao", name: "Passarela de andaime", height: 1 },
+  ">": { id: "sulcos", name: "Sulcos de trenó", height: 1 },
+  "{": { id: "mare", name: "Areia de maré", height: 0 },
+  "}": { id: "falesia", name: "Falésia", height: 3 },
+  "'": { id: "eletrizado", name: "Chão eletrizado", height: 1 },
+  ã: { id: "lona", name: "Lona", height: 1 },
+  é: { id: "horta", name: "Horta", height: 1 },
+  õ: { id: "reciferunico", name: "Recife rúnico", height: 1 },
+  ú: { id: "muroruina", name: "Muro em ruínas", height: 2 },
+  ç: { id: "poca", name: "Poça de chuva", height: 1 },
+  â: { id: "sopromar", name: "Sopro do mar", height: 0 },
+  ê: { id: "talude", name: "Talude de terra", height: 2 },
+  á: { id: "gas", name: "Gás de pântano", height: 0 },
 } as const;
 export type Terrain = keyof typeof TERRAINS;
 export const TERRAIN_KEYS = Object.keys(TERRAINS) as Terrain[];
 
 /** Paredes inteiras: bloqueiam o passo, o alcance pintado e o posicionamento automático. */
-const WALLS = new Set<string>(["r", "k", "R", "V", "K", "I", "J", "#", "^", ":", "/", "]", ")"]);
+const WALLS = new Set<string>(["r", "k", "R", "V", "K", "I", "J", "#", "^", ":", "/", "]", ")", "|", "}", "ú"]);
 export const isWall = (t: string): boolean => WALLS.has(t);
 
 /** Perigos que ninguém pisa por engano num clique (quem quiser mesmo, arrasta a peça). */
-const HAZARDS = new Set<string>(["l", "v", "f", "x", "E", "W", "!", "-"]);
+const HAZARDS = new Set<string>(["l", "v", "f", "x", "E", "W", "!", "-", "'", "â"]);
 export const isHazard = (t: string): boolean => HAZARDS.has(t);
 
 /** Terrenos vivos que ganham traços animados no tabuleiro (respeitando o modo calmo). */
-export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A", "D", "U", "W", "G", "X", "Y", "J", "*", "&", "!", "-"];
+export const ANIMATED_TERRAINS: readonly Terrain[] = ["a", "o", "b", "l", "f", "v", "h", "u", "e", "j", "w", "x", "y", "A", "D", "U", "W", "G", "X", "Y", "J", "*", "&", "!", "-", "'", "õ", "ç", "â", "á"];
 const ANIMATED = new Set<string>(ANIMATED_TERRAINS);
 export const isAnimatedTerrain = (t: string): t is Terrain => ANIMATED.has(t);
 
 /** Líquidos que escorrem como cachoeira ou cascata quando erguidos acima do vizinho. */
-const FLOWING = new Set<string>(["a", "o", "l", "v", "A", "D", "U", "W", "G", "*"]);
+const FLOWING = new Set<string>(["a", "o", "l", "v", "A", "D", "U", "W", "G", "*", "â"]);
 export const isFlowingSide = (t: string): t is Terrain => FLOWING.has(t);
 
 export const MAX_SIDE = 60;

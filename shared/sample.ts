@@ -1,13 +1,13 @@
 /** Mapas prontos para testar o editor. Lugares inventados aqui, sem nada de livro oficial. */
 import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
-import { PAPERS_MAX } from "./papers";
+import { PAPERS_MAX, type Draft } from "./papers";
 import { LEAVES, SCRIPTS } from "./sample.text";
 import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
 import type { Bed, Weather } from "./weather";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
-type Sample = {
+export type Sample = {
   name: string;
   /** Uma frase para quem escolhe. */
   about: string;
@@ -20,18 +20,19 @@ type Sample = {
   props: [PropId, number, number, false?][];
   /** Com um objeto no fim, a criatura começa à vista, disfarçada dele. */
   foes: [MonsterId, number, number, PropId?][];
-  folk: [NpcId, number, number][];
+  /** Com nome próprio no fim, quem não é só "Soldado". */
+  folk: [NpcId, number, number, string?][];
   /** A primeira começa revelada. */
   rooms: [string, Rect[]][];
   /** Nome da sala com tudo o que sobrou, mais as paredes que se veem dali. */
   rest?: string;
   /** Salas cobertas de céu, onde a luz do dia não entra, e os terrenos que escurecem nelas. */
   dark: { rooms: string[]; terrain: string };
-  weather: Weather;
+  weather?: Weather;
   sounds: Bed[];
 };
 
-const drawing = (text: string): string[] => text.trim().split("\n");
+export const drawing = (text: string): string[] => text.trim().split("\n");
 
 const MINE: Sample = {
   name: "Mina do Uivo",
@@ -569,17 +570,20 @@ export const sampleInfo = (id: SampleId) => {
   return { name, about, w: rows[0]!.length, h: rows.length, rooms: rooms.length + (rest ? 1 : 0) };
 };
 
-const script = (room: string): Pick<Room, "aloud" | "notes"> => {
-  const [aloud, notes] = SCRIPTS[room] ?? [];
-  return aloud && notes ? { aloud, notes } : {};
-};
+type Scripts = Record<string, readonly [aloud: string, notes: string]>;
 
 /** Põe um mapa pronto na mesa, com salas, luz e peças. Só vira o mapa aberto se não havia nenhum. */
-export function withSampleMap(state: RoomState, newId: () => string, id: SampleId = "mina"): RoomState {
-  const sample = SAMPLES[id];
+export const withSampleMap = (state: RoomState, newId: () => string, id: SampleId = "mina"): RoomState => layMap(state, newId, SAMPLES[id], SCRIPTS, LEAVES[id]);
+
+/** O mesmo para qualquer desenho daqui: os mapas de uma aventura também passam por aqui. */
+export function layMap(state: RoomState, newId: () => string, sample: Sample, scripts: Scripts, leaves: readonly Draft[]): RoomState {
+  const script = (room: string): Pick<Room, "aloud" | "notes"> => {
+    const [aloud, notes] = scripts[room] ?? [];
+    return aloud && notes ? { aloud, notes } : {};
+  };
   const mapId = newId();
   const terrain = sample.rows.join("");
-  const { w, h } = sampleInfo(id);
+  const [w, h] = [sample.rows[0]!.length, sample.rows.length];
   const rect = ([x0, y0, x1, y1]: Rect): number[] => {
     const out: number[] = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(cellOf({ w }, x, y));
@@ -618,9 +622,9 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
     count.set(monster, n);
     add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : many(monster) ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
   }
-  for (const [npc, x, y] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
+  for (const [npc, x, y, name] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: name ?? NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
   const papers = { ...state.papers };
-  for (const leaf of LEAVES[id]) {
+  for (const leaf of leaves) {
     // O mesmo mapa posto duas vezes não repete as folhas.
     if (Object.keys(papers).length >= PAPERS_MAX || Object.values(papers).some((p) => p.title === leaf.title && p.text === leaf.text)) continue;
     const paperId = newId();

@@ -15,7 +15,10 @@ import type { FullSheet } from "./Sheet";
 
 export const ruleShelf = shelfOf<Rule>(() => import("../../shared/rules.gen.json"));
 /** Só o mestre abre, e só ao ler: são 480 kB. */
-const beastShelf = shelfOf<Beast>(() => import("../../shared/beasts.gen.json"));
+const beastShelf = shelfOf<Beast>(async () => {
+  const [srd, own] = await Promise.all([import("../../shared/beasts.gen.json"), import("../../shared/own.sheets")]);
+  return { default: [...(srd.default as unknown as Beast[]), ...own.default] };
+});
 
 type Leaf = { title: string; en?: string; kind: string; body: ReactNode };
 /** A página pronta. `null` enquanto o texto não chega. */

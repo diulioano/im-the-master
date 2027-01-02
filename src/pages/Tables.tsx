@@ -196,10 +196,18 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
   );
 }
 
+/** O que já vem na mesa. Os textos moram aqui: esta página não precisa carregar os mapas. */
+const STARTS = {
+  aventura: { name: "Uma aventura pronta", about: "O Coro do Trovão, para 4 ou 5 personagens de nível 7: cinco mapas na ordem, com gente, monstros, roteiro de cada sala, cartas e o guia de quem mestra." },
+  mapas: { name: "Mapas prontos", about: "Seis cenários avulsos: mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto, com salas marcadas e monstros escondidos." },
+  vazia: { name: "Mesa vazia", about: "Você desenha tudo. Mapas e aventura também dá para trazer depois." },
+} as const;
+type Start = keyof typeof STARTS;
+
 function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [campaign, setCampaign] = useState("");
-  const [sample, setSample] = useState(true);
+  const [start, setStart] = useState<Start>("mapas");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const create = async (e: FormEvent) => {
@@ -207,7 +215,7 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (!name.trim()) return setError("A mesa precisa de um nome.");
     setBusy(true);
     try {
-      go(`/mesa/${(await api.createTable({ name, campaign, sample })).id}`);
+      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start === "aventura" ? { adventure: "coro" as const } : {}) })).id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -218,13 +226,18 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
       <form onSubmit={(e) => void create(e)} noValidate className="flex flex-col gap-4">
         <Field label="Nome da mesa" autoFocus maxLength={60} placeholder="Quinta à noite" value={name} onChange={(e) => (setName(e.target.value), setError(null))} error={error} />
         <Field label="Campanha (opcional)" maxLength={120} value={campaign} onChange={(e) => setCampaign(e.target.value)} />
-        <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" className="mt-1 size-5 accent-pen" checked={sample} onChange={(e) => setSample(e.target.checked)} />
-          <span>
-            <span className="label block">Começar com mapas prontos</span>
-            <span className="text-sm text-graphite">Seis cenários prontos — mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto — com salas marcadas e monstros escondidos. Dá para apagar depois.</span>
-          </span>
-        </label>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="label mb-2">Começar com</legend>
+          {(Object.keys(STARTS) as Start[]).map((s) => (
+            <label key={s} className="flex cursor-pointer items-start gap-3">
+              <input type="radio" name="comeco" className="mt-1 size-5 shrink-0 accent-pen" checked={start === s} onChange={() => setStart(s)} />
+              <span>
+                <span className="label block">{STARTS[s].name}</span>
+                <span className="text-sm text-graphite">{STARTS[s].about}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <Btn type="submit" look="main" className="self-start" disabled={busy}>
           {busy ? "Abrindo…" : "Criar mesa"}
         </Btn>
