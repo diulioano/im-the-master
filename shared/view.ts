@@ -9,13 +9,14 @@ import { centerOf, isCentered } from "./aim";
 import { derive, summaryOf, type Character, type CharacterSummary } from "./character";
 import { focusOf, type FocusDue } from "./focus";
 import type { Death } from "./life";
-import { isLamp, isLit, shadeFor, type Shade } from "./light";
+import { isLamp, isLit, shadeFor, withSecretDoors, type Shade } from "./light";
 import { FOG, cellOf, inside, type GameMap, type Room } from "./map";
 import type { Draft } from "./papers";
 import type { Recap } from "./recap";
 import type { Spent } from "./rest";
 import { deathOf, disguised, isProp, tokenSeenBy, tokenVisible, type Clock, type LogEntry, type Member, type RoomState, type Stage, type Session, type Token } from "./room";
-import type { ConditionId, MonsterAttack, MonsterId, Size } from "./srd";
+import { exitOf } from "./stairs";
+import { isDoor, isStair, type ConditionId, type MonsterAttack, type MonsterId, type Size } from "./srd";
 import { passes, trialName, type TrialWhat } from "./trial";
 import { skyOf, type Bed, type Weather } from "./weather";
 import { zoneEnd, zoneLeft, type Spot, type Zone, type ZoneEnd } from "./zones";
@@ -85,6 +86,9 @@ export type ZoneView = Spot & {
   hidden?: true;
 };
 
+/** Uma escada de qualquer mapa da mesa, para ligar. `to`: a outra ponta. */
+export type StairView = { id: string; mapId: string; name: string; room: string; to?: string };
+
 /** O mestre recebe todos; quem joga, só o que falta rolar com as próprias fichas. */
 export type TrialView = { id: string; what: TrialWhat; name: string; secret: boolean; dc?: number; of?: string; seats: { id: string; name: string; total?: number; crit?: "acerto" | "falha"; ok?: boolean }[] };
 
@@ -94,6 +98,8 @@ export type View = {
   session: Pick<Session, "number" | "startedAt" | "endedAt"> | null;
   /** Lista de mapas: só o mestre sabe quais existem. */
   maps: { id: string; name: string; active: boolean }[];
+  /** Só o mestre: aonde cada escada leva. */
+  stairs: StairView[];
   map: MapView | null;
   tokens: TokenView[];
   sheets: SheetView[];
@@ -137,6 +143,15 @@ const airOf = (map: GameMap, seen?: string): Pick<MapView, "air" | "sounds"> => 
   return { ...(map.weather && sky ? { air: { weather: map.weather, sky: seen ? mask(sky, seen, "0") : sky } } : {}), ...(map.sounds ? { sounds: map.sounds } : {}) };
 };
 
+const stairsIn = (state: RoomState): StairView[] =>
+  Object.values(state.tokens).flatMap((t): StairView[] => {
+    const map = state.maps[t.mapId];
+    if (!map || t.kind !== "objeto" || !isStair(t.look)) return [];
+    const exit = exitOf(state.tokens, t);
+    const cell = cellOf(map, t.x, t.y);
+    return [{ id: t.id, mapId: map.id, name: t.name, room: map.rooms.find((r) => r.cells.includes(cell))?.name ?? "", ...(exit ? { to: exit.id } : {}) }];
+  });
+
 export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = {}): View | null {
   const me = state.members[viewerId];
   if (!me) return null;
@@ -147,6 +162,7 @@ export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = 
   const userId = opts.stage ? "" : viewerId;
   const mapId = gm && opts.mapId && state.maps[opts.mapId] ? opts.mapId : state.activeMapId;
   const map = mapId ? state.maps[mapId] : undefined;
+  const walled = map && (gm ? map : withSecretDoors(map, Object.values(state.tokens)));
 
   const tokens: TokenView[] = [];
   for (const t of Object.values(state.tokens)) {
@@ -169,7 +185,7 @@ export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = 
       down: (gm || !disguised(t)) && (sheet ? sheet.data.hp === 0 : t.hp === 0),
     };
     // Mímico com cara de porta nunca abre: o campo só existe na porta de verdade.
-    if (t.open && t.kind === "objeto" && t.look === "porta") view.open = true;
+    if (t.open && t.kind === "objeto" && isDoor(t.look)) view.open = true;
     if (isLamp(t.look) ? !isLit(t) : isLit(t) && (gm || !disguised(t))) view.lit = isLit(t);
     if (sheet) {
       const death = deathOf(sheet);
@@ -232,7 +248,8 @@ export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = 
     },
     session: state.session ? { number: state.session.number, startedAt: state.session.startedAt, endedAt: state.session.endedAt } : null,
     maps: gm ? Object.values(state.maps).map((m) => ({ id: m.id, name: m.name, active: m.id === state.activeMapId })) : [],
-    map: map
+    stairs: gm ? stairsIn(state) : [],
+    map: map && walled
       ? gm
         ? { id: map.id, name: map.name, w: map.w, h: map.h, terrain: map.terrain, height: map.height, revealed: map.revealed, rooms: map.rooms, ...(map.dark ? { dark: map.dark } : {}), ...airOf(map) }
         : {
@@ -241,12 +258,12 @@ export function viewFor(state: RoomState, viewerId: string, opts: ViewOptions = 
             name: "",
             w: map.w,
             h: map.h,
-            terrain: mask(map.terrain, map.revealed, FOG),
-            height: mask(map.height, map.revealed, "0"),
+            terrain: mask(walled.terrain, map.revealed, FOG),
+            height: mask(walled.height, map.revealed, "0"),
             revealed: map.revealed,
             rooms: [],
             // Debaixo da névoa nem a neve aparece: ela diria o que é céu aberto.
-            ...airOf(map, map.revealed),
+            ...airOf(walled, map.revealed),
           }
       : null,
     tokens,

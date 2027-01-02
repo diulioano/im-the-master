@@ -3,10 +3,12 @@
  * História, nomes, textos e mapas inventados aqui. Nada vem de livro ou campanha publicada.
  */
 import { ADVENTURE_LEAVES, ADVENTURE_SCRIPTS } from "./adventure.text";
+import { HAUNTED } from "./haunted";
+import { HOUSE_LEAVES, UNDER_LEAVES } from "./haunted.text";
 import { TERRAINS } from "./map";
 import { PAPERS_MAX, type Draft } from "./papers";
 import type { RoomState } from "./room";
-import { drawing, layMap, type Sample } from "./sample";
+import { drawing, layMap, linked, type Link, type Sample } from "./sample";
 
 /** Cada terreno na altura de sempre; o que for diferente vai em `raised`. */
 const LEVELS = Object.fromEntries(Object.entries(TERRAINS).map(([t, { height }]) => [t, String(height)]));
@@ -372,7 +374,9 @@ type Adventure = {
   maps: readonly Sample[];
   leaves: readonly Draft[];
   /** O perigo que corre por fora. Nasce escondido. */
-  clock: { name: string; size: 4 | 6 | 8 };
+  clock?: { name: string; size: 4 | 6 | 8 };
+  /** As escadas que passam de um mapa a outro, pela posição de cada um em `maps`. */
+  stairs?: readonly [from: number, to: number, ...Link][];
 };
 
 const ADVENTURES = {
@@ -384,12 +388,21 @@ const ADVENTURES = {
     leaves: ADVENTURE_LEAVES.coro,
     clock: { name: "A tormenta acorda", size: 8 },
   },
+  penhor: {
+    name: "A Casa do Penhor",
+    about: "Uma casa de penhores que abre uma noite por ano e guarda coisas que ninguém devia ter vendido. A vila, os quatro andares e o subsolo.",
+    party: "personagens de nível 1 a 3",
+    maps: [HAUNTED["penhor-vila"], HAUNTED["penhor-casa"], HAUNTED["penhor-subsolo"]],
+    leaves: [...HOUSE_LEAVES, ...UNDER_LEAVES],
+    // Do cofre ao pé da escada, e do alçapão da loja à escada de serviço.
+    stairs: [[1, 2, 42, 30, 33, 6], [1, 2, 18, 53, 51, 23]],
+  },
 } as const satisfies Record<string, Adventure>;
 export type AdventureId = keyof typeof ADVENTURES;
 export const ADVENTURE_IDS = Object.keys(ADVENTURES) as [AdventureId, ...AdventureId[]];
 export const adventureInfo = (id: AdventureId) => {
-  const { name, about, party, maps, leaves }: Adventure = ADVENTURES[id];
-  return { name, about, party, maps: maps.map((m) => m.name), leaves: leaves.length };
+  const { name, about, party, maps, leaves, clock }: Adventure = ADVENTURES[id];
+  return { name, about, party, maps: maps.map((m) => m.name), leaves: leaves.length, clock: clock !== undefined };
 };
 
 /** Quantas folhas da aventura ainda não estão na mesa. */
@@ -397,10 +410,16 @@ const missing = (state: RoomState, leaves: readonly Draft[]): number => leaves.f
 /** As folhas são metade da aventura: sem lugar para todas, melhor não trazer nenhuma. */
 export const papersFit = (state: RoomState, id: AdventureId): boolean => Object.keys(state.papers).length + missing(state, ADVENTURES[id].leaves) <= PAPERS_MAX;
 
-/** Põe a aventura inteira na mesa: mapas em ordem, peças, folhas e o relógio. Só abre o primeiro mapa se não havia nenhum. */
+/** Põe a aventura inteira na mesa: mapas em ordem, peças, folhas, escadas entre mapas e o relógio. Só abre o primeiro mapa se não havia nenhum. */
 export function withAdventure(state: RoomState, newId: () => string, id: AdventureId, clocksMax = Infinity): RoomState {
-  const { maps, leaves, clock }: Adventure = ADVENTURES[id];
-  const next = maps.reduce((s, map, i) => layMap(s, newId, map, ADVENTURE_SCRIPTS, i ? [] : leaves), state);
-  if (next.clocks.length >= clocksMax || next.clocks.some((c) => c.name === clock.name)) return next;
+  const { maps, leaves, clock, stairs = [] }: Adventure = ADVENTURES[id];
+  const placed: string[] = [];
+  const laid = maps.reduce((s, map, i) => {
+    const next = layMap(s, newId, map, ADVENTURE_SCRIPTS, i ? [] : leaves);
+    placed.push(Object.keys(next.maps).find((m) => !(m in s.maps))!);
+    return next;
+  }, state);
+  const next = { ...laid, tokens: stairs.reduce((tokens, [from, to, ...link]) => linked(tokens, placed[from]!, placed[to]!, link), laid.tokens) };
+  if (!clock || next.clocks.length >= clocksMax || next.clocks.some((c) => c.name === clock.name)) return next;
   return { ...next, clocks: [...next.clocks, { id: newId(), ...clock, filled: 0, hidden: true }] };
 }

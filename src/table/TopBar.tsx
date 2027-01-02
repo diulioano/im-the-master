@@ -403,7 +403,7 @@ function Mood({ map }: { map: MapView }) {
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w", "$", ",", "<", ">", "{", "ã", "ê", "ç"];
+const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w", "$", ",", "<", ">", "{", "ã", "ê", "ç", "è", "í", "ó", "ô"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run, view } = useTable();
@@ -499,7 +499,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         )}
         {tale && !file && (
           <p className="text-sm text-graphite">
-            {tale.about} Para {tale.party}. Chegam {tale.maps.length} mapas na ordem, {tale.leaves} folhas guardadas (o guia do mestre está entre elas) e um relógio escondido. Os jogadores continuam no mapa em que estão.
+            {tale.about} Para {tale.party}. Chegam {tale.maps.length} mapas na ordem, {tale.leaves} folhas guardadas{tale.clock ? " (o guia do mestre está entre elas) e um relógio escondido" : ""}. Os jogadores continuam no mapa em que estão.
           </p>
         )}
         {current && <p className="text-sm text-graphite">Diminuir corta a direita e a parte de baixo.</p>}
@@ -510,7 +510,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Btn type="submit" look="main">
-            {current ? "Salvar" : ready || file ? "Trazer este mapa" : "Criar mapa"}
+            {current ? "Salvar" : adventure && !file ? "Trazer a aventura" : ready || file ? "Trazer este mapa" : "Criar mapa"}
           </Btn>
           {!current && (
             <label className="link cursor-pointer focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-pen">

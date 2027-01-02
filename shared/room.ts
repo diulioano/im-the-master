@@ -21,7 +21,8 @@ import { DraftSchema, PAPERS_MAX, type Handout } from "./papers";
 import { RECAP_MAX, recapOf, type Recap } from "./recap";
 import { HIT_DICE, leftOf, poolsOf, restored, spend, type Spent } from "./rest";
 import { SAMPLE_IDS, withSampleMap } from "./sample";
-import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { ABILITIES, ABILITY_NAME, AREA_SHAPES, CONDITION_IDS, MONSTER_IDS, NPCS, NPC_IDS, PROPS, PROP_IDS, SKILL_IDS, STRIKES, classOf, isDoor, isStair, monsterOf, type Ability, type Area, type ConditionId, type MonsterAttack, type MonsterId, type NpcId, type PropId, type Size, type SkillId, type Strike } from "./srd";
+import { besideStair, exitOf, stairUnder, waitsAt, wentBy } from "./stairs";
 import { passes, sheetMod, tokenSave, trialName, type Trial, type TrialSeat } from "./trial";
 import { BEDS_MAX, BED_IDS, WEATHER_IDS } from "./weather";
 import { ZONES_MAX, recount, shifted, since, type Spot, type Zone } from "./zones";
@@ -52,6 +53,8 @@ export type Token = {
   attacks?: MonsterAttack[];
   /** Só porta. Sem o campo, fechada. */
   open?: true;
+  /** Só escada: a peça em que ela sai. Vale se a outra também aponta para cá: ver stairs.ts. */
+  to?: string;
   /** Tocha na mão, ou lampião apagado. Sem o campo, `isLit` decide pelo recorte. */
   lit?: boolean;
   /** A magia que ela segura. Só existe junto da condição "concentrando". */
@@ -236,6 +239,10 @@ export const CommandSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("peca.mover"), tokenId: id, x: coord, y: coord, via: z.array(cell).max(200).optional() }),
   /** Desfaz os passos desta vez: a peça volta para onde a vez começou. */
   z.object({ t: z.literal("peca.voltar"), tokenId: id }),
+  /** Liga duas escadas, nos dois sentidos. `null` solta. */
+  z.object({ t: z.literal("escada.ligar"), tokenId: id, to: id.nullable() }),
+  /** O grupo inteiro passa por uma escada. Se ela sai em outro mapa, a mesa vai junto. */
+  z.object({ t: z.literal("escada.grupo"), tokenId: id }),
   z.object({
     t: z.literal("peca.editar"),
     tokenId: id,
@@ -599,7 +606,7 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       return done({ maps, tokens, activeMapId, papers });
     }
     case "aventura.pronta": {
-      if (Object.keys(state.maps).length + adventureInfo(cmd.adventure).maps.length > MAPS_MAX) return fail(`Não cabe: a mesa vai até ${MAPS_MAX} mapas.`);
+      if (Object.keys(state.maps).length + adventureInfo(cmd.adventure).maps.length > MAPS_MAX) return fail(MAPS_FULL);
       if (!papersFit(state, cmd.adventure)) return fail(`Não cabe: a mesa vai até ${PAPERS_MAX} folhas.`);
       const { maps, tokens, activeMapId, papers, clocks } = withAdventure(state, ctx.newId, cmd.adventure, CLOCKS_MAX);
       return done({ maps, tokens, activeMapId, papers, clocks });
@@ -735,19 +742,27 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
       }
       if (!inside(map, cmd.x, cmd.y)) return fail(OUT_OF_REACH);
       if (t.x === cmd.x && t.y === cmd.y) return done({});
-      const moved = { ...t, x: cmd.x, y: cmd.y };
+      const at = { ...t, x: cmd.x, y: cmd.y };
+      if (t.kind === "objeto") return done({ tokens: { ...state.tokens, [t.id]: at } });
+      // Na escada que o mestre escondeu, quem joga pisa sem saber: ela só leva quem ele carrega.
+      const under = stairUnder(state.tokens, at);
+      const stair = under && (gm || !under.hidden) ? under : null;
+      const exit = stair && exitOf(state.tokens, stair);
+      // Outro mapa é outra cena, e a mesa vê uma de cada vez: ali a peça espera o mestre levar o grupo.
+      const [spot] = exit?.mapId === map.id ? besideStair(map, Object.values(state.tokens), exit, t.size, 1, new Set([t.id])) : [];
+      const moved = { ...at, ...spot };
       const next = { ...state, tokens: { ...state.tokens, [t.id]: moved } };
-      if (t.kind === "objeto") return done({ tokens: next.tokens });
       const before = publicly(state, t);
       const after = publicly(next, moved);
       const meters = pacesOf(map, t, cmd);
       const far = formatMeters(meters);
       // Quem sai da névoa "aparece": o trajeto só existe para o mestre.
-      const text = before && after ? `andou ${far}.` : after ? "apareceu." : before ? "sumiu de vista." : `andou ${far}.`;
+      const took = !stair ? "" : spot ? ` e ${wentBy(stair.look)}` : exit?.mapId !== map.id ? ` ${waitsAt(stair.look)}` : "";
+      const text = before && after ? `andou ${far}${took}.` : after ? "apareceu." : before ? "sumiu de vista." : `andou ${far}.`;
       const { turn } = state;
       const walk: Walk | null = playing(turn) === t.id ? { ...(turn!.walk ?? { x: t.x, y: t.y }), meters: (turn!.walk?.meters ?? 0) + meters } : null;
       return done({ tokens: next.tokens, ...(walk ? { turn: { ...turn!, walk } } : {}) }, [
-        entry({ kind: "movimento", who: t.name, text, audience: before || after ? "todos" : "mestre", tokenId: t.id, ...(before !== after ? { gm: { text: `andou ${far}.` } } : {}) }),
+        entry({ kind: "movimento", who: t.name, text, audience: before || after ? "todos" : "mestre", tokenId: t.id, ...(before !== after ? { gm: { text: `andou ${far}${took}.` } } : {}) }),
       ]);
     }
 
@@ -857,10 +872,49 @@ export function apply(state: RoomState, userId: string, cmd: Command, ctx: Ctx):
 
     case "porta": {
       const t = state.tokens[cmd.tokenId];
-      if (t?.kind !== "objeto" || t.look !== "porta") return fail("Isso não é uma porta.");
+      if (t?.kind !== "objeto" || !isDoor(t.look)) return fail("Isso não é uma porta.");
       if (cmd.open === (t.open === true)) return done({});
       const { open: _, ...shut } = t;
-      return done({ tokens: { ...state.tokens, [t.id]: cmd.open ? { ...shut, open: true } : shut } });
+      // Porta secreta aberta deixa de ser secreta.
+      return done({ tokens: { ...state.tokens, [t.id]: cmd.open ? { ...shut, open: true, hidden: false } : shut } });
+    }
+
+    case "escada.ligar": {
+      const t = state.tokens[cmd.tokenId];
+      const other = cmd.to === null ? null : state.tokens[cmd.to];
+      const stairs = (q: Token | null | undefined): q is Token => q?.kind === "objeto" && isStair(q.look);
+      if (!stairs(t) || (cmd.to !== null && !stairs(other))) return fail("Isso não é uma escada.");
+      if (other?.id === t.id) return fail("Uma escada não leva a ela mesma.");
+      const tokens = { ...state.tokens };
+      // Cada uma leva a um lugar só: quem estava ligado a elas fica solto.
+      for (const q of [t, other, exitOf(tokens, t), other && exitOf(tokens, other)]) {
+        if (!q) continue;
+        const { to: _, ...loose } = q;
+        tokens[q.id] = loose;
+      }
+      if (other) {
+        tokens[t.id] = { ...tokens[t.id]!, to: other.id };
+        tokens[other.id] = { ...tokens[other.id]!, to: t.id };
+      }
+      return done({ tokens });
+    }
+    case "escada.grupo": {
+      const t = state.tokens[cmd.tokenId];
+      const exit = t && exitOf(state.tokens, t);
+      const map = exit && state.maps[exit.mapId];
+      if (!t || !exit || !map) return fail("Esta escada não leva a lugar nenhum. Ligue a outra ponta.");
+      const party = Object.values(state.tokens).filter((q) => q.kind === "personagem" && q.mapId === t.mapId);
+      if (!party.length) return fail("Não há personagem neste mapa.");
+      const going = new Set(party.map((q) => q.id));
+      if (exit.mapId !== t.mapId && Object.values(state.tokens).filter((q) => q.mapId === map.id).length + party.length > TOKENS_MAX) return fail(TOKENS_FULL);
+      const spots = besideStair(map, Object.values(state.tokens), exit, 1, party.length, going);
+      if (spots.length < party.length) return fail("O grupo não cabe do outro lado. Abra espaço em volta da escada.");
+      const tokens = { ...state.tokens, ...Object.fromEntries(party.map((q, i) => [q.id, { ...q, ...spots[i]!, mapId: map.id }])) };
+      const text = `O grupo ${wentBy(t.look)}.`;
+      if (map.id === t.mapId) return done({ tokens }, [entry({ kind: "mesa", who: me.name, text, audience: map.id === state.activeMapId ? "todos" : "mestre" })]);
+      // A aura que anda com alguém vai junto, e o combate fica no mapa de onde saíram, como em "Pôr na mesa".
+      const zones = state.zones.map((q) => (q.on && going.has(q.on) ? { ...q, mapId: map.id } : q));
+      return done({ tokens, zones, ...(t.mapId === state.activeMapId ? { activeMapId: map.id, turn: null } : {}) }, [entry({ kind: "mesa", who: me.name, text, audience: t.mapId === state.activeMapId ? "todos" : "mestre" })]);
     }
 
     case "tocha": {

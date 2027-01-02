@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ADVENTURE_IDS } from "../shared/adventure";
+import { ADVENTURE_IDS, adventureInfo } from "../shared/adventure";
 import { EmailSchema, NameSchema, type InviteDTO, type TableDTO } from "../shared/auth";
 import { authFromRequest, handleAuth, type Auth } from "./auth";
 import { randomId, randomInviteCode } from "./crypto";
@@ -149,7 +149,8 @@ async function createTable(request: Request, env: Env, auth: Auth, myName: strin
   const owned = await env.DB.prepare("SELECT COUNT(*) AS n FROM tables WHERE master_id = ?1").bind(auth.user.id).first<{ n: number }>();
   if ((owned?.n ?? 0) >= MAX_TABLES) return fail(409, "LIMIT", `Você já tem ${MAX_TABLES} mesas.`);
   const id = randomId("m_");
-  const { name, campaign, sample, adventure } = parsed.data;
+  const { name, sample, adventure } = parsed.data;
+  const campaign = parsed.data.campaign || (adventure ? adventureInfo(adventure).name : "");
   await env.TABLE.get(env.TABLE.idFromName(id)).create(id, name, campaign, { userId: auth.user.id, name: myName }, adventure ?? sample);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO tables (id, name, campaign, master_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)").bind(id, name, campaign, auth.user.id, now),

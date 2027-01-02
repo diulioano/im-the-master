@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { closedDoors } from "./aim";
 import { emptyRoom } from "./room";
-import { SAMPLE_IDS, withSampleMap } from "./sample";
+import { EVERY_MAP, withDrawnMap } from "./every-map";
 import { MONSTERS } from "./srd";
 import { metersNear, metersTo, onFoot, pathsFrom, routeTo, stopsWithin, type Ground, type Walker } from "./walk";
 
@@ -68,6 +68,15 @@ describe("alcance a pé", () => {
     expect(stopsWithin(from({ ...m, doors: closedDoors(m, [door]) }, piece("a", 0, 0)), 30).size).toBe(1);
     expect(stopsWithin(from({ ...m, doors: closedDoors(m, [{ ...door, open: true }]) }, piece("a", 0, 0)), 30).size).toBe(4);
   });
+  it("portão, levadiça e laje fecham como porta; a porta que é monstro, não", () => {
+    const m = ground(["     "]);
+    for (const look of ["portaoferro", "levadica", "lajecripta"]) {
+      const gate = { x: 2, y: 0, kind: "objeto", look };
+      expect(stopsWithin(from({ ...m, doors: closedDoors(m, [gate]) }, piece("a", 0, 0)), 30).size, look).toBe(1);
+      expect(stopsWithin(from({ ...m, doors: closedDoors(m, [{ ...gate, open: true }]) }, piece("a", 0, 0)), 30).size, look).toBe(4);
+      expect(closedDoors(m, [{ ...gate, kind: "monstro" }]).size, look).toBe(0);
+    }
+  });
   it("tijolo bloqueia como parede, e ácido, chamas e abismo ninguém pisa num clique", () => {
     const row = (terrain: string, height: string): Ground => ({ w: terrain.length, h: 1, terrain, height, revealed: "1".repeat(terrain.length) });
     for (const [t, h] of [["k", "3"], ["v", "0"], ["f", "1"], ["x", "0"]] as const) {
@@ -92,6 +101,9 @@ describe("alcance a pé", () => {
     }
     const newOpen = row("p%_[&(;p", "11111111");
     expect(stopsWithin(from(newOpen, piece("a", 0, 0)), 30).size).toBe(7);
+    for (const wall of ["à", "ì"] as const) expect(stopsWithin(from(row(`p${wall}p`, "131"), piece("a", 0, 0)), 30).size, wall).toBe(0);
+    expect(stopsWithin(from(row("p'p", "111"), piece("a", 0, 0)), 30).size, "névoa").toBe(0);
+    expect(stopsWithin(from(row("p,}}>", "11110"), piece("a", 0, 0)), 30).size).toBe(4);
     // Objetos sólidos barram o caminho; os baixos ou planos, não.
     const hall = ground(["     "]);
     for (const solid of ["balcao", "fornalha", "sarcofago"] as const) {
@@ -176,9 +188,9 @@ describe("criatura grande", () => {
 });
 
 describe("mesa de verdade", () => {
-  it.each(SAMPLE_IDS)("no mapa pronto (%s), ninguém fica preso e o caminho sempre liga um quadrado ao vizinho", (sample) => {
+  it.each(EVERY_MAP)("no mapa pronto (%s), ninguém fica preso e o caminho sempre liga um quadrado ao vizinho", (sample) => {
     let n = 0;
-    const s = withSampleMap(emptyRoom("t", "Mesa", "", { userId: "g", name: "G" }), () => `id${++n}`, sample);
+    const s = withDrawnMap(emptyRoom("t", "Mesa", "", { userId: "g", name: "G" }), () => `id${++n}`, sample);
     const map = s.maps[s.activeMapId!]!;
     const all = Object.values(s.tokens).map((t): Walker => ({ ...t, down: false }));
     const m = { ...map, doors: closedDoors(map, all) };

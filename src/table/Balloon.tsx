@@ -7,21 +7,25 @@ import { Torch } from "./Column";
 import { Conditions } from "./Conditions";
 import { Economy } from "./Economy";
 import { HpBar, HpInput } from "./Sheet";
+import { StairLink } from "./Stairs";
+import { isStair } from "../../shared/srd";
 
-/** Preso à porta ou ao lampião: um clique na peça, outro no botão. */
+/** Preso à porta, ao lampião ou à escada: um clique na peça, outro no botão. */
 export const PropBalloon = forwardRef<HTMLDivElement, { prop: TokenView }>(function PropBalloon({ prop: t }, ref) {
   const { setDoor, run } = useTable();
   const out = t.lit === false;
   return (
     <div ref={ref} className="pointer-events-auto absolute top-0 left-0 z-20 will-change-transform" style={{ visibility: "hidden" }}>
-      <Paper seed={93} className="px-3 py-2.5">
-        {isLamp(t.look) ? (
+      <Paper seed={93} className={isStair(t.look) ? "w-64 px-3 py-2.5" : "px-3 py-2.5"}>
+        {isStair(t.look) ? (
+          <StairLink t={t} />
+        ) : isLamp(t.look) ? (
           <Btn small look="main" onClick={() => void run({ t: "tocha", tokenId: t.id, lit: out })}>
             {out ? "Acender" : "Apagar"}
           </Btn>
         ) : (
           <Btn small look="main" onClick={() => setDoor(t, !t.open)}>
-            {t.open ? "Fechar a porta" : "Abrir a porta"}
+            {t.open ? "Fechar" : "Abrir"}{t.look === "porta" ? " a porta" : ""}
           </Btn>
         )}
       </Paper>

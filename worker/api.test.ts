@@ -9,12 +9,14 @@ let db: D1Database;
 let sent: EmailMessage[];
 let rooms: Map<string, Set<string>>;
 let upgrades: Request[];
+let started: unknown[];
 
 beforeEach(() => {
   db = fakeD1();
   sent = [];
   rooms = new Map();
   upgrades = [];
+  started = [];
 });
 
 /** Só o contrato que a API usa do Durable Object. O de verdade roda em scripts/e2e.mjs. */
@@ -24,7 +26,7 @@ const env = (): Env =>
     TABLE: {
       idFromName: (id: string) => id,
       get: (id: string) => ({
-        create: async (_t: string, _n: string, _c: string, m: { userId: string }) => void rooms.set(id, new Set([`gm:${m.userId}`])),
+        create: async (_t: string, _n: string, _c: string, m: { userId: string }, start: unknown) => (started.push(start), void rooms.set(id, new Set([`gm:${m.userId}`]))),
         roleOf: async (u: string) => (rooms.get(id)?.has(`gm:${u}`) ? "mestre" : rooms.get(id)?.has(u) ? "jogador" : null),
         join: async (u: string) => Boolean(rooms.get(id)?.add(u)),
         leave: async (u: string) => rooms.get(id)?.delete(u) ?? false,
@@ -140,6 +142,17 @@ describe("mesas e convites", () => {
     const b = (await call("POST", `/api/tables/${id}/invites`, { jar: gm, body: { renew: true } })).data.code;
     expect(b).not.toBe(a);
     expect((await call("GET", `/api/invites/${a}`)).status).toBe(404);
+  });
+  it("mesa nova começa vazia, com os mapas soltos ou com uma aventura, que dá o nome da campanha", async () => {
+    const gm = await login("gm@b.co", "Mestra");
+    const make = (body: object) => call("POST", "/api/tables", { jar: gm, body: { name: "Quinta", ...body } });
+    await make({});
+    await make({ sample: true });
+    await make({ adventure: "penhor" });
+    await make({ adventure: "penhor", campaign: "Inverno" });
+    expect(started).toEqual([false, true, "penhor", "penhor"]);
+    expect((await call("GET", "/api/tables", { jar: gm })).data.tables.map((t: { campaign: string }) => t.campaign).sort()).toEqual(["", "", "A Casa do Penhor", "Inverno"]);
+    expect((await make({ adventure: "outra" })).status).toBe(400);
   });
   it("convite por e-mail leva o nome da mesa escapado", async () => {
     const gm = await login("mestra@b.co", "Mestra");

@@ -525,6 +525,34 @@ São 24 objetos em `src/ink/coast.ts` (grupo "Costa e charco"), 26 pessoas em `s
 
 `shared/adventure.test.ts` passa os cinco mapas pela conferência dos mapas prontos e exige que todo terreno, objeto, pessoa e monstro deste lote apareça em algum lugar.
 
+## Casa assombrada e aventura pronta
+
+Seis terrenos novos: parede de lambri (`à`), assoalho empoeirado (`è`), terra escorada (`ì`), barro batido (`í`), água turva (`ó`) e névoa (`ô`). Lambri e terra escorada são paredes; a névoa é perigo, e conta como céu aberto. Mais 25 objetos e 9 tipos de gente, em `src/ink/haunted.ts`, no grupo "Casa assombrada" da gaveta.
+
+**A Casa do Penhor** usa tudo isso em três mapas. O gênero é o da casa mal-assombrada; história, nomes, plantas e textos são nossos, e os monstros são os do SRD 5.1. Aventura publicada não vira modelo aqui, nem com os nomes trocados: quem tem o livro joga com ele do lado e monta os mapas com as mesmas peças.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Um mapa por andar | Só um mapa fica na mesa, e numa casa o grupo se separa | Os andares dividem a mesma folha, e as escadas levam de um ao outro |
+| Aventura junto dos mapas soltos | Mesa nova com nove mapas, e três deles sem sentido fora da ordem | Escolha à parte, na mesa nova e em "Folha nova". O comando é `aventura.pronta` |
+| Porta secreta | Um vão na parede já conta o segredo | Porta escondida vira parede para quem joga: desenho, altura e luz, em `withSecretDoors`. O mestre vê a porta |
+| Porta secreta em sala escura | O quadrado dela continuava breu no meio de uma parede clara, e a tocha passava | A escuridão também é copiada da parede vizinha |
+| Portão, levadiça e laje | Seriam enfeite, e a mira atravessaria | `isDoor` vale para os quatro. O mímico com cara de porta continua sem contar |
+
+### Escadas ligadas
+
+A escada da casa era um terreno vermelho em quatro alturas, e na tela parecia um palco quebrado. Virou peça: `escadasobe` e `escadadesce`, com degraus, corrimão e passadeira.
+
+| Dúvida | Risco | Ficou |
+|---|---|---|
+| Passar ao cruzar a escada ou ao parar nela | Quem só atravessa o corredor sumiria no meio do caminho | Só quem para nela passa |
+| Chegar em cima da outra escada | Para voltar seria preciso sair e entrar de novo | Chega ao lado, no chão livre mais perto. Sem lugar, fica onde está |
+| A sala da chegada está coberta | Revelar sozinho estragaria a surpresa; não avisar deixaria a pessoa num papel em branco | O mestre recebe a oferta de revelar, como na porta, e quem joga lê que o lugar ainda não foi mostrado |
+| A outra ponta fica em outro mapa | A mesa mostra um mapa por vez: quem descesse sozinho sumiria | A peça espera, e o mestre leva o grupo com a mesa (`escada.grupo`) |
+| Ligação só de ida | Apagar ou religar uma escada deixaria a outra levando ao nada | Uma aponta para a outra (`to`), e só vale se as duas concordam |
+| Escada escondida | Quem pisasse nela por acaso descobriria o segredo | Para quem joga ela não leva; o mestre pode passar a peça |
+| Quem joga vê aonde ela leva? | O nome do outro lado entrega o porão secreto | Só o mestre recebe `stairs` |
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.

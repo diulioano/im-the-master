@@ -1,6 +1,6 @@
 /** A aventura pronta passa pela mesma conferência dos mapas prontos, e ainda precisa fechar como história. */
 import { describe, expect, it } from "vitest";
-import { ADVENTURE_IDS, adventureInfo, withAdventure } from "./adventure";
+import { adventureInfo, withAdventure } from "./adventure";
 import { ADVENTURE_SCRIPTS } from "./adventure.text";
 import { closedDoors } from "./aim";
 import { FOG, TERRAINS, cellOf, isHazard, type Terrain } from "./map";
@@ -20,7 +20,8 @@ const empty = () => emptyRoom("t", "Mesa", "", { userId: "g", name: "G" });
 const NEW_GROUND = [..."$,|<>{}'ãéõúçâêá"] as Terrain[];
 const NEW_FOLK = NPC_IDS.slice(NPC_IDS.indexOf("mestraobras"));
 
-describe.each(ADVENTURE_IDS)("aventura pronta: %s", (id) => {
+// A Casa do Penhor é conferida em sample.test.ts.
+describe.each(["coro"] as const)("aventura pronta: %s", (id) => {
   const state = withAdventure(empty(), ids(), id);
   const maps = Object.values(state.maps);
   const tokens = Object.values(state.tokens);

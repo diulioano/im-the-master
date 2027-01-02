@@ -180,7 +180,8 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Áreas que ficam:** Teia, Nuvem de névoa, Raio lunar e as outras magias que duram continuam no mapa depois de lançadas, com nome e rodadas. A caixa "Fica no mapa", na mira, desliga isso. Quem lançou arrasta a área pela etiqueta, muda o prazo ou apaga. Guardiões espirituais e outras auras andam junto com a pessoa. Com a ferramenta "Área", o mestre põe as dele: círculo, quadrado, cone ou linha, à vista ou escondida. Clicar na etiqueta diz quem está dentro e, para o mestre, seleciona todos. Acabou o prazo ou a concentração? Um papel avisa, e quem apaga é a mesa.
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
-- **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede.
+- **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede. Portão de ferro, levadiça e laje de cripta abrem do mesmo jeito. Porta escondida é porta secreta: para os jogadores ali só há parede, no desenho e na luz, até o mestre abrir.
+- **Escadas:** clique numa escada e escolha em qual outra ela sai. Quem parar nela aparece ao lado da outra, e o site oferece revelar a sala da chegada. "Levar o grupo" passa todos de uma vez. Se a outra fica em outro mapa, a peça espera na escada e o grupo vai junto com a mesa. Serve para escada que sobe, que desce, em caracol, de mão e alçapão.
 - **Diário:** separa a história das rolagens, e avisa quando chega algo enquanto você lê mais acima.
 - **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
 
@@ -207,7 +208,10 @@ São seis, com salas marcadas, objetos no lugar e monstros escondidos:
 - **Forja de Cinza e Ferro:** uma forja anã escavada em basalto e obsidiana, com trilhos, casa das engrenagens, salão das bigornas, ponte sobre magma, câmara de fundição e cofre das runas.
 - **Santuário das Areias Esquecidas:** um santuário de arenito cercado por oásis e dunas, com pátio de obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário e cripta do faraó.
 
-### Aventura pronta
+### Aventuras prontas
+
+São duas, trazidas do mesmo jeito.
+
 
 **O Coro do Trovão**, para 4 ou 5 personagens de nível 7, tem de três a cinco sessões. Uma vila se reergue depois da enchente, mas roubaram o badalo do sino que acalmava o mar. São cinco mapas na ordem de jogo: a vila em obras, a estalagem da encruzilhada, a torre do mago, o charco e as grutas da maré. Chegam junto o roteiro de cada sala, as cartas para mostrar na hora, o guia do mestre (em Folhas, e só você vê) e um relógio escondido para o perigo que corre por fora.
 
@@ -215,11 +219,21 @@ São seis, com salas marcadas, objetos no lugar e monstros escondidos:
 
 Ao criar a mesa, escolha em "Começar com": a aventura, os seis mapas prontos ou a mesa vazia. Numa mesa que já existe, clique no nome do mapa, em "Folha nova", e escolha na lista um mapa ou a aventura inteira. Os jogadores continuam no mapa em que estão até o mestre clicar em "Pôr na mesa".
 
+### A Casa do Penhor
+
+Três mapas que se seguem, para personagens de nível 1 a 3, com roteiro em todas as salas, inimigos, gente e folhas avulsas. A história é nossa: uma casa de penhores que abre uma noite por ano e guarda coisas que ninguém devia ter vendido, como uma voz, um sono ou o caminho de casa.
+
+- **Vila do Fiado:** a estrada, a rua de janelas pregadas e as duas crianças na frente da casa.
+- **Os quatro andares:** loja, sala de leilão, quartos e sótão, lado a lado na mesma folha.
+- **O subsolo:** a cadeia dos devedores, os treze penhores e a câmara da balança, com três finais.
+
+As escadas já vêm ligadas, inclusive as que descem da casa ao subsolo.
+
 ### Levar um mapa a outra mesa
 
 No nome do mapa, "Baixar" guarda num arquivo o desenho, as alturas, a luz, as salas com o roteiro, as peças e as áreas sem prazo. Para trazer, "Folha nova" e "Trazer de um arquivo". O mapa chega coberto, com os monstros escondidos e de vida cheia: personagens, névoa aberta, dano e condições ficam na mesa de onde ele saiu.
 
-A aventura fica em `shared/adventure.ts` e o texto dela em `shared/adventure.text.ts`. Os mapas avulsos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas.
+A aventura fica em `shared/adventure.ts` e o texto dela em `shared/adventure.text.ts`. Os mapas avulsos ficam em `shared/sample.ts`, desenhados com uma letra por quadrado, e o roteiro das salas em `shared/sample.text.ts`. `pnpm test` confere se dá para chegar a pé a todas as salas. A Casa do Penhor fica em `shared/haunted.ts` e `shared/haunted.text.ts`.
 
 ## Onde fica cada coisa
 

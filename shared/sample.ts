@@ -3,10 +3,15 @@ import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
 import { PAPERS_MAX, type Draft } from "./papers";
 import { LEAVES, SCRIPTS } from "./sample.text";
-import { NPCS, PROPS, monsterOf, type MonsterId, type NpcId, type PropId } from "./srd";
+import { NPCS, PROPS, isStair, monsterOf, type MonsterAttack, type MonsterId, type NpcId, type PropId } from "./srd";
 import type { Bed, Weather } from "./weather";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
+/** O que uma peça tem de seu: nome próprio, disfarce, e números que não são os do livro. */
+export type Own = { name?: string; as?: PropId; look?: NpcId; hp?: number; ac?: number; attacks?: MonsterAttack[] };
+/** `lit: false`, luz apagada. `open`, porta que já começa aberta. `hidden`, só o mestre vê: armadilha, e a porta vira porta secreta. */
+export type Fitting = { name?: string; lit?: false; open?: true; hidden?: true };
+export type Script = Record<string, readonly [aloud: string, notes: string]>;
 export type Sample = {
   name: string;
   /** Uma frase para quem escolhe. */
@@ -17,11 +22,11 @@ export type Sample = {
   /** Sobe ou desce um pedaço. Sem as letras, vale para tudo que não é parede. */
   raised: [...Rect, height: number, only?: string][];
   /** `false` no fim: a luz começa apagada. */
-  props: [PropId, number, number, false?][];
+  props: [PropId, number, number, (false | Fitting)?][];
   /** Com um objeto no fim, a criatura começa à vista, disfarçada dele. */
-  foes: [MonsterId, number, number, PropId?][];
+  foes: [MonsterId, number, number, (PropId | Own)?][];
   /** Com nome próprio no fim, quem não é só "Soldado". */
-  folk: [NpcId, number, number, string?][];
+  folk: [NpcId, number, number, (string | { name?: string; hidden?: true })?][];
   /** A primeira começa revelada. */
   rooms: [string, Rect[]][];
   /** Nome da sala com tudo o que sobrou, mais as paredes que se veem dali. */
@@ -30,6 +35,10 @@ export type Sample = {
   dark: { rooms: string[]; terrain: string };
   weather?: Weather;
   sounds: Bed[];
+  /** As escadas ligadas uma à outra, pelo quadrado de cada uma. Sem elas não há caminho a pé. */
+  stairs?: Link[];
+  /** O roteiro que só este mapa tem. Sem ele, vale o de quem põe o mapa na mesa. */
+  script?: Script;
 };
 
 export const drawing = (text: string): string[] => text.trim().split("\n");
@@ -565,20 +574,25 @@ ssssssssssssssssssssssssssssssssssssssss`),
 const SAMPLES = { mina: MINE, naufragio: WRECK, palacio: PALACE, estalagem: TAVERN, forja: FORGE, templo: TEMPLE };
 export type SampleId = keyof typeof SAMPLES;
 export const SAMPLE_IDS = Object.keys(SAMPLES) as [SampleId, ...SampleId[]];
-export const sampleInfo = (id: SampleId) => {
-  const { name, about, rows, rooms, rest } = SAMPLES[id];
-  return { name, about, w: rows[0]!.length, h: rows.length, rooms: rooms.length + (rest ? 1 : 0) };
-};
+export const summaryOf = ({ name, about, rows, rooms, rest }: Sample) => ({ name, about, w: rows[0]!.length, h: rows.length, rooms: rooms.length + (rest ? 1 : 0) });
+export const sampleInfo = (id: SampleId) => summaryOf(SAMPLES[id]);
 
-type Scripts = Record<string, readonly [aloud: string, notes: string]>;
+export type Link = [x0: number, y0: number, x1: number, y1: number];
+/** Liga a escada que está num quadrado à que está no outro. */
+export function linked(tokens: Record<string, Token>, mapA: string, mapB: string, [ax, ay, bx, by]: Link): Record<string, Token> {
+  const at = (mapId: string, x: number, y: number) => Object.values(tokens).find((t) => t.mapId === mapId && t.x === x && t.y === y && t.kind === "objeto" && isStair(t.look));
+  const [a, b] = [at(mapA, ax, ay), at(mapB, bx, by)];
+  return a && b ? { ...tokens, [a.id]: { ...a, to: b.id }, [b.id]: { ...b, to: a.id } } : tokens;
+}
+
 
 /** Põe um mapa pronto na mesa, com salas, luz e peças. Só vira o mapa aberto se não havia nenhum. */
 export const withSampleMap = (state: RoomState, newId: () => string, id: SampleId = "mina"): RoomState => layMap(state, newId, SAMPLES[id], SCRIPTS, LEAVES[id]);
 
 /** O mesmo para qualquer desenho daqui: os mapas de uma aventura também passam por aqui. */
-export function layMap(state: RoomState, newId: () => string, sample: Sample, scripts: Scripts, leaves: readonly Draft[]): RoomState {
+export function layMap(state: RoomState, newId: () => string, sample: Sample, scripts: Script, leaves: readonly Draft[]): RoomState {
   const script = (room: string): Pick<Room, "aloud" | "notes"> => {
-    const [aloud, notes] = scripts[room] ?? [];
+    const [aloud, notes] = (sample.script ?? scripts)[room] ?? [];
     return aloud && notes ? { aloud, notes } : {};
   };
   const mapId = newId();
@@ -613,16 +627,27 @@ export function layMap(state: RoomState, newId: () => string, sample: Sample, sc
     const id = newId();
     tokens[id] = { id, mapId, conditions: [], ...t };
   };
-  for (const [prop, x, y, lit] of sample.props) add({ x, y, size: 1, kind: "objeto", look: prop, name: PROPS[prop], hidden: false, ...(lit === false ? { lit } : {}) });
-  const count = new Map<string, number>();
-  const many = (monster: MonsterId) => sample.foes.filter(([m, , , look]) => m === monster && !look).length > 1;
-  for (const [monster, x, y, look] of sample.foes) {
-    const m = monsterOf(monster);
-    const n = (count.get(monster) ?? 0) + (look ? 0 : 1);
-    count.set(monster, n);
-    add({ x, y, size: m.size, kind: "monstro", look: look ?? monster, monster, name: look ? PROPS[look] : many(monster) ? `${m.name} ${n}` : m.name, hidden: !look, hp: m.hp, maxHp: m.hp });
+  for (const [prop, x, y, own] of sample.props) {
+    const { name, lit, open, hidden }: Fitting = own === false ? { lit: false } : (own ?? {});
+    add({ x, y, size: 1, kind: "objeto", look: prop, name: name ?? PROPS[prop], hidden: hidden ?? false, ...(lit === false ? { lit } : {}), ...(open ? { open } : {}) });
   }
-  for (const [npc, x, y, name] of sample.folk) add({ x, y, size: 1, kind: "npc", look: npc, name: name ?? NPCS[npc], hidden: false, hp: 4, maxHp: 4 });
+  const count = new Map<string, number>();
+  const ownOf = (own: PropId | Own | undefined): Own => (typeof own === "string" ? { as: own } : (own ?? {}));
+  const plain = (own: Own) => !own.as && !own.name;
+  const many = (monster: MonsterId) => sample.foes.filter(([m, , , own]) => m === monster && plain(ownOf(own))).length > 1;
+  for (const [monster, x, y, given] of sample.foes) {
+    const m = monsterOf(monster);
+    const own = ownOf(given);
+    const n = (count.get(monster) ?? 0) + (plain(own) ? 1 : 0);
+    count.set(monster, n);
+    const name = own.name ?? (own.as ? PROPS[own.as] : many(monster) ? `${m.name} ${n}` : m.name);
+    const hp = own.hp ?? m.hp;
+    add({ x, y, size: m.size, kind: "monstro", look: own.as ?? own.look ?? monster, monster, name, hidden: !own.as, hp, maxHp: hp, ...(own.ac !== undefined ? { ac: own.ac } : {}), ...(own.attacks ? { attacks: own.attacks } : {}) });
+  }
+  for (const [npc, x, y, given] of sample.folk) {
+    const { name, hidden }: { name?: string; hidden?: true } = typeof given === "string" ? { name: given } : (given ?? {});
+    add({ x, y, size: 1, kind: "npc", look: npc, name: name ?? NPCS[npc], hidden: hidden ?? false, hp: 4, maxHp: 4 });
+  }
   const papers = { ...state.papers };
   for (const leaf of leaves) {
     // O mesmo mapa posto duas vezes não repete as folhas.
@@ -630,7 +655,7 @@ export function layMap(state: RoomState, newId: () => string, sample: Sample, sc
     const paperId = newId();
     papers[paperId] = { id: paperId, at: 0, ...leaf };
   }
-  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens, papers };
+  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens: (sample.stairs ?? []).reduce((all, link) => linked(all, mapId, mapId, link), tokens), papers };
 }
 
 /** Mesa nova que pediu exemplo: a mina aberta e o resto esperando na lista de mapas. */

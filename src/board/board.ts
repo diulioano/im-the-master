@@ -9,7 +9,7 @@ import { deathState, type Death } from "../../shared/life";
 import { isLamp, type Shade } from "../../shared/light";
 import { FOG, METERS_PER_TILE, TERRAINS, formatMeters, isAnimatedTerrain, isFlowingSide, isWall, metersBetween, type Terrain } from "../../shared/map";
 import { isProp, type Fx } from "../../shared/room";
-import type { Area, Size } from "../../shared/srd";
+import { isDoor, isStair, type Area, type Size } from "../../shared/srd";
 import type { LogView, MapView, Signal, TokenView, ZoneView } from "../../shared/view";
 import { metersNear, metersTo, pathsFrom, routeTo, stopsWithin, type Paths } from "../../shared/walk";
 import { shifted, zoneCells } from "../../shared/zones";
@@ -152,7 +152,7 @@ type AimScene = { cells: Map<number, string>; edges: { line: Edge[]; far: boolea
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
 /** Qual desenho a peça usa agora: a porta tem dois. */
-export const artOf = (t: Pick<TokenView, "look" | "open" | "lit">): string => (t.open ? "portaAberta" : t.lit === false && isLamp(t.look) ? `${t.look}Apagada` : t.look);
+export const artOf = (t: Pick<TokenView, "look" | "open" | "lit">): string => (t.open ? `${t.look}Aberta` : t.lit === false && isLamp(t.look) ? `${t.look}Apagada` : t.look);
 const lookKey = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): string => (t.doll ? `${t.doll.name}|${t.doll.race}|${t.doll.cls}|${t.doll.color}` : artOf(t));
 export const spriteFor = (t: Pick<TokenView, "doll" | "look" | "open" | "lit">): Sprite => (t.doll ? doll(t.doll) : spriteOf(artOf(t)));
 
@@ -620,7 +620,17 @@ export class Board {
       if (!old || !map || !prev || !same || (old.x === t.x && old.y === t.y)) continue;
       if (this.goal >= 0 && this.stroll?.id === t.id) this.goal = -1;
       if (this.landed(t.id, t.y * map.w + t.x)) continue;
+      const sent = this.pending.get(t.id);
       this.drop(t.id);
+      if (this.byStairs(prev, old, t, sent)) {
+        // Anda até o degrau e aparece do outro lado. Deslizar até lá atravessaria a casa inteira.
+        const walking = this.hops.get(t.id);
+        this.hops.delete(t.id);
+        if (animate && !this.calm && walking?.via) this.hops.set(t.id, { ...walking, ms: walking.ms + 110, via: [...walking.via, [t.x, t.y]] });
+        else if (animate && !this.calm) this.pops.set(t.id, now);
+        if (t.mine && !gm) this.later(animate && walking ? Math.max(0, walking.at + walking.ms - now) : 0, () => this.focus(t.id));
+        continue;
+      }
       if (animate && !this.calm) this.hops.set(t.id, this.hopFrom(prev, old, t, now));
     }
     this.map = map;
@@ -650,6 +660,16 @@ export class Board {
     this.pending.delete(id);
     this.flying.delete(id);
     if (this.steps?.id === id) this.steps = null;
+  }
+  /**
+   * Veio por uma escada: não há caminho até lá, e ela saiu daqui pisando numa (`sent`), chegou ao lado de
+   * outra ou caiu na névoa, onde quem joga não vê a escada da chegada. Dois quadrados de folga: o grupo chega junto.
+   */
+  private byStairs(map: MapView, from: TokenView, to: TokenView, sent: { x: number; y: number } | undefined): boolean {
+    const goal = to.y * map.w + to.x;
+    if (isProp(from.look) || Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) < 2) return false;
+    const stairs = this.tokens.filter((q) => q.kind === "objeto" && isStair(q.look));
+    return (map.terrain[goal] === FOG || stairs.some((q) => (q.x === sent?.x && q.y === sent.y) || metersApart(q, to) <= 2 * METERS_PER_TILE)) && !routeTo(this.pathsOf(map, from), goal);
   }
   /** A peça de outra pessoa anda pelo caminho que esta tela enxerga; sem caminho, vai reto, como quem foi carregada. */
   private hopFrom(map: MapView, from: TokenView, to: TokenView, at: number): Hop {
@@ -1024,7 +1044,7 @@ export class Board {
         }
         this.hover = cell;
       } else {
-        const cell = this.cellAt(sx, sy);
+        const cell = this.tool.kind === "mover" && !this.aim ? this.footAt(sx, sy) : this.cellAt(sx, sy);
         const live = this.aim?.live === true;
         if (this.ruler?.loose) {
           this.ruler.to = this.endAt(sx, sy) ?? this.ruler.to;
@@ -1060,7 +1080,7 @@ export class Board {
       } else if (d?.kind === "pan" && d.aim) {
         if (!d.moved) this.shoot(...at(e), d.pointer);
       } else if (d?.kind === "pan" && !d.moved && this.tool.kind === "mover") {
-        if (e.button !== 0 || !this.walkTo(this.cellAt(...at(e)), d.pointer)) this.on.select([]);
+        if (e.button !== 0 || !this.walkTo(this.footAt(...at(e)), d.pointer)) this.on.select([]);
       }
       if (d?.kind === "stroke") this.on.stroke([...d.cells]);
       // Soltou onde apertou: foi um clique, e a outra ponta vem no próximo.
@@ -1225,6 +1245,11 @@ export class Board {
     if (!map || !heights) return -1;
     return pick(this.basis(), map, (c) => (map.terrain[c] === "." || map.terrain[c] === FOG ? 0 : Number(heights[c])), sx, sy, 6);
   }
+  /** Onde se pisa ali. Escada é alta: quem aponta os degraus quer o quadrado dela, e não a parede de trás. */
+  private footAt(sx: number, sy: number): number {
+    const t = this.map && this.tokenAt(sx, sy, true);
+    return t?.kind === "objeto" && isStair(t.look) ? t.y * this.map!.w + t.x : this.cellAt(sx, sy);
+  }
   private endAt(sx: number, sy: number): End | null {
     const id = this.tokenAt(sx, sy, false)?.id;
     const cell = this.cellAt(sx, sy);
@@ -1241,8 +1266,9 @@ export class Board {
   /** Quadrado em que a peça solta aqui fica. A grande fica centrada no ponteiro, como ela aparece na mão. */
   private landing(sx: number, sy: number, id: string): number {
     const { map } = this;
-    const cell = this.cellAt(sx, sy);
-    const size = this.tokens.find((t) => t.id === id)?.size ?? 1;
+    const held = this.tokens.find((t) => t.id === id);
+    const cell = held?.kind === "objeto" ? this.cellAt(sx, sy) : this.footAt(sx, sy);
+    const size = held?.size ?? 1;
     if (!map || cell < 0 || size === 1) return cell;
     const [x, y] = unproject(this.basis(), sx, sy, this.groundAt(map, cell));
     return clamp(Math.round(y - size / 2), 0, map.h - size) * map.w + clamp(Math.round(x - size / 2), 0, map.w - size);
@@ -1300,7 +1326,7 @@ export class Board {
       const room = this.tool.kind !== "terreno" && this.tool.kind !== "altura";
       const was = this.poured;
       if (was?.map === map && was.tokens === this.tokens && was.cell === cell && was.room === room) return was.cells;
-      const doors = () => new Set(this.tokens.flatMap((t) => (t.look === "porta" && t.kind === "objeto" ? [t.y * map.w + t.x] : [])));
+      const doors = () => new Set(this.tokens.flatMap((t) => (isDoor(t.look) && t.kind === "objeto" ? [t.y * map.w + t.x] : [])));
       const cells = room ? enclosed(map, cell, doors()) : sameGround(map, cell);
       this.poured = { map, tokens: this.tokens, cell, room, cells };
       return cells;

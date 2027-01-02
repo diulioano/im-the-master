@@ -7,7 +7,7 @@ import { withMod, type Advantage } from "../../shared/dice";
 import { cellsToCover, isHazard, isWall, roomRevealed, type Room, type Terrain } from "../../shared/map";
 import type { Rest } from "../../shared/rest";
 import type { Command, Fx } from "../../shared/room";
-import { monsterOf } from "../../shared/srd";
+import { isDoor, isStair, monsterOf } from "../../shared/srd";
 import type { TrialWhat } from "../../shared/trial";
 import type { LogView, SheetView, Signal, TokenView, View } from "../../shared/view";
 import { DICE_MS } from "../board/fx";
@@ -39,6 +39,7 @@ import { NextUp, TurnCard } from "./TurnCard";
 import { giftsTo, covers, handOf, inDark, momentOf, paceOf, speedOf } from "./hand";
 import { Letters, useMail } from "./Letters";
 import { Arrivals, DoorOffer, FarSignal, FirstSheet, FirstSpells, GoneUndo, HpUndo, LeftOut, Ousted } from "./Notices";
+import { StairOffer } from "./Stairs";
 import { ToolPanel, Tools, VERBS, draws, nextShape, shaped, unpicked, type Placing, type Verb } from "./Ruler";
 import { GiftCall, ItemPicker } from "./Pack";
 import { PaperCall, PaperEditor, PaperReader, useUnseen } from "./Papers";
@@ -959,7 +960,7 @@ function Open({ client, onLeave, invite, kick, onStage, banner, view, log, onlin
   // Para quem joga, a vida já está na ficha aberta ao lado: o bilhete só repetiria.
   // Com dano por tirar, quem fala de vida é o bilhete, e os dois não cabem no mesmo canto.
   const target = aiming || quiet || (gm && notes.length > 0) ? undefined : selection.find((t) => t.kind !== "objeto" && t.hp !== undefined && (gm || (t.mine && (!column || tab !== "um"))));
-  const doorway = gm && !aiming && selection.length === 1 && selection[0]!.kind === "objeto" && (selection[0]!.look === "porta" || isLamp(selection[0]!.look)) ? selection[0] : undefined;
+  const doorway = gm && !aiming && selection.length === 1 && selection[0]!.kind === "objeto" && (isDoor(selection[0]!.look) || isStair(selection[0]!.look) || isLamp(selection[0]!.look)) ? selection[0] : undefined;
   const opened = view.tokens.find((t) => t.id === door && t.open);
   // Desfeito pelo diário, pelo Ctrl+Z ou por outra pessoa: o papel sai junto.
   const recent = harm.filter((l) => view.undo.includes(l.id));
@@ -1172,6 +1173,7 @@ function Open({ client, onLeave, invite, kick, onStage, banner, view, log, onlin
                 {!hidden && !aiming && !reader && <PaperCall unseen={unseen} onOpen={setLeaf} onDone={seen} />}
                 {gm && toRead && <RoomCall key={toRead.id} room={toRead} onDone={() => setEntered(null)} />}
                 {gm && opened && <DoorOffer key={opened.id} door={opened} show={showRoom} onDone={() => setDoorId(null)} />}
+                {!aiming && <StairOffer show={showRoom} />}
                 {gm && offered.length > 0 && (
                   <Paper data-keep seed={57} className="animate-drop-in pointer-events-auto flex flex-wrap items-center gap-3 px-4 py-2.5" role="status">
                     <span>

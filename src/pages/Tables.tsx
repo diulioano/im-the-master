@@ -198,7 +198,8 @@ function Box({ t, cover: [look, hue], onDoom }: { t: TableDTO; cover: readonly [
 
 /** O que já vem na mesa. Os textos moram aqui: esta página não precisa carregar os mapas. */
 const STARTS = {
-  aventura: { name: "Uma aventura pronta", about: "O Coro do Trovão, para 4 ou 5 personagens de nível 7: cinco mapas na ordem, com gente, monstros, roteiro de cada sala, cartas e o guia de quem mestra." },
+  coro: { name: "Aventura: O Coro do Trovão", about: "Para 4 ou 5 personagens de nível 7: cinco mapas na ordem, com gente, monstros, roteiro de cada sala, cartas e o guia de quem mestra." },
+  penhor: { name: "Aventura: A Casa do Penhor", about: "Para personagens de nível 1 a 3: a vila, uma casa de penhores de quatro andares e o subsolo, com gente, monstros, roteiro de cada sala e folhas." },
   mapas: { name: "Mapas prontos", about: "Seis cenários avulsos: mina na neve, navio naufragado, palácio real, estalagem, forja vulcânica e templo no deserto, com salas marcadas e monstros escondidos." },
   vazia: { name: "Mesa vazia", about: "Você desenha tudo. Mapas e aventura também dá para trazer depois." },
 } as const;
@@ -215,7 +216,7 @@ function NewTable({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (!name.trim()) return setError("A mesa precisa de um nome.");
     setBusy(true);
     try {
-      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start === "aventura" ? { adventure: "coro" as const } : {}) })).id}`);
+      go(`/mesa/${(await api.createTable({ name, campaign, sample: start === "mapas", ...(start === "coro" || start === "penhor" ? { adventure: start } : {}) })).id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
