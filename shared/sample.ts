@@ -4,7 +4,7 @@ import { cellOf, isWall, type GameMap, type Room } from "./map";
 import type { RoomState, Token } from "./room";
 import { PAPERS_MAX, type Draft } from "./papers";
 import { LEAVES, SCRIPTS } from "./sample.text";
-import { NPCS, PROPS, monsterOf, type MonsterAttack, type MonsterId, type NpcId, type PropId } from "./srd";
+import { NPCS, PROPS, isStair, monsterOf, type MonsterAttack, type MonsterId, type NpcId, type PropId } from "./srd";
 import type { Bed, Weather } from "./weather";
 
 type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
@@ -35,8 +35,8 @@ export type Sample = {
   dark: { rooms: string[]; terrain: string };
   weather?: Weather;
   sounds: Bed[];
-  /** Escadas e passagens que ligam dois pontos do mesmo mapa, sem caminho a pé entre eles. */
-  stairs?: [x0: number, y0: number, x1: number, y1: number][];
+  /** As escadas ligadas uma à outra, pelo quadrado de cada uma. Sem elas não há caminho a pé. */
+  stairs?: Link[];
   /** O roteiro e as folhas que só este mapa tem. Sem eles, vale o que está em sample.text.ts. */
   script?: Script;
   leaves?: readonly Draft[];
@@ -587,13 +587,15 @@ export const sampleInfo = (id: SampleId) => {
 export const stairsOf = (id: SampleId): NonNullable<Sample["stairs"]> => SAMPLES[id].stairs ?? [];
 
 /** Uma história inteira: mapas que se seguem, com roteiro, gente, inimigos e folhas. O primeiro é o começo. */
-type Adventure = { name: string; about: string; levels: string; maps: readonly [PartId, ...PartId[]] };
+type Adventure = { name: string; about: string; levels: string; maps: readonly [PartId, ...PartId[]]; /** As escadas que passam de um mapa a outro. */ stairs: readonly [from: PartId, to: PartId, ...Link][] };
 export const ADVENTURES = {
   penhor: {
     name: "A Casa do Penhor",
     about: "Uma casa de penhores que abre uma noite por ano e guarda coisas que ninguém devia ter vendido. A vila, os quatro andares e o subsolo, com roteiro de sala em sala, inimigos, gente e folhas.",
     levels: "1 a 3",
     maps: Object.keys(HAUNTED) as [PartId, ...PartId[]],
+    // Do cofre ao pé da escada, e do alçapão da loja à escada de serviço.
+    stairs: [["penhor-casa", "penhor-subsolo", 42, 30, 33, 6], ["penhor-casa", "penhor-subsolo", 18, 53, 51, 23]],
   },
 } as const satisfies Record<string, Adventure>;
 export type AdventureId = keyof typeof ADVENTURES;
@@ -606,6 +608,14 @@ const script = (sample: Sample, room: string): Pick<Room, "aloud" | "notes"> => 
   const [aloud, notes] = (sample.script ?? SCRIPTS)[room] ?? [];
   return aloud && notes ? { aloud, notes } : {};
 };
+
+type Link = [x0: number, y0: number, x1: number, y1: number];
+/** Liga a escada que está num quadrado à que está no outro. */
+function linked(tokens: Record<string, Token>, mapA: string, mapB: string, [ax, ay, bx, by]: Link): Record<string, Token> {
+  const at = (mapId: string, x: number, y: number) => Object.values(tokens).find((t) => t.mapId === mapId && t.x === x && t.y === y && t.kind === "objeto" && isStair(t.look));
+  const [a, b] = [at(mapA, ax, ay), at(mapB, bx, by)];
+  return a && b ? { ...tokens, [a.id]: { ...a, to: b.id }, [b.id]: { ...b, to: a.id } } : tokens;
+}
 
 /** Põe um mapa pronto na mesa, com salas, luz e peças. Só vira o mapa aberto se não havia nenhum. */
 export function withSampleMap(state: RoomState, newId: () => string, id: SampleId = "mina"): RoomState {
@@ -667,11 +677,20 @@ export function withSampleMap(state: RoomState, newId: () => string, id: SampleI
     const paperId = newId();
     papers[paperId] = { id: paperId, at: 0, ...leaf };
   }
-  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens, papers };
+  return { ...state, maps: { ...state.maps, [mapId]: map }, activeMapId: state.activeMapId ?? mapId, tokens: (sample.stairs ?? []).reduce((all, link) => linked(all, mapId, mapId, link), tokens), papers };
 }
 
 /** Mesa nova que pediu exemplo: a mina aberta e o resto esperando na lista de mapas. */
 export const withEverySample = (state: RoomState, newId: () => string): RoomState => SAMPLE_IDS.reduce((s, id) => withSampleMap(s, newId, id), state);
 
 /** A aventura inteira. O primeiro mapa dela abre só se a mesa ainda não tem nenhum. */
-export const withAdventure = (state: RoomState, newId: () => string, id: AdventureId): RoomState => adventureOf(id).maps.reduce((s, map) => withSampleMap(s, newId, map), state);
+export function withAdventure(state: RoomState, newId: () => string, id: AdventureId): RoomState {
+  const { maps, stairs } = adventureOf(id);
+  const placed = new Map<PartId, string>();
+  const all = maps.reduce((s, part) => {
+    const next = withSampleMap(s, newId, part);
+    placed.set(part, Object.keys(next.maps).find((m) => !(m in s.maps))!);
+    return next;
+  }, state);
+  return { ...all, tokens: stairs.reduce((tokens, [from, to, ...link]) => linked(tokens, placed.get(from)!, placed.get(to)!, link), all.tokens) };
+}

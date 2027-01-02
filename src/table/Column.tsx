@@ -5,7 +5,7 @@ import { acOf } from "../../shared/foes";
 import { PITCH, isLamp } from "../../shared/light";
 import { roomRevealed } from "../../shared/map";
 import { derive } from "../../shared/character";
-import { PROPS, PROP_IDS, classOf, isDoor, monsterOf, raceOf } from "../../shared/srd";
+import { PROPS, PROP_IDS, classOf, isDoor, isStair, monsterOf, raceOf } from "../../shared/srd";
 import type { SheetView, TokenView } from "../../shared/view";
 import { Btn, Cutout, InkIcon } from "../ui/kit";
 import { artOf } from "../board/board";
@@ -23,6 +23,7 @@ import { RoomScript } from "./Script";
 import { HpBar, HpBlock, HpInput, Sheet, type FullSheet } from "./Sheet";
 import { ClockShelf } from "./Clocks";
 import { useStart } from "./Turn";
+import { StairLink } from "./Stairs";
 
 export type Tab = "um" | "dois" | "diario";
 
@@ -502,6 +503,12 @@ function Piece({ t }: { t: TokenView }) {
             {t.open ? "Fechar" : "Abrir"}{t.look === "porta" ? " a porta" : ""}
           </Btn>
           <p className="mt-2 text-sm text-graphite">Fechada, ela segura a mira e as explosões como uma parede. Ao abrir, o site oferece revelar a sala do outro lado.</p>
+        </div>
+      )}
+      {t.kind === "objeto" && isStair(t.look) && (
+        <div className="mt-5">
+          <StairLink t={t} />
+          <p className="mt-2 text-sm text-graphite">Quem parar nela aparece ao lado da outra. Se a outra fica em outro mapa, a peça espera, e você leva o grupo todo com a mesa.</p>
         </div>
       )}
       {t.kind === "objeto" && isLamp(t.look) && (

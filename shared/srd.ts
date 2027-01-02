@@ -1029,6 +1029,8 @@ export const PROPS = {
   fogueira: "Fogueira",
   tocha: "Tocha",
   porta: "Porta",
+  escadasobe: "Escada que sobe",
+  escadadesce: "Escada que desce",
   coluna: "Coluna",
   altar: "Altar",
   cristal: "Cristal",
@@ -1073,3 +1075,6 @@ export const isHauntedProp = (p: PropId): boolean => p in HAUNTED_PROPS;
 /** O que abre e fecha: fechado, tampa a passagem, a mira e a luz. Cada um tem o desenho aberto, `…Aberta`. */
 const DOORS = new Set<string>(["porta", "portaoferro", "levadica", "lajecripta"] satisfies PropId[]);
 export const isDoor = (look: string): boolean => DOORS.has(look);
+/** O que leva a outro lugar, se o mestre ligar a outra ponta: ver stairs.ts. */
+const STAIRS = new Set<string>(["escadasobe", "escadadesce", "caracol", "escada", "alcapao"] satisfies PropId[]);
+export const isStair = (look: string): boolean => STAIRS.has(look);

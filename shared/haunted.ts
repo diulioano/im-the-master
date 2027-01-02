@@ -94,12 +94,12 @@ kkkk|||,|||,||,,,,,,k...kT,T|T,,,,,,,,,,,,,Tk
 kkkk,,,,,|,,,|,,,,,,k...k,,,,,,,,,,,,,,,,,,,k
 kkkk,,,,,|,,,|,,,,,,k...kT,,|T,,,,,,,,,,,,,,k
 k||||,|,,|||||||||||k...k|||||,||||,,,,,,,,,k
-k,,,,,|,,,,,,<<<<<<<k...k,,,,,,,,,|,,,,,||,|k
-k,,,,,|,,,,,,<<<<<<<k...k,,,,,,,,,|,,,,,|,,,k
-k,,,,,|,,,,,,<<xx<<<k...k,,,,,,,,,|,,,,,|,,,k
-k||||||,,,,,,<<xx<<<k...k,,,,,,,,,|,,,,,|BBBk
-k,,,,,,,,,,,,<<<<<<<k...k,,,,,,,,,|,,,,,|BBBk
-k,,,,,|,,,,,,<<<<<<<k...k,,,,,,,,,||,|||||||k
+k,,,,,|,,,,,,,,,,,,,k...k,,,,,,,,,|,,,,,||,|k
+k,,,,,|,,,,,,,,,c,,,k...k,,,,,,,,,|,,,,,|,,,k
+k,,,,,|,,,,,,,,,c,,,k...k,,,,,,,,,|,,,,,|,,,k
+k||||||,,,,,,,,,c,,,k...k,,,,,,,,,|,,,,,|BBBk
+k,,,,,,,,,,,,,,,,,,,k...k,,,,,,,,,|,,,,,|BBBk
+k,,,,,|,,,,,,,,,,,,,k...k,,,,,,,,,||,|||||||k
 k||||||,||,|||||||||k...k,,,,,,,,,|T,,,,,,,Tk
 k,,,,,|,,|TTBBBBBBBBk...k,,,,,,,,,|,,,,,,,,,k
 k,,,,,|,,||,||||||||k...kT,,,,,,,T|,,,,,,,,,k
@@ -123,12 +123,12 @@ kkkk==||||=||+++++++k...kkkk====|||||mmmmmmmk
 kkkk==|mm|==|+++++++k...kkkk====|mmm|mmmmmmmk
 kkkk==|mm|===+++++++k...kkkk====|mmmmmmmmmmmk
 k||||=||m|==||||||||k...k||||=|||||||||m||||k
-k============<<<<<<<k...k==========cc<<<<<<<k
-k==============<<<<<k...k==========cc<<<<<<<k
-k==cccccccccc====<<<k...k==========cc<<xx<<<k
-k==cccccccccc====<<<k...k==========cc<<xx<<<k
-k==============<<<<<k...k==========cc<<<<<<<k
-k============<<<<<<<k...k==========cc<<<<<<<k
+k===================k...k==========cc=======k
+k===============c===k...k==========ccc====c=k
+k==cccccccccccccc===k...k==========cccccccc=k
+k==cccccccccccccc===k...k==========cccccccc=k
+k===================k...k==========cc=======k
+k===================k...k==========cc=======k
 k||=|||||=||||||||||k...k||||||=||||||||||||k
 k======|============k...k===================k
 k===================k...k===================k
@@ -140,18 +140,12 @@ kpppppp|============k...k===================k
 kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
 '''''''''''''''''''''........................
 '''''''''''''''''''''........................`),
-  heights: { k: "3", "|": "3", J: "3", "#": "3", x: "0" },
+  heights: { k: "3", "|": "3", J: "3", "#": "3" },
   raised: [
-    // Térreo para o segundo: sobe encostada na parede, de baixo para cima.
-    [13, 46, 14, 46, 1, "<"], [15, 45, 19, 46, 2, "<"], [17, 43, 19, 44, 3, "<"], [13, 41, 19, 42, 4, "<"],
-    // Segundo: metade desce, metade sobe. Na sala de leilão, o estrado.
-    [41, 44, 43, 46, 0, "<"], [39, 41, 40, 42, 2, "<"], [41, 41, 43, 43, 3, "<"], [25, 48, 28, 54, 2, "="],
-    // Terceiro: a boca da escada.
-    [15, 12, 19, 13, 0, "<"], [17, 14, 19, 15, 0, "<"],
-    // Do terceiro para o sótão.
-    [14, 19, 16, 19, 2, "B"], [17, 19, 19, 19, 3, "B"], [41, 15, 43, 16, 0, "B"],
+    // Na sala de leilão, o estrado.
+    [25, 48, 28, 54, 2, "="],
   ],
-  stairs: [[14, 41, 42, 45], [42, 43, 18, 14], [18, 19, 42, 16]],
+  stairs: [[16, 41, 37, 41], [42, 41, 16, 12], [19, 19, 42, 16]],
   props: [
     // Pórtico e vestíbulo
     ["portaoferro", 3, 55, { name: "Portão da casa de penhores" }], ["lampiao", 1, 53, false], ["lampiao", 6, 53, false],
@@ -163,6 +157,7 @@ kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
     ["estante", 15, 48, { name: "Estante de etiquetas" }], ["prateleira", 14, 54, { name: "Prateleira de panelas e sapatos" }], ["prateleira", 16, 54, { name: "Prateleira de anéis falsos" }], ["banqueta", 14, 50, { name: "Banco do avaliador" }], ["lareira", 19, 50, false], ["lustre", 10, 51, false],
     ["alcapao", 18, 53, { name: "Alçapão do estoque" }],
     // Salão de entrada e guarda-sombras
+    ["escadasobe", 16, 41, { name: "Escada para o segundo andar" }],
     ["porta", 3, 47], ["porta", 9, 47], ["lareira", 1, 43, false], ["quadro", 1, 42, { name: "Baltazar e Leonor Quaresma" }], ["lampiao", 6, 41, false], ["lampiao", 12, 46, false], ["vaso", 1, 46],
     ["porta", 8, 40], ["manequim", 7, 38, { name: "Cabide sem casaco" }],
     // Cozinha e despensa
@@ -172,6 +167,7 @@ kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
     ["porta", 5, 40], ["porta", 10, 37], ["cadeira", 2, 33], ["cadeira", 4, 33], ["cadeira", 6, 33], ["cadeira", 8, 33], ["cadeira", 2, 35], ["cadeira", 4, 35], ["cadeira", 6, 35], ["cadeira", 8, 35],
     ["lareira", 1, 31, false], ["relogio", 4, 30, { name: "Relógio sem ponteiro" }], ["quadro", 7, 30, { name: "Painel da senha: 14" }], ["mesaredonda", 10, 34, { name: "Mesinha com jarro e copos" }], ["lustre", 6, 31, false],
     // Salão de cima
+    ["escadadesce", 37, 41, { name: "Escada para o térreo" }], ["escadasobe", 42, 41, { name: "Escada para o terceiro andar" }],
     ["lareira", 25, 43, false], ["quadro", 25, 42, { name: "Retrato de duas crianças e um cachorro" }], ["lampiao", 33, 41, false], ["lampiao", 26, 46, false], ["vaso", 28, 41], ["estatua", 32, 46, { name: "Busto comprado a metro" }], ["tapecaria", 29, 41, { name: "Tapeçaria: a mão aberta" }],
     // Quarto dos avaliadores e rouparia
     ["porta", 39, 40], ["cama", 38, 33], ["cama", 41, 33], ["bau", 38, 35, { name: "Arca com um par de botas" }], ["bau", 41, 35, { name: "Arca vazia" }], ["montacargas", 43, 39],
@@ -181,11 +177,12 @@ kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
     ["estante", 31, 30, { name: "Livros-caixa" }], ["estante", 32, 30, { name: "Livros-caixa" }], ["estante", 33, 30, { name: "Livros-caixa" }], ["estante", 34, 30, { name: "Livros-caixa" }], ["estante", 35, 30, { name: "Livros-caixa" }], ["estante", 35, 34, { name: "Livros-caixa" }], ["estante", 35, 35, { name: "Livros-caixa" }], ["escada", 33, 31, { name: "Escada de biblioteca" }],
     ["porta", 36, 31, { name: "Porta do cofre, forrada de livros", hidden: true }],
     // Cofre
-    ["caracol", 42, 30], ["bauaberto", 38, 30, { name: "Arca de moedas" }], ["estante", 40, 30, { name: "Gavetas numeradas" }],
+    ["caracol", 42, 30, { name: "Escada para o subsolo" }], ["bauaberto", 38, 30, { name: "Arca de moedas" }], ["estante", 40, 30, { name: "Gavetas numeradas" }],
     // Sala de leilão: o estrado de um lado, a plateia do outro
     ["porta", 31, 47], ["cravo", 26, 53], ["banqueta", 27, 54], ["escrivaninha", 27, 50, { name: "Púlpito do leiloeiro" }], ["lareira", 43, 51, false], ["lustre", 34, 51, false],
     ["cadeira", 32, 49], ["cadeira", 32, 51], ["cadeira", 32, 53], ["cadeira", 35, 49], ["cadeira", 35, 51], ["cadeira", 35, 53], ["cadeira", 38, 49], ["cadeira", 38, 51], ["cadeira", 38, 53], ["tapecaria", 36, 48, { name: "Faixa: TUDO TEM PREÇO" }],
-    // Patamar
+    // Patamar e escada do sótão
+    ["escadadesce", 16, 12, { name: "Escada para o segundo andar" }], ["escadasobe", 19, 19, { name: "Escada para o sótão" }], ["escadadesce", 42, 16, { name: "Escada para o terceiro andar" }],
     ["lampiao", 8, 9, false], ["lampiao", 9, 17, false], ["porta", 10, 18, { name: "Porta do sótão" }],
     // Quarto do casal
     ["porta", 7, 8], ["camadossel", 8, 1], ["lareira", 1, 3, false], ["cadeira", 2, 1, { name: "Poltrona" }], ["buffet", 12, 1, { name: "Guarda-roupa" }],
@@ -252,7 +249,7 @@ kk#p#kkkkkJJkkkkJJkkk...kkkJJkkkkkJJkkkkkJJkk
       "Vestíbulo", "Loja de penhores", "Salão de entrada", "Guarda-sombras", "Cozinha", "Despensa", "Sala de espera", "Salão de cima", "Quarto dos avaliadores", "Rouparia", "Escritório", "Cofre", "Sala de leilão",
       "Patamar", "Quarto do casal", "Closet", "Banheiro", "Depósito", "Quarto da ama", "Quarto do berço", "Escada do sótão", "Corredor do sótão", "Sala dos vidros", "Coisas sem dono", "Ateliê das etiquetas", "Quarto das crianças", "Esconderijo",
     ],
-    terrain: "=,m+cB<Tx",
+    terrain: "=,m+cBT",
   },
   sounds: ["vento"],
   script: HOUSE_SCRIPT,
@@ -327,8 +324,6 @@ const UNDER: Sample = {
   heights: { "{": "3", k: "4", ">": "0" },
   raised: [
     [33, 6, 34, 7, 2, "B"],
-    [24, 37, 25, 38, 0, "B"], [2, 32, 3, 33, 2, "B"], [2, 34, 3, 35, 3, "B"],
-    [51, 25, 52, 26, 2, "B"], [51, 23, 52, 24, 3, "B"],
     // Beiradas, degraus, e a balança: os pratos baixos e o travessão mais alto.
     [13, 43, 29, 57, 2, "p"], [15, 47, 15, 48, 1, "p"], [27, 47, 27, 48, 1, "p"], [20, 55, 22, 55, 1, "p"],
     [16, 48, 23, 52, 2, ";"],
@@ -336,7 +331,7 @@ const UNDER: Sample = {
   stairs: [[24, 38, 3, 35]],
   props: [
     // Chegada, arquivo e jazigos
-    ["caracol", 33, 6],
+    ["caracol", 33, 6, { name: "Escada para o cofre" }], ["escadadesce", 24, 38, { name: "Escada comprida" }], ["escadasobe", 3, 35, { name: "Escada comprida" }],
     ["porta", 45, 2, { name: "Porta do arquivo" }], ["estante", 47, 1, { name: "Livros-caixa de outro século" }], ["estante", 49, 1, { name: "Livros-caixa de outro século" }], ["estante", 51, 2, { name: "Livros-caixa de outro século" }], ["estante", 47, 5, { name: "Cautelas em maços" }], ["estante", 49, 5, { name: "Cautelas em maços" }], ["escada", 51, 7, { name: "Escada de mão" }],
     ["lajecripta", 45, 11, { name: "Laje dos Quaresma" }], ["caixao", 49, 12, { name: "Caixão de Baltazar, vazio" }], ["caixao", 49, 15, { name: "Caixão de Leonor, vazio" }],
     ["lajecripta", 33, 14, { name: "Laje sem nome", open: true }], ["caixao", 29, 14, { name: "Caixão pequeno" }], ["caixao", 29, 18, { name: "Caixão pequeno" }],
@@ -350,7 +345,7 @@ const UNDER: Sample = {
     ["mesa", 39, 25, { name: "Mesa comprida" }], ["mesa", 40, 25, { name: "Mesa comprida" }], ["mesa", 41, 25, { name: "Mesa comprida" }], ["pilhaossos", 37, 28], ["pilhaossos", 43, 23], ["porta", 48, 26, { name: "Porta da escada de serviço" }],
     // Sala do Avalista e escada de serviço
     ["estatuabalanca", 57, 35], ["candelabro", 54, 33, false], ["candelabro", 54, 38, false], ["banqueta", 50, 34, { name: "Genuflexório" }], ["banqueta", 50, 37, { name: "Genuflexório" }], ["quadro", 49, 30, { name: "Contrato emoldurado" }],
-    ["porta", 51, 29], ["alcapao", 51, 23, { name: "Alçapão do estoque, por baixo" }],
+    ["porta", 51, 29], ["escadasobe", 51, 23, { name: "Escada para a loja" }],
     // Contadoria e quarto de baixo
     ["escrivaninha", 41, 45, { name: "Mesa de Baltazar" }], ["escrivaninha", 41, 48, { name: "Mesa de Leonor" }], ["cadeira", 40, 45], ["cadeira", 40, 48], ["lustre", 43, 44, false], ["candelabro", 46, 43, false], ["candelabro", 38, 50, false], ["porta", 47, 46],
     ["cama", 55, 56, { name: "Cama que ninguém usa" }], ["bau", 55, 54, { name: "Arca do casal" }], ["buffet", 58, 53, { name: "Guarda-roupa" }], ["candelabro", 52, 57, false], ["espelho", 52, 50, { name: "Espelho virado para a parede" }],

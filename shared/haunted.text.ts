@@ -27,7 +27,7 @@ export const VILLAGE_SCRIPT: Script = {
 export const HOUSE_SCRIPT: Script = {
   "Pórtico": [
     "O portão abre sem barulho nenhum, o que é pior. Embaixo do arco há dois lampiões apagados e uma porta de madeira com um postigo na altura dos olhos. Num cordão, pendurado na maçaneta, um cartão: ENTRE. ESTAMOS ABERTOS.",
-    "Mostre Inês e Tomé se eles ficaram esperando aqui.\nCOMO ESTA FOLHA FUNCIONA: em cima ficam o terceiro andar e o sótão; embaixo, o térreo e o segundo. Para trocar de andar, revele a chegada e arraste as peças de uma boca de escada até a outra. Nas notas, \"à direita\" e \"em cima\" são como no mapinha do caderno.\nAs luzes estão apagadas, mas funcionam. Tudo na casa tem uma etiqueta de barbante, com número e preço.\nPorta secreta aparece para os jogadores como parede até você abrir.",
+    "Mostre Inês e Tomé se eles ficaram esperando aqui.\nCOMO ESTA FOLHA FUNCIONA: em cima ficam o terceiro andar e o sótão; embaixo, o térreo e o segundo. Para trocar de andar, pare a peça na escada: ela aparece ao lado da outra ponta, e o site oferece revelar a chegada. Clicando na escada você leva o grupo todo. Nas notas, \"à direita\" e \"em cima\" são como no mapinha do caderno.\nAs luzes estão apagadas, mas funcionam. Tudo na casa tem uma etiqueta de barbante, com número e preço.\nPorta secreta aparece para os jogadores como parede até você abrir.",
   ],
   "Vestíbulo": [
     "Uma mesa, um banco e um livro aberto. A pena está no tinteiro, e a tinta está fresca. Um quadro na parede traz as condições da casa em letra bem-feita. À direita, uma porta de vidro com a palavra LOJA; adiante, outra, sem palavra nenhuma.",
@@ -38,8 +38,8 @@ export const HOUSE_SCRIPT: Script = {
     "Os preços são honestos. Quem deixar moedas no balcão leva o que pagou: trate como uma loja de itens comuns do livro, pelo preço normal. Quem levar sem pagar ouve uma campainha, e O Porteiro (no patamar) passa a atacar sem conversa.\nNa estante, Investigação CD 12: o fichário dos penhores \"especiais\". São treze. Onze estão \"embaixo\"; o nº 12, \"em uso, 3º andar\"; o nº 13, \"no cravo\".\nO alçapão só abre por baixo, na escada de serviço do subsolo. Depois de aberto, é a saída mais curta.",
   ],
   "Salão de entrada": [
-    "Mármore vermelho, uma escada larga encostada na parede e, por cima da lareira, um casal: ele de colete, com um lápis atrás da orelha; ela olhando para fora do quadro, como se alguém tivesse acabado de chamar. Vocês contam as próprias sombras no chão. Falta uma.",
-    "A sombra que falta é de quem entrou por último. Ela está no guarda-sombras, a porta pequena ali ao lado. Por enquanto é só um susto.\nRetrato, Intuição CD 11: pintaram duas crianças entre os dois, e depois cobriram. Dá para ver o contorno.\nA escada sobe ao segundo andar e continua até o terceiro.",
+    "Uma passadeira vermelha, uma escada larga encostada na parede e, por cima da lareira, um casal: ele de colete, com um lápis atrás da orelha; ela olhando para fora do quadro, como se alguém tivesse acabado de chamar. Vocês contam as próprias sombras no chão. Falta uma.",
+    "A sombra que falta é de quem entrou por último. Ela está no guarda-sombras, a porta pequena ali ao lado. Por enquanto é só um susto.\nRetrato, Intuição CD 11: pintaram duas crianças entre os dois, e depois cobriram. Dá para ver o contorno.\nA escada leva ao segundo andar. De lá, outra sobe ao terceiro.",
   ],
   "Guarda-sombras": [
     "Um armário de casacos sem casaco nenhum. Nos ganchos há manchas compridas e escuras, penduradas pelo ombro, que se mexem quando a porta abre.",
@@ -59,7 +59,7 @@ export const HOUSE_SCRIPT: Script = {
   ],
   "Salão de cima": [
     "O corredor de cima é de gente rica que enriqueceu depressa: muito vaso, muito busto, nenhum combinando. Sobre a lareira há um retrato que ninguém etiquetou. Duas crianças e um cachorrinho de coleira vermelha.",
-    "É a única coisa sem preço da casa. Clara, Bento e Tostão, os filhos dos Quaresma e o cachorro. Atrás da moldura, a letra de Leonor: \"Este não.\"\nA escada continua até o terceiro andar.",
+    "É a única coisa sem preço da casa. Clara, Bento e Tostão, os filhos dos Quaresma e o cachorro. Atrás da moldura, a letra de Leonor: \"Este não.\"\nDuas escadas, na parede do alto: a da esquerda desce ao térreo, a da direita sobe ao terceiro.",
   ],
   "Quarto dos avaliadores": [
     "Duas camas muito bem-feitas, duas arcas, nenhuma janela. Em cima de um travesseiro há uma lupa.",
@@ -75,7 +75,7 @@ export const HOUSE_SCRIPT: Script = {
   ],
   "Cofre": [
     "Atrás dos livros há uma sala estreita. Uma arca de moedas, gavetas com número, e, no canto, uma escada em caracol que fura o chão. Sobe dela um ar frio, com um barulho de papel: alguém está virando páginas lá embaixo.",
-    "MARCO: quem desce passa para o 2º nível.\nNa arca há 120 PO. Podem levar: é dinheiro de verdade. Mas a soma de tudo aparece no livro de entrada, e a casa vai pedir de volta na balança.\nGavetas 1 a 11, vazias, com uma seta para baixo. Nas 12 e 13, bilhetes: \"emprestado ao berço\" e \"guardado no cravo\".\nA escada desce 15 m por dentro da casa. Abra a folha do subsolo.\n\nNA VOLTA, se quebraram o contrato: crie um relógio de 6 fatias chamado LIQUIDAÇÃO e encha uma por rodada.\n• 1: uma voz conta: \"Dou-lhe uma.\" As luzes se apagam.\n• 2: os enxames de ratos saem das paredes (três peças escondidas no térreo).\n• 3: \"Dou-lhe duas.\" As portas do térreo viram lâminas (mostre as peças): Destreza CD 13, ou 2d6 cortante ao passar.\n• 5: os andares de cima somem. Quem está neles cai no térreo: 2d6 de concussão.\n• 6: \"Vendida.\" A casa se fecha com quem estiver dentro, que acorda amanhã de uniforme cinza.",
+    "MARCO: quem desce passa para o 2º nível.\nNa arca há 120 PO. Podem levar: é dinheiro de verdade. Mas a soma de tudo aparece no livro de entrada, e a casa vai pedir de volta na balança.\nGavetas 1 a 11, vazias, com uma seta para baixo. Nas 12 e 13, bilhetes: \"emprestado ao berço\" e \"guardado no cravo\".\nA escada desce 15 m por dentro da casa. Clique nela e em \"Levar o grupo\": a mesa vai junto para o subsolo.\n\nNA VOLTA, se quebraram o contrato: crie um relógio de 6 fatias chamado LIQUIDAÇÃO e encha uma por rodada.\n• 1: uma voz conta: \"Dou-lhe uma.\" As luzes se apagam.\n• 2: os enxames de ratos saem das paredes (três peças escondidas no térreo).\n• 3: \"Dou-lhe duas.\" As portas do térreo viram lâminas (mostre as peças): Destreza CD 13, ou 2d6 cortante ao passar.\n• 5: os andares de cima somem. Quem está neles cai no térreo: 2d6 de concussão.\n• 6: \"Vendida.\" A casa se fecha com quem estiver dentro, que acorda amanhã de uniforme cinza.",
   ],
   "Sala de leilão": [
     "Nove cadeiras de frente para um estrado. Em cima dele, um púlpito com um martelo e um cravo de tampa erguida. Uma faixa diz: TUDO TEM PREÇO. Quando vocês entram, o martelo bate uma vez, sozinho.",
@@ -210,7 +210,7 @@ export const UNDER_SCRIPT: Script = {
   ],
   "Escada comprida": [
     "Uma escada que desce mais do que devia. Nas paredes, riscos de quem contou os degraus. As contas não batem.",
-    "São 6 m de descida. A outra ponta está no canto esquerdo desta folha, ao lado da sala dos penhores: revele a chegada e arraste as peças.",
+    "São 6 m de descida. A outra ponta está no canto esquerdo desta folha, ao lado da sala dos penhores: quem para na escada aparece lá.",
   ],
   "Sala do Avalista": [
     "Uma capela sem santo. No fundo, numa reentrância, uma estátua de manto, sem rosto, segura uma balança torta. O prato de baixo está cheio de moedas; o de cima, vazio. Na parede, um contrato emoldurado, e no chão, em volta da estátua, cinco manchas escuras que não são de ninguém.",
@@ -218,7 +218,7 @@ export const UNDER_SCRIPT: Script = {
   ],
   "Escada de serviço": [
     "Degraus de pedra, gastos no meio, sobem até um teto de tábuas com um alçapão. O ferrolho está deste lado.",
-    "Abre atrás do balcão da loja, no térreo. Daí até o portão são duas portas. Na fuga, é por aqui.\nEm cima do último degrau, alguém esqueceu a marmita. Ainda está quente.",
+    "Abre atrás do balcão da loja, no térreo: clique na escada e em \"Levar o grupo\". Daí até o portão são duas portas. Na fuga, é por aqui.\nEm cima do último degrau, alguém esqueceu a marmita. Ainda está quente.",
   ],
   "Contadoria": [
     "Duas escrivaninhas, uma atrás da outra, e em cada uma alguém que escreve sem parar. A pele deles tem cor de papel velho. As páginas que vocês ouviam são estas. Há um relógio alto encostado na parede do fundo, e ele não faz tique-taque. O homem molha a pena e diz, sem virar: \"Número catorze. Sentem-se.\"",

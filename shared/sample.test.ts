@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { closedDoors } from "./aim";
 import { isLit } from "./light";
 import { FOG, TERRAINS, cellOf, isHazard, isWall, setCells } from "./map";
-import { CommandSchema, apply, emptyRoom, type RoomState } from "./room";
+import { CommandSchema, apply, emptyRoom, type RoomState, type Token } from "./room";
 import { ADVENTURE_IDS, EVERY_MAP, SAMPLE_IDS, adventureOf, sampleInfo, stairsOf, withAdventure, withEverySample, withSampleMap, type SampleId } from "./sample";
-import { NPC_IDS, PROP_IDS, isDoor, isForgeProp, isHauntedProp, isPalaceProp, isTavernProp, isTempleProp, monsterOf } from "./srd";
+import { NPC_IDS, PROP_IDS, isDoor, isForgeProp, isHauntedProp, isPalaceProp, isStair, isTavernProp, isTempleProp, monsterOf } from "./srd";
+import { besideStair, exitOf } from "./stairs";
 import { viewFor } from "./view";
 import { pathsFrom, type Walker } from "./walk";
 
@@ -223,7 +224,7 @@ describe("casa do penhor", () => {
       }
       for (const t of tokens) looks.add(t.look);
     }
-    for (const t of ["|", ",", "<", "{", "}", ">", "'"]) expect(ground, t).toContain(t);
+    for (const t of ["|", ",", "{", "}", ">", "'"]) expect(ground, t).toContain(t);
     for (const p of PROP_IDS.filter(isHauntedProp)) expect(looks, p).toContain(p);
     for (const n of NPC_IDS.slice(NPC_IDS.indexOf("menina"))) expect(looks, n).toContain(n);
   });
@@ -233,6 +234,18 @@ describe("casa do penhor", () => {
     for (const [m, n] of [["animated-armor", 1], ["flying-sword", 1], ["specter", 1], ["ghost", 2], ["swarm-of-rats", 3], ["swarm-of-insects", 1], ["grick", 1], ["ghoul", 4], ["shadow", 5], ["mimico", 1], ["ghast", 2], ["shambling-mound", 1]] as const) expect(count(m), m).toBe(n);
     for (const t of foes) expect(t.hidden || PROP_IDS.some((p) => p === t.look), t.name).toBe(true);
     expect(foes.find((t) => t.look === "vassoura")!.attacks).toMatchObject([{ type: "concussão" }]);
+  });
+  it("toda escada leva a algum lugar, com chão livre do outro lado para um grupo de seis", () => {
+    let k = 0;
+    const state = withAdventure(emptyRoom("t", "Mesa", "", { userId: "g", name: "Mestra" }), () => `e${++k}`, "penhor");
+    const floors = Object.fromEntries(Object.values(state.maps).map((m) => [m.id, m]));
+    const spot = (t: Token) => `${Object.values(state.maps).findIndex((m) => m.id === t.mapId)}:${floors[t.mapId]!.rooms.find((r) => r.cells.includes(cellOf(floors[t.mapId]!, t.x, t.y)))!.name}`;
+    const stairs = Object.values(state.tokens).filter((t) => isStair(t.look) && t.to !== undefined);
+    const ways = stairs.map((t) => `${spot(t)} > ${spot(exitOf(state.tokens, t)!)}`);
+    for (const way of ["1:Salão de entrada > 1:Salão de cima", "1:Salão de cima > 1:Patamar", "1:Escada do sótão > 1:Escada do sótão", "1:Cofre > 2:Pé da escada", "1:Loja de penhores > 2:Escada de serviço"]) expect(ways).toContain(way);
+    expect(ways).toHaveLength(12);
+    for (const look of ["escadasobe", "escadadesce", "caracol"]) for (const t of Object.values(state.tokens).filter((q) => q.look === look)) expect(exitOf(state.tokens, t), t.name).not.toBe(null);
+    for (const t of stairs) expect(besideStair(floors[t.mapId]!, Object.values(state.tokens), t, 1, 6, new Set()), t.name).toHaveLength(6);
   });
   it("são treze penhores e treze devedores, e as notas dizem onde estão os que faltam", () => {
     const named = (re: RegExp) => under.tokens.filter((t) => re.test(t.name)).length;

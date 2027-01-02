@@ -19,6 +19,78 @@ const skull = (x: number, y: number, k = 1): Shape[] => [
   dot(x + 4 * k, y - 1 * k, 2.2 * k),
 ];
 
+/** Trapézio deitado: `a` é meia largura em cima, `b` embaixo. */
+const tread = (cx: number, y0: number, a: number, y1: number, b: number) => poly(cx - a, y0, cx + a, y0, cx + b, y1, cx - b, y1);
+const newel = (x: number, y: number, h: number, k = 1): Shape[] => [f(poly(x - 5 * k, y - h, x + 5 * k, y - h, x + 5 * k, y, x - 5 * k, y), K.wood, { ink: 2.2 }), f(el(x, y - h - 5 * k, 6.5 * k), BRASS, { ink: 2 })];
+const CARPET = "#c8323f";
+
+/** Lance que sobe para longe de quem olha: cada degrau é mais alto e mais estreito, e o último entra no vão do andar de cima. */
+function stairsUp(): Sprite {
+  const cx = 88;
+  // Do chão ao alto: y da frente do degrau e meia largura.
+  const at = Array.from({ length: 9 }, (_, i) => ({ y: 176 - i * 15 + i * i * 0.35, half: 66 - i * 4.2 }));
+  const steps = at.slice(0, 8).flatMap(({ y, half }, i): Shape[] => {
+    const up = at[i + 1]!;
+    const rise = y - 10 + i * 0.35;
+    return [
+      // Espelho na sombra, piso claro, e a passadeira por cima dos dois.
+      f(tread(cx, rise, half, y, half), K.dark, { ink: 2, gap: 3 }),
+      f(tread(cx, up.y, up.half, rise, half), "#d9a566", { ink: 2.2, gap: 3.4 }),
+      f(tread(cx, rise, half * 0.46, y, half * 0.46), "#8c1f2c", { ink: 1.4, gap: 2.6 }),
+      f(tread(cx, up.y, up.half * 0.46, rise, half * 0.46), CARPET, { ink: 1.4, gap: 2.8 }),
+    ];
+  });
+  const [low, top] = [at[0]!, at[8]!];
+  const rail = [-1, 1].flatMap((d): Shape[] => [
+    ...[1, 2, 3, 4, 5, 6, 7].map((i) => s(line(cx + d * (at[i]!.half + 1), at[i]!.y - 2, cx + d * (at[i]!.half + 1), at[i]!.y - 36 + i), 2.6, K.dark)),
+    s(line(cx + d * (low.half + 2), low.y - 44, cx + d * (top.half + 2), top.y - 28), 6, K.dark),
+    s(line(cx + d * (low.half + 2), low.y - 45, cx + d * (top.half + 2), top.y - 29), 2.4, K.wood),
+    ...newel(cx + d * (low.half + 3), low.y + 2, 48),
+  ]);
+  return {
+    w: 176, h: 180,
+    shapes: [
+      // O vão escuro lá em cima, com a moldura.
+      f(p(`M${cx - 46} ${top.y + 6} L${cx - 46} 34 Q${cx} -14 ${cx + 46} 34 L${cx + 46} ${top.y + 6} Z`), K.wood, { ink: 2.6, gap: 3 }),
+      f(p(`M${cx - 36} ${top.y + 4} L${cx - 36} 38 Q${cx} -2 ${cx + 36} 38 L${cx + 36} ${top.y + 4} Z`), "#232a45", { ink: 2, gap: 2, tint: 0.95 }),
+      ...steps,
+      ...rail,
+    ],
+  };
+}
+
+/** Abertura no piso vista de cima: os degraus descem para longe e escurecem até sumir; guarda-corpo dos três lados. */
+function stairsDown(): Sprite {
+  const cx = 88;
+  const at = Array.from({ length: 7 }, (_, i) => ({ y: 126 - i * 12 + i * i * 0.5, half: 58 - i * 4.4 }));
+  const wood = ["#d9a566", "#bd8a50", "#99693c", "#714b2d", "#4b3429", "#2f2732"];
+  const wool = [CARPET, "#aa2835", "#861f2b", "#611a26", "#3f1722", "#29151f"];
+  const steps = wood.flatMap((color, i): Shape[] => {
+    const [near, far] = [at[i]!, at[i + 1]!];
+    return [
+      f(tread(cx, far.y, far.half, near.y, near.half), color, { ink: 2.2, gap: 3, tint: 0.95 }),
+      f(tread(cx, far.y, far.half * 0.46, near.y, near.half * 0.46), wool[i]!, { ink: 1.3, gap: 2.8, tint: 0.95 }),
+    ];
+  });
+  const [L, R, back, front] = [cx - 72, cx + 72, 44, 126];
+  const posts = (x0: number, y0: number, x1: number, y1: number, n: number): Shape[] => Array.from({ length: n }, (_, i) => ((i + 1) / (n + 1))).map((k) => s(line(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - 30), 2.4, K.dark));
+  const bar = (x0: number, y0: number, x1: number, y1: number): Shape[] => [s(line(x0, y0 - 31, x1, y1 - 31), 6, K.dark), s(line(x0, y0 - 32, x1, y1 - 32), 2.2, K.wood)];
+  return {
+    w: 176, h: 138,
+    shapes: [
+      // A borda do piso e o fundo do vão.
+      f(tread(cx, back, 62, front + 6, 76), K.wood, { ink: 2.6, gap: 3.2 }),
+      f(tread(cx, back + 5, 53, front, 64), "#1d2138", { ink: 2.2, gap: 2, tint: 1 }),
+      ...steps,
+      ...posts(L + 12, back, R - 12, back, 7), ...bar(L + 12, back, R - 12, back),
+      ...posts(L + 12, back, L, front, 4), ...bar(L + 12, back, L, front),
+      ...posts(R - 12, back, R, front, 4), ...bar(R - 12, back, R, front),
+      ...newel(L + 12, back + 2, 34, 0.8), ...newel(R - 12, back + 2, 34, 0.8),
+      ...newel(L, front + 8, 46), ...newel(R, front + 8, 46),
+    ],
+  };
+}
+
 export const HAUNTED_ART: Record<string, () => Sprite> = {
   cravo: () => ({
     w: 148, h: 112,
@@ -99,6 +171,8 @@ export const HAUNTED_ART: Record<string, () => Sprite> = {
       s(p("M26 50 Q32 62 46 64"), 2, K.stone),
     ],
   }),
+  escadasobe: () => stairsUp(),
+  escadadesce: () => stairsDown(),
   caracol: () => ({
     w: 104, h: 138,
     shapes: [

@@ -82,7 +82,6 @@ export const TERRAINS = {
   // Casa assombrada e o que há embaixo dela
   "|": { id: "lambri", name: "Parede de lambri", height: 3 },
   ",": { id: "empoeirado", name: "Assoalho empoeirado", height: 1 },
-  "<": { id: "marmorerubro", name: "Degraus de mármore rubro", height: 1 },
   "{": { id: "escorada", name: "Terra escorada", height: 3 },
   "}": { id: "barro", name: "Barro batido", height: 1 },
   ">": { id: "turva", name: "Água turva", height: 0 },

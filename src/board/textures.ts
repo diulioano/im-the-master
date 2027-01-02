@@ -88,7 +88,6 @@ const COLORS: Record<Terrain, { top: string; side: string; tint: number }> = {
   // Casa assombrada e o que há embaixo dela
   "|": { top: "#7a4a33", side: "#8a5038", tint: 0.66 },
   ",": { top: "#a89a8c", side: "#75675c", tint: 0.5 },
-  "<": { top: "#b4424c", side: "#8c2f3b", tint: 0.62 },
   "{": { top: "#6b5238", side: "#7a5c3d", tint: 0.66 },
   "}": { top: "#b48f66", side: "#8a6844", tint: 0.5 },
   ">": { top: "#5f7f72", side: "#4b685e", tint: 0.64 },
@@ -881,17 +880,6 @@ function detail(ctx: CanvasRenderingContext2D, t: Terrain, seed: number): void {
       if (v === 3) for (const [x, y] of [[44, 82], [58, 62], [76, 46]] as const) pencil(ctx, ellipse(x, y, 4, 6.5), { color: "#6d5c50", seed: x, gap: 2.4, tint: 0.6 });
       break;
     }
-    case "<": {
-      // Mármore rubro em degraus: a quina clara de cada um e os veios por cima.
-      for (const y of [42, 84, 126]) {
-        pen(line(2, y - 5, 126, y - 5), 2.4, "#eba3a5", 0.85);
-        pen(line(2, y, 126, y), 3, "#5c1620", 0.85);
-      }
-      pen(p(`M${12 + v * 14} 4 Q${34 + v * 9} 18 ${28 + v * 15} 34`), 1.7, "#f3cdca", 0.7);
-      pen(p(`M${70 - v * 7} 48 Q${88 - v * 5} 58 ${84 - v * 4} 78`), 1.7, "#f3cdca", 0.62);
-      pen(p(`M${20 + v * 16} 92 Q${40 + v * 10} 102 ${34 + v * 14} 118`), 1.6, "#f3cdca", 0.6);
-      break;
-    }
     case "{": {
       // Barro cortado a pá, com a viga que segura o teto atravessada por cima.
       for (let i = 0; i < 4; i++) pencil(ctx, ellipse(at(), at(), 11, 7), { color: i % 2 ? "#8a6d4c" : "#4a3724", seed: hash(seed, i), gap: 3, tint: 0.6 });
@@ -1202,11 +1190,6 @@ export function paintTerrainSide(ctx: CanvasRenderingContext2D, t: Terrain, shad
     for (const y of [38, 82]) ink(ctx, p(`M0 ${y} Q40 ${y + 7} 78 ${y - 2} Q104 ${y - 6} ${TEX} ${y + 3}`), { color: "#5a4023", width: 2.4, seed: y, alpha: 0.6 });
   } else if (t === ",") {
     for (const y of [42, 86]) ink(ctx, line(0, y, TEX, y + 1), { color: "#43362d", width: 2.6, seed: y, alpha: 0.6 });
-  } else if (t === "<") {
-    for (const y of [40, 82]) {
-      ink(ctx, line(0, y, TEX, y), { color: "#4c101a", width: 3, seed: y, alpha: 0.8 });
-      ink(ctx, line(0, y - 6, TEX, y - 6), { color: "#e39a9c", width: 2, seed: y + 1, alpha: 0.7 });
-    }
   } else if (t === "'") {
     for (const y of [30, 70, 104]) ink(ctx, p(`M0 ${y} Q34 ${y - 12} 66 ${y} Q98 ${y + 12} ${TEX} ${y - 2}`), { color: "#ffffff", width: 4, seed: y, alpha: 0.85 });
   }

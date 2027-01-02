@@ -181,6 +181,7 @@ O mestre dá num clique, na ficha ou na lista de fichas, e uma estrela aparece n
 - **Personagem a 0 PV:** quem joga recebe o convite para rolar contra a morte na vez dele. O mestre pode rolar no lugar, acertar a contagem ou estabilizar, na ficha.
 - **Olha aqui:** segure o clique (ou o dedo) num lugar do mapa, aperte O, ou use o botão da mão. Quem estiver olhando outro canto recebe uma seta e um botão para ir ver.
 - **Portas:** o mestre clica na porta e abre. O site oferece revelar as salas do outro lado. Porta fechada segura a mira como parede. Portão de ferro, levadiça e laje de cripta abrem do mesmo jeito. Porta escondida é porta secreta: para os jogadores ali só há parede, no desenho e na luz, até o mestre abrir.
+- **Escadas:** clique numa escada e escolha em qual outra ela sai. Quem parar nela aparece ao lado da outra, e o site oferece revelar a sala da chegada. "Levar o grupo" passa todos de uma vez. Se a outra fica em outro mapa, a peça espera na escada e o grupo vai junto com a mesa. Serve para escada que sobe, que desce, em caracol, de mão e alçapão.
 - **Diário:** separa a história das rolagens, e avisa quando chega algo enquanto você lê mais acima.
 - **Bilhetes:** no diário, o mestre escolhe para quem escreve; o jogador responde só para o mestre. Quem estava fora encontra o bilhete ao voltar.
 
@@ -217,7 +218,7 @@ Três mapas que se seguem, para personagens de nível 1 a 3, com roteiro em toda
 - **Os quatro andares:** loja, sala de leilão, quartos e sótão, lado a lado na mesma folha.
 - **O subsolo:** a cadeia dos devedores, os treze penhores e a câmara da balança, com três finais.
 
-Escolha em "Nova mesa", em "Começar com", ou numa mesa que já existe em "Folha nova". Para trocar de andar, revele a chegada e arraste as peças de uma boca de escada até a outra.
+Escolha em "Nova mesa", em "Começar com", ou numa mesa que já existe em "Folha nova". As escadas já vêm ligadas, inclusive as que descem da casa ao subsolo.
 
 ### Levar um mapa a outra mesa
 
