@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowLeft, Box, ChevronDown, CircleQuestionMark, Dices, Eye, Grid3x3, Lock, LockOpen, Maximize, Minus, Plus, Pointer, RotateCcw, RotateCw, Ruler, Search, Tv, UserPlus } from "lucide-react";
 import { aboutMap, mapFileName, mapFileOf, readMapFile, toMapFile, type MapFile } from "../../shared/map-file";
 import { MAX_SIDE, MIN_SIDE, TERRAINS, type Terrain } from "../../shared/map";
+import { ADVENTURE_IDS, adventureInfo, type AdventureId } from "../../shared/adventure";
 import { SAMPLE_IDS, sampleInfo, type SampleId } from "../../shared/sample";
 import { SRD_ATTRIBUTION } from "../../shared/srd";
 import type { MapView, TokenView } from "../../shared/view";
@@ -402,19 +403,21 @@ function Mood({ map }: { map: MapView }) {
   );
 }
 
-const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w"];
+const FILLS: Terrain[] = [".", "g", "h", "~", "t", "p", "d", "M", "Q", "m", "=", "+", "_", "%", "c", "Z", "n", "s", "(", ";", "b", "a", "o", "D", "N", "u", "[", "&", "e", "j", "w", "$", ",", "<", ">", "{", "ã", "ê", "ç"];
 
 function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose: () => void; onBrought?: (had: string[]) => void; current?: { id: string; name: string; w: number; h: number } }) {
   const { run, view } = useTable();
   const [name, setName] = useState(current?.name ?? "");
   const [w, setW] = useState(String(current?.w ?? 24));
   const [h, setH] = useState(String(current?.h ?? 16));
-  /** Um chão para a folha lisa, ou o nome de um mapa pronto. */
-  const [start, setStart] = useState<Terrain | SampleId>("g");
+  /** Um chão para a folha lisa, ou o nome de um mapa pronto ou de uma aventura. */
+  const [start, setStart] = useState<Terrain | SampleId | AdventureId>("g");
   /** O mapa que veio de um arquivo, já lido: falta só a pessoa confirmar. */
   const [file, setFile] = useState<MapFile | null>(null);
   const ready = SAMPLE_IDS.find((s) => s === start);
   const info = ready && sampleInfo(ready);
+  const adventure = ADVENTURE_IDS.find((a) => a === start);
+  const tale = adventure && adventureInfo(adventure);
   const [error, setError] = useState<string | null>(null);
   const size = (v: string) => {
     const n = Math.round(Number(v));
@@ -429,9 +432,9 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (file || ready) {
+    if (file || ready || adventure) {
       const had = view.maps.map((m) => m.id);
-      if (await run(file ? { t: "mapa.trazer", map: file } : { t: "mapa.pronto", sample: ready! })) {
+      if (await run(file ? { t: "mapa.trazer", map: file } : adventure ? { t: "aventura.pronta", adventure } : { t: "mapa.pronto", sample: ready! })) {
         onBrought?.(had);
         onClose();
       }
@@ -452,7 +455,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
             <span className="mt-2 block text-sm text-graphite">Chega coberto, e os jogadores continuam no mapa em que estão.</span>
           </p>
         )}
-        {!info && !file && (
+        {!info && !tale && !file && (
           <>
             <Field label="Nome do mapa" hint="Os jogadores não veem este nome." autoFocus maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setError(null))} />
             <div className="flex gap-4">
@@ -464,7 +467,7 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
         {!current && !file && (
           <label>
             <span className="label mb-1 block">Começar com</span>
-            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId), setError(null))}>
+            <select className="field" value={start} onChange={(e) => (setStart(e.target.value as Terrain | SampleId | AdventureId), setError(null))}>
               <optgroup label="Folha lisa">
                 {FILLS.map((t) => (
                   <option key={t} value={t}>
@@ -479,12 +482,24 @@ function MapForm({ open, onClose, onBrought, current }: { open: boolean; onClose
                   </option>
                 ))}
               </optgroup>
+              <optgroup label="Aventura pronta">
+                {ADVENTURE_IDS.map((a) => (
+                  <option key={a} value={a}>
+                    {adventureInfo(a).name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
         )}
         {info && !file && (
           <p className="text-sm text-graphite">
             {info.about} São {info.rooms} salas em {info.w} por {info.h} quadrados, com objetos no lugar e monstros escondidos. Os jogadores continuam no mapa em que estão.
+          </p>
+        )}
+        {tale && !file && (
+          <p className="text-sm text-graphite">
+            {tale.about} Para {tale.party}. Chegam {tale.maps.length} mapas na ordem, {tale.leaves} folhas guardadas (o guia do mestre está entre elas) e um relógio escondido. Os jogadores continuam no mapa em que estão.
           </p>
         )}
         {current && <p className="text-sm text-graphite">Diminuir corta a direita e a parte de baixo.</p>}

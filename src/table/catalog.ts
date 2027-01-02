@@ -10,7 +10,7 @@ import { formatMeters, roomRevealed } from "../../shared/map";
 import { PAPER_LOOKS } from "../../shared/papers";
 import type { BookItem } from "../../shared/items";
 import { ABILITY_RULES, COMBAT_RULES, CONDITION_RULES, SKILL_RULES } from "../../shared/rules";
-import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isForgeProp, isPalaceProp, isSeaProp, isTavernProp, isTempleProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
+import { ABILITIES, ABILITY_NAME, CONDITIONS, CONDITION_IDS, MONSTER_IDS, MONSTER_KINDS, NPCS, NPC_IDS, NPC_RACE, PROPS, PROP_IDS, RACE_LABEL, SKILLS, SKILL_IDS, classOf, isCoastProp, isForgeProp, isPalaceProp, isSeaProp, isTavernProp, isTempleProp, monsterOf, raceOf, type ConditionId } from "../../shared/srd";
 import type { Spell } from "../../shared/spells";
 import { trialName, type TrialWhat } from "../../shared/trial";
 import type { TokenView, View } from "../../shared/view";
@@ -150,7 +150,9 @@ function backstage(view: View, picked: readonly TokenView[], ready: boolean): Fo
                       ? { words: "por peca objeto forja masmorra vulcao mina ferreiro anao lava" }
                       : isTempleProp(id)
                         ? { words: "por peca objeto templo cripta deserto tumba ruinas farao oasis" }
-                        : {}),
+                        : isCoastProp(id)
+                          ? { words: "por peca objeto costa porto obra vila charco pantano caverna tormenta" }
+                          : {}),
               text: "Entra à vista de todos.",
             }),
           ),

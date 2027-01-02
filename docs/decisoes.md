@@ -509,6 +509,22 @@ Os três novos mapas prontos fecham o conjunto com seis cenários:
 - **Forja de Cinza e Ferro** (38 por 26, 8 áreas, clima `brasas`, sons `caverna` e `fogueira`): patamar das cinzas, galeria dos trilhos, casa das engrenagens, salão das bigornas, ponte sobre o magma, câmara de fundição, cofre das runas e fendas de obsidiana.
 - **Santuário das Areias Esquecidas** (40 por 26, 8 áreas, clima `polen`, sons `vento` e `caverna`): oásis da caravana, pátio dos obeliscos, galeria das serpentes, salão do disco solar, câmara das urnas, ossário soterrado, cripta do faraó e dunas com espinheiros.
 
+## Costa, charco e a primeira aventura pronta
+
+Dezesseis terrenos novos: entulho (`$`), pântano morto (`,`), paliçada (`|`), passarela de andaime (`<`), sulcos de trenó (`>`), areia de maré (`{`), falésia (`}`), chão eletrizado (`'`), lona (`ã`), horta (`é`), recife rúnico (`õ`), muro em ruínas (`ú`), poça de chuva (`ç`), sopro do mar (`â`), talude de terra (`ê`) e gás de pântano (`á`). Paliçada, falésia e muro em ruínas são paredes; chão eletrizado e sopro do mar são perigos. Os símbolos ASCII acabaram, e por isso entraram letras acentuadas: cada uma ainda é um caractere só para o JavaScript, e os mapas gravados seguem válidos.
+
+São 24 objetos em `src/ink/coast.ts` (grupo "Costa e charco"), 26 pessoas em `src/ink/harbor.ts` e 22 monstros em `src/ink/storm.ts`.
+
+| Escolha | Alternativa | Por quê |
+| --- | --- | --- |
+| Monstros próprios em `shared/own.ts`, fora do gerado | Somar a `monsters.gen.ts` | O teste que compara o catálogo com o SRD continua valendo para os 334, e ninguém confunde o que é de lá com o que é daqui |
+| Fichas próprias à parte (`own.sheets.ts`), carregadas ao abrir | Junto do catálogo | Quem só joga não baixa a ficha de quem está escondido |
+| Aventura original | Copiar um livro publicado | O site é aberto. História, nomes, mapas, fichas e textos foram escritos aqui |
+| Um comando (`aventura.pronta`) que traz tudo ou nada | Mapa por mapa | Aventura sem as folhas ou sem o último mapa não se joga |
+| Guia do mestre como folha guardada | Tela nova | A folha já só aparece para o mestre até ele mostrar |
+
+`shared/adventure.test.ts` passa os cinco mapas pela conferência dos mapas prontos e exige que todo terreno, objeto, pessoa e monstro deste lote apareça em algum lugar.
+
 ## Login: diferença em relação ao briefing
 
 O briefing descreve o login do No Bet No Life como magic link. No código, ele é um **código de 6 dígitos**. Aqui foi feito o que o briefing pede (link de uso único, 15 minutos) e reaproveitada a parte de sessão: cookies de acesso e renovação, rotação e detecção de cópia.
